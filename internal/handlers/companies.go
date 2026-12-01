@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
@@ -477,6 +479,11 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 			return utils.Conflict(c, companyConflictMessage(websiteConflict, dup, company.ID))
 		}
 		return utils.Internal(c, "Failed to update company")
+	}
+	// Industry and size can be Fit signals for this Company's Leads. The
+	// Company is already saved, so a scoring failure is only logged.
+	if err := scoring.RefreshCompany(h.DB, company.ID, time.Now()); err != nil {
+		log.Printf("companies: rescore leads of company %d: %v", company.ID, err)
 	}
 	return utils.OK(c, company)
 }

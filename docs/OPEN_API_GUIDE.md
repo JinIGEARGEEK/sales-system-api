@@ -706,7 +706,7 @@ X-API-Key: sk_live_...
 
 ### `PUT /api/v1/open/leads/:id` — Update
 
-Same body shape and validation as Create — a **full replace**. Omitting `classification` leaves an existing manual `"sql"` override in place rather than letting it auto-recompute away; an explicit `"sql"` always wins. Resending the Lead's current `source` is always accepted, even when it isn't an active Lead source (a Lead converted from a Prospect can carry a Prospect source); only a changed `source` must be an active one.
+Same body shape and validation as Create — a **full replace**, except the lead-scoring fields `job_title`, `is_decision_maker`, `location`, `budget_identified` and `sales_ready`, which keep their stored values when omitted. `classification: "sql"` (or `sales_ready: true`) marks the Lead Sales Ready; `sales_ready: false` clears the mark. `score`, `score_band` and the other score fields are computed by the server and ignored if sent. Resending the Lead's current `source` is always accepted, even when it isn't an active Lead source (a Lead converted from a Prospect can carry a Prospect source); only a changed `source` must be an active one.
 
 ```
 PUT /api/v1/open/leads/88
@@ -717,6 +717,23 @@ Content-Type: application/json
 ```
 
 `200 OK` on success. `403 Forbidden` if the key's owner doesn't own this Lead (Sales Rep) or is reassigning it to someone else. `404 Not Found` if the id doesn't exist.
+
+### `POST /api/v1/open/leads/:id/events` — Record a signal
+
+How a website, email or marketing tool feeds **lead scoring**: record something the lead did, and the Lead is rescored straight away (its `score`, `score_band`, `marketing_score` and `sales_score` change). Find the Lead first with `GET /open/leads?search=<email>`.
+
+```
+POST /api/v1/open/leads/88/events
+X-API-Key: sk_live_...
+Idempotency-Key: 7d1c…
+Content-Type: application/json
+
+{ "type": "pricing_page_visit", "occurred_at": "2026-12-01T09:30:00+07:00", "note": "/pricing" }
+```
+
+`type` is one of: `email_open`, `email_click`, `website_visit`, `case_study_download`, `whitepaper_download`, `webinar_attended` (marketing signals); `pricing_page_visit`, `demo_request`, `contact_sales`, `trial_signup`, `enterprise_plan_view`, `competitor_comparison_view`, `integration_docs_view`, `product_category_search` (sales signals); `unsubscribe`, `email_bounced` (negative). `occurred_at` (RFC 3339) defaults to now and can't be in the future; `note` is optional. How many points each signal is worth is configured by an Admin in the CRM (Lead Scoring criteria), not by the caller.
+
+`201 Created` with the event (`source: "api"`). `422` for an unknown `type` or a future `occurred_at`. `404 Not Found` if the Lead doesn't exist. Send an `Idempotency-Key` so a retried request isn't counted twice.
 
 ## 11a. Deal payment schedules (read-only)
 

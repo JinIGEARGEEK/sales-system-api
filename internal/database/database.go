@@ -126,6 +126,11 @@ func AutoMigrate(db *gorm.DB) error {
 		}
 	}
 
+	// One-time: before Lead.SalesReady existed, a rep's manual "Mark Sales
+	// Ready" was stored only as classification "sql" (the score could never
+	// produce "sql" then). Checked before AutoMigrate adds the column.
+	backfillSalesReady := db.Migrator().HasTable(&models.Lead{}) && !db.Migrator().HasColumn(&models.Lead{}, "sales_ready")
+
 	if err := db.AutoMigrate(
 		&models.User{},
 		&models.Lead{},
@@ -156,6 +161,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.JobTitleOption{},
 		&models.ProductCategoryOption{},
 		&models.LeadScoringCriterion{},
+		&models.LeadEvent{},
 		&models.NotificationRule{},
 		&models.NotificationLog{},
 		&models.AppSettings{},
@@ -169,6 +175,11 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.OpenAPIRequestLog{},
 	); err != nil {
 		return err
+	}
+	if backfillSalesReady {
+		if err := db.Exec("UPDATE leads SET sales_ready = true WHERE classification = 'sql'").Error; err != nil {
+			return fmt.Errorf("backfill leads.sales_ready: %w", err)
+		}
 	}
 
 	if err := ensureQuoteRevisionFK(db); err != nil {

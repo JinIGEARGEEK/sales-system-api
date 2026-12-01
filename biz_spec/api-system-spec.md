@@ -43,7 +43,7 @@ These apply to every endpoint below unless a section says otherwise.
 - Base URL comes from a single env var the frontend already reads: `API_URL` (see `nuxtApp.$config.public.API_URL` in `plugins/axios.ts`). No hardcoded host anywhere in the frontend.
 - Prefix all routes with `/api/v1` (not yet reflected in the frontend's config value, but assumed by this spec so the backend can version breaking changes later without touching every consumer).
 - JSON only. `Content-Type: application/json` for all requests except file uploads (§6), which use `multipart/form-data`.
-- **Interactive docs (added 2026-09-10, expanded same day).** `GET /swagger/index.html` (dev-only, `APP_ENV=development`) serves a browsable OpenAPI 2.0 UI generated from `@`-annotated handler doc comments (`swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal`, see `docs/embed.go`). This spec (`api-system-spec.md`) stays the authoritative, hand-curated reference for every endpoint; the Swagger UI covers 105 paths / 151 operations — Leads, Prospects, Deals (+ Quotes/Payments/Contracts), Companies/Contacts (+ CSV import), Users, Tags, Products/Projects, Reports (+ exports), Audit log, Settings, Sales Targets, and the §8.8 admin config-list resources. Not yet annotated: Activities, Attachments, Tasks, Campaigns, Notification rules/log, Lead-scoring criteria, Auth, `/team-members`, `/uploads/:key`, and Prospect sources — don't assume a route's absence from it means the route doesn't exist.
+- **Interactive docs (added 2026-09-10, expanded same day).** `GET /swagger/index.html` (dev-only, `APP_ENV=development`) serves a browsable OpenAPI 2.0 UI generated from `@`-annotated handler doc comments (`swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal`, see `docs/embed.go`). This spec (`api-system-spec.md`) stays the authoritative, hand-curated reference for every endpoint; the Swagger UI covers 105 paths / 151 operations — Leads, Prospects, Deals (+ Quotes/Payments/Contracts), Companies/Contacts (+ CSV import), Users, Tags, Products/Projects, Reports (+ exports), Audit log, Settings, Sales Targets, and the §8.8 admin config-list resources. Not yet annotated: Activities, Attachments, Tasks, Campaigns, Notification rules/log, Lead-scoring criteria (the scoring model and breakdown endpoints are), Auth, `/team-members`, `/uploads/:key`, and Prospect sources — don't assume a route's absence from it means the route doesn't exist.
 
 ### 1.2 Authentication
 
@@ -227,8 +227,14 @@ interface Lead {
   assigned_to: number | null   // User.id
   tags: string[]
   converted_deal_id: number | null   // set once this Lead has been converted; prevents double-conversion
-  score: number                       // FR-CRM-006 — sum of matching active LeadScoringCriterion weights
-  classification: 'none' | 'mql' | 'sql'   // FR-CRM-007 — derived from score, or "sql" set manually by a rep
+  score: number                       // FR-CRM-006 — 0–100 weighted score (see Lead scoring, §8.8); never client-settable
+  score_fit: number; score_behavior: number; score_intent: number; score_recency: number   // each part 0–100
+  score_band: string                  // cold|warm|mql|sql|hot, or a|b|c|d with the grades band style
+  marketing_score: number; sales_score: number
+  last_engaged_at: string | null      // what Recency counts from
+  sales_ready: boolean                // a rep's manual Sales Ready mark
+  job_title: string; is_decision_maker: boolean; location: string; budget_identified: boolean   // Fit inputs; optional on PUT
+  classification: 'none' | 'mql' | 'sql'   // FR-CRM-007 — from the band, or "sql" while sales_ready
   prospect_id: number | null   // Prospect.id this Lead originated from, if created via POST /prospects/:id/convert (§3a) — null for a Lead created directly
   // Mirrors Deal.business_unit/business_unit_item (added 2026-09-03) — a
   // lightweight Project/Product tag, same nullable/enum-guarded shape.
@@ -244,7 +250,7 @@ interface Lead {
 
 | Method | Path | Status | Description |
 |---|---|---|---|
-| `GET` | `/leads` | 🟢 | `salesPipelineRoles` (Production `403`). Filters: `status`, `source`, `assigned_to` (`unassigned` for `assigned_to IS NULL`), `company_id` (exact match), `exclude_converted=true`, `search` (name/email/**the joined Company's name**), `sort` (including `sort=company_name`, resolved via a join since it isn't a real column). Backs `pages/crm/leads/index.vue`. |
+| `GET` | `/leads` | 🟢 | `salesPipelineRoles` (Production `403`). Filters: `status`, `source`, `assigned_to` (`unassigned` for `assigned_to IS NULL`), `company_id` (exact match), `exclude_converted=true`, `search` (name/email/**the joined Company's name**), `sort` (including `sort=company_name`, resolved via a join since it isn't a real column, and `sort=-score`: score, then most recent engagement). Backs `pages/crm/leads/index.vue`. |
 | `GET` | `/leads/status-counts` | 🟢 | `salesPipelineRoles` (Production `403`). Lead counts per status under the same filters as `GET /leads` (`source`, `assigned_to`, `company_id`, `search`, `exclude_converted`, `only_converted`); `status` itself is ignored, since the counts are for every status at once. Response: `{ data: { "New": 12, "Contacted": 4, ... } }` — a status with no Leads is omitted. One grouped query. Backs the status-pill counts on `pages/crm/leads/index.vue`. |
 | `POST` | `/leads` | 🟢 | `salesPipelineRoles`. Create. `email`, if supplied, must be a syntactically valid address (not domain-restricted like staff `User.email` — a Lead's email belongs to an external contact) — `422` otherwise. Empty is fine; the field stays optional. `source` must be an active `LeadSourceOption` (§8.8). If `assigned_to` is omitted, the backend auto-assigns to whichever active Sales Rep currently has the fewest open Leads+Deals (round-robin by load). `classification` accepts only an explicit `"sql"` as a manual override — any other value defers to the auto-computed `score`/`classification` result. An explicit `assigned_to` must be an active user in a sales-pipeline role (`422` on `assigned_to`; on `PUT` only when it changes), and a Sales Rep/Marketing caller may only name themselves (`403`). **Duplicates:** an email (case-insensitive) or phone (digits only, `+66` = leading `0`) matching a non-deleted Lead is `409` with `error.fields` (`email`/`phone` → `["duplicate"]`) and `error.duplicate_of` (matching ids); `?allow_duplicate=true` creates it anyway. Same rule on `POST /prospects` and `POST /contacts` against their own tables. |
 | `GET` | `/leads/:id` | 🟢 | Single lead. Open to every authenticated role, with `GET /leads/:id/score-breakdown` the only Lead routes outside `salesPipelineRoles`, so Production can follow a direct link. |
@@ -938,6 +944,8 @@ interface AppSettings {
   id: number
   quarterly_sales_target: number   // FR-CRM-058 — feeds §9's pipeline_coverage_ratio
   annual_revenue_goal: number      // FR-CRM-091 — feeds §9's annual_revenue_progress_ratio/annual_revenue_trend
+  lead_scoring_mql_threshold: number   // FR-CRM-007 — the MQL band's lower bound; see Lead scoring (§8.8)
+  lead_score_*: …                      // the rest of the lead score model (weights, full points, recency tiers, decay, band style/thresholds) — read/written as one via /leads/scoring-model and PUT /admin/lead-scoring-model
   smtp_configured: boolean         // read-only, added 2026-09-09 — derived from config.Config.SMTPHost at request
                                     // time (not a stored column), not settable via PATCH. Lets an Admin see from
                                     // the app itself whether Task due-date email reminders can actually send.
@@ -1029,24 +1037,58 @@ interface OptionRow {              // LeadSourceOption / IndustryOption / Compan
 | `GET` / `POST` | `/admin/prospect-stages` | List / create a `ProspectStage` for `Prospect.status` (§3a) — replaces the previously hardcoded `ProspectStatus` *working*-stage enum (`New/Engaging/Nurturing/Disqualified`) as the source of truth. `"Converted"` is deliberately **not** a row here — it's the system-set terminal status `POST /prospects/:id/convert` alone sets (see the `ProspectStatus` note above), so Create/Update reject a client-supplied `name: "Converted"` with `422`. No `is_won_stage`/`is_lost_stage` equivalent — Prospect stages are a straight funnel sequence, not a win/loss outcome — but `is_disqualified_stage` mirrors that pattern for the one stage that does gate behavior (the frontend's "Convert to Lead" action visibility/status badge color, and — added same day — `checkProspectStaleRule`'s FR-CRM-107 exclusion), so renaming "Disqualified" doesn't silently break any of the three. Added 2026-09-09. **Updated 2026-09-24:** optional `stale_days` (1–365, or `null` for the default 14) — how long a record may sit in this stage before the Overview Pipeline flags it stale; not used on won/lost/disqualified stages. Unlike the stage's other fields, an update that omits `stale_days` leaves the saved value alone (older clients can't wipe it); only an explicit `null` resets it. **Updated 2026-09-24:** a rename repoints Prospects' `status`/`previous_stage` in the same transaction (see pipeline stages). |
 | `PATCH` / `DELETE` | `/admin/prospect-stages/:id` | Update (including `is_active`/`sort_order`/`is_disqualified_stage`) / soft-delete (`is_active: false`, not a hard row delete — existing Prospects may still reference the name). Same reserved-name rejection as Create. **Fixed 2026-09-10**: setting `is_disqualified_stage` now clears that flag from every other row (one transaction alongside the save), same fix and reasoning as `is_won_stage`/`is_lost_stage` above — `checkProspectStaleRule` resolves "the" disqualified stage with a single lookup. |
 
-**Lead scoring criteria** (`FR-CRM-006`) — weighted rules summed into `Lead.score`:
+**Lead scoring** (`FR-CRM-006`/`007`; reworked 2026-12-01 into a weighted, normalized B2B model; code: `internal/scoring`, frontend guide: `pages/crm/lead-scoring.vue`):
+
+```
+Score (0–100) = Fit × w_fit + Behavior × w_behavior + Intent × w_intent + Recency × w_recency      (weights %, sum 100; default 40/35/15/10)
+Fit/Behavior/Intent part (0–100) = clamp( round( Σ matched criteria points ÷ full points × 100 ), 0, 100 )   (full points default 75/100/60)
+per-occurrence engagement points = weight × (1 − decay%) ^ floor(age days ÷ decay period)                    (default −10% / 30 days)
+Recency (0–100) = score of the first tier whose within_days covers the time since the last engagement, else 0 (default 1d 100, 7d 75, 30d 50, 60d 25)
+last engagement = newest call/email/meeting Activity or non-negative LeadEvent on the Lead, else Lead.created_at
+score_band = stages cold <warm(30)≤ warm <mql(50)≤ mql <sql(70)≤ sql <hot(85)≤ hot   — or grades d <c(40)≤ c <b(60)≤ b <a(80)≤ a
+classification (kept for older consumers) = 'sql' if sales_ready or band ∈ {sql, hot, a, b} · 'mql' if band ∈ {mql, c} · else 'none'
+marketing_score / sales_score = clamp( round( Σ points of matched criteria with that track ), 0, 100 )
+```
+
+**Lead fields:** `score`, `score_fit`/`score_behavior`/`score_intent`/`score_recency` (0–100 each), `score_band`, `marketing_score`, `sales_score`, `last_engaged_at`, `classification` (server-computed, never client-settable); `sales_ready` (a rep's manual Sales Ready mark — on `PUT /leads/:id`, `sales_ready: false` clears it, `classification: "sql"` still sets it, omitted keeps it); Fit inputs `job_title`, `is_decision_maker`, `location`, `budget_identified` (optional on `PUT`: omitted keeps the stored value). A one-time boot migration sets `sales_ready` on every Lead whose `classification` was `sql` before the column existed.
+
+**When a score is recomputed:** Lead create/update, `PATCH /leads/:id/status`, `PATCH /leads/bulk-tag`, `POST /prospects/:id/convert`, an Activity or LeadEvent created/deleted on a Lead, a Company update (its open Leads), a Lead joining/leaving a Company (that Company's other open Leads — `company_lead_count`), any criteria or model change (every open Lead), and a daily background pass (`notifier.StartLeadScoreRefresh`, also at boot) for Recency and decay. A converted Lead's score is frozen at conversion. Rescores write only the score columns (`updated_at` doesn't move).
 
 ```ts
 interface LeadScoringCriterion {
-  id: number
-  name: string
-  field: string          // e.g. "source", "has_company_name", "has_phone" — matched against the scored Lead
-  match_value: string    // compared against `field`'s value on the Lead (e.g. a specific LeadSource name)
-  weight: number          // added to Lead.score when this criterion matches
-  is_active: boolean
-  created_at: string
+  id: number; name: string /* unique */
+  field: LeadScoringField   // closed set below; anything else 422 fields.field ["invalid"]
+  category: 'fit' | 'behavior' | 'intent'   // fixed by field, except event (behavior|intent) and has_tag (intent|fit|behavior); 422 if not allowed
+  match_value: string       // required (422) for fields marked *; cleared for the rest; event: a LeadEventType (422 if unknown)
+  weight: number            // points; negative = penalty
+  threshold: number         // occurrences fields: 0 = every occurrence (decayed), N ≥ 1 = once at N+; no_activity_days: days (≥1); company_lead_count: people (≥2)
+  track: '' | 'marketing' | 'sales'   // omitted = default by field / event type
+  is_active: boolean; created_at: string
 }
+// Fit:      source*, has_company_name, has_phone, has_email, personal_email (free-mail domain), company_industry* (case-insensitive),
+//           company_size*, company_revenue*, business_unit*, job_title* (contains, case-insensitive), decision_maker, location* (case-insensitive), budget_identified
+// Behavior: activity_call, activity_email, activity_meeting (occurrences), event* (occurrences), no_activity_days (days)
+// Intent:   status*, has_interest_item, company_lead_count (people), event*, has_tag*
+type LeadEventType = 'email_open' | 'email_click' | 'website_visit' | 'case_study_download' | 'whitepaper_download' | 'webinar_attended'   // marketing
+  | 'pricing_page_visit' | 'demo_request' | 'contact_sales' | 'trial_signup' | 'enterprise_plan_view' | 'competitor_comparison_view'
+  | 'integration_docs_view' | 'product_category_search'                                                                                    // sales
+  | 'unsubscribe' | 'email_bounced'                                                                                                       // marketing, negative (not engagement)
+interface LeadEvent { id: number; lead_id: number; type: LeadEventType; note: string; occurred_at: string; source: 'manual' | 'api'; created_by_id: number | null; created_at: string }
 ```
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` / `POST` | `/admin/lead-scoring-criteria` | List / create. |
-| `PATCH` / `DELETE` | `/admin/lead-scoring-criteria/:id` | Update / delete. |
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| `GET` / `POST` | `/admin/lead-scoring-criteria` | Admin | List (active + inactive) / create. A write rescores every open Lead. Seeded on first run with 29 defaults (the B2B benchmark: ICP industry, ideal size, decision maker, target market, budget, competitor customer, personal email −20; email open/click, website, pricing, case study, whitepaper, webinar, demo, contact sales, trial, call, meeting, 30 days quiet −20, unsubscribe −50, fake email −100; pricing 2+, competitor comparison, category search, integration docs, 2+ people at the company, enterprise plan). An existing install gets a category's defaults only if that category has no rows at all. |
+| `PATCH` / `DELETE` | `/admin/lead-scoring-criteria/:id` | Admin | Update / deactivate (soft `is_active: false`). Both rescore every open Lead. |
+| `GET` | `/leads/scoring-model` | `salesPipelineRoles` | `{ weights: {fit, behavior, intent, recency}, full_points: {fit, behavior, intent}, recency_tiers: {within_days, score}[], decay_percent, decay_period_days, band_style: 'stages' \| 'grades', stage_thresholds: {warm, mql, sql, hot}, grade_thresholds: {c, b, a}, criteria: LeadScoringCriterion[] /* active */, event_types: {type, track, negative}[] }`. |
+| `PUT` | `/admin/lead-scoring-model` | Admin | Full replace of everything above except `criteria`/`event_types`. Weights 0–100 summing to 100 (`fields["weights.*"]: ["sum_not_100"]`); full points 1–10000; 1–8 recency tiers with distinct `within_days` 1–3650 and `score` 0–100 (sorted server-side); `decay_percent` 0–100; `decay_period_days` 1–365; `0 < warm < mql < sql < hot ≤ 100`; `0 < c < b < a ≤ 100` (`422` otherwise). Audited as `settings`/`updated`; a change rescores every open Lead and clears the dashboard cache. Stored on `AppSettings` (`lead_score_*` columns; `lead_scoring_mql_threshold` is the MQL bound). |
+| `GET` | `/leads/:id/score-breakdown` | every authenticated role | Recomputed live: `{ score, score_exact, band, band_style, classification, sales_ready, parts: { category, points /* raw, after decay */, full_points, score /* 0–100 */, weight, weighted, items: { id, name, field, match_value, weight, track, count, points }[] }[] /* fit, behavior, intent, recency */, marketing_score, sales_score, last_engaged_at, days_since_engaged }`. |
+| `GET` | `/leads/:id/events` | `salesPipelineRoles` | The Lead's events, newest first (max 500). |
+| `POST` | `/leads/:id/events` | `salesPipelineRoles` | `{ type, occurred_at?, note? }` → `201` LeadEvent (`source: "manual"`); `422` for an unknown type or `occurred_at` in the future. Rescores the Lead. |
+| `DELETE` | `/leads/:id/events/:eventId` | `salesPipelineRoles` (recorder or manager-level) | Hard delete; rescores the Lead. |
+| `POST` | `/open/leads/:id/events` | Open API (`X-API-Key`) | Same as the staff `POST` (`source: "api"`, idempotency key honoured) — how a website/email/marketing tool sends signals. |
+
+`GET /leads` also accepts `sort=-score` (the priority order: score, then `last_engaged_at` most recent first, then newest id) and `sort=score`.
 
 **Workflow notification rules** (`FR-CRM-100`–`102`, `prospect` added `FR-CRM-107`, `company` added for the dormant-customer / upsell-targeting feature) — Admin-configurable thresholds for the in-app "this needs attention" notifications (a Deal idle in-stage, a Quote about to expire, a Contract stuck unsigned, a Prospect gone stale, a Company gone quiet):
 

@@ -59,12 +59,34 @@ type Lead struct {
 	// via ProspectHandler.Convert (nil for a Lead created directly) — mirrors
 	// Deal.LeadID's back-reference to its own originating record.
 	ProspectID *uint `gorm:"index" json:"prospect_id,omitempty"`
-	// Score/Classification — FR-CRM-006/007. Score is the sum of matching
-	// active LeadScoringCriterion weights, recomputed on Create/Update.
-	// Classification is derived from Score vs AppSettings.LeadScoringMqlThreshold
-	// ("mql"), or set manually by a rep to "sql"; "none" below threshold.
-	Score          int    `gorm:"not null;default:0" json:"score"`
-	Classification string `gorm:"type:varchar(16);not null;default:'none';index" json:"classification"`
+	// Score/Classification — FR-CRM-006/007. Score (0–100) = Σ part score ×
+	// its weight (internal/scoring), recomputed whenever an input changes
+	// and daily (Recency, decay). The four part scores are each 0–100.
+	// ScoreBand is the band Score falls in (cold, warm, mql, sql, hot — or
+	// a–d with the "grades" band style). MarketingScore and SalesScore
+	// (0–100) split engagement points by track. LastEngagedAt is what
+	// Recency counts from. Classification is the older 3-way bucket, kept
+	// for its consumers: "sql" for a rep's manual Sales Ready mark or an
+	// sql/hot (a/b) band, "mql" for the mql (c) band, else "none".
+	Score          int        `gorm:"not null;default:0;index" json:"score"`
+	ScoreFit       int        `gorm:"not null;default:0" json:"score_fit"`
+	ScoreBehavior  int        `gorm:"not null;default:0" json:"score_behavior"`
+	ScoreIntent    int        `gorm:"not null;default:0" json:"score_intent"`
+	ScoreRecency   int        `gorm:"not null;default:0" json:"score_recency"`
+	ScoreBand      string     `gorm:"type:varchar(16);not null;default:'';index" json:"score_band"`
+	MarketingScore int        `gorm:"not null;default:0" json:"marketing_score"`
+	SalesScore     int        `gorm:"not null;default:0" json:"sales_score"`
+	LastEngagedAt  *time.Time `gorm:"index" json:"last_engaged_at"`
+	// SalesReady is a rep's manual "Mark Sales Ready" — classification stays
+	// "sql" through every rescore while it's set.
+	SalesReady bool `gorm:"not null;default:false" json:"sales_ready"`
+	// Fit inputs — scoring facts about the person. Optional on PUT: an
+	// omitted field keeps the stored value.
+	JobTitle         string `json:"job_title"`
+	IsDecisionMaker  bool   `gorm:"not null;default:false" json:"is_decision_maker"`
+	Location         string `json:"location"`
+	BudgetIdentified bool   `gorm:"not null;default:false" json:"budget_identified"`
+	Classification   string `gorm:"type:varchar(16);not null;default:'none';index" json:"classification"`
 	// BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a
 	// lightweight tag of which Project or Product this Lead is interested
 	// in, not a real FK into the Project/CustomerProduct tables (api-system-

@@ -4,9 +4,11 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
+	"time"
 
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
@@ -525,6 +527,10 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			lead.AssignedTo = prospect.AssignedTo
 		}
 		lead.Position = leadLanes.next(tx, lead.Status)
+		// Scored like any new Lead (it used to start at 0 until its first edit).
+		if _, err := scoring.Score(tx, &lead, time.Now()); err != nil {
+			return err
+		}
 		if err := tx.Create(&lead).Error; err != nil {
 			return err
 		}

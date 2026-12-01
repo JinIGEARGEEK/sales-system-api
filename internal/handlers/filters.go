@@ -392,8 +392,17 @@ func applyLeadLikeSort(query *gorm.DB, c *fiber.Ctx, table string, needsCompanyJ
 	if needsCompanyJoin {
 		query = utils.ApplyNullableCompanySort(query, table, c.Query("sort"), sortField)
 	}
-	if sortField != "company_name" {
-		query = utils.ApplyTableSort(query, table, c.Query("sort"), map[string]bool{"created_at": true, "name": true, "position": true}, "-created_at")
+	if sortField == "company_name" {
+		return query
 	}
-	return query
+	// Only Leads carry a score. sort=-score is the lead priority order:
+	// highest score, then the most recently engaged, then newest id.
+	if sort := c.Query("sort"); table == "leads" && (sort == "score" || sort == "-score") {
+		dir := " DESC"
+		if sort == "score" {
+			dir = " ASC"
+		}
+		return query.Order("leads.score" + dir).Order("leads.last_engaged_at DESC NULLS LAST").Order("leads.id DESC")
+	}
+	return utils.ApplyTableSort(query, table, c.Query("sort"), map[string]bool{"created_at": true, "name": true, "position": true}, "-created_at")
 }

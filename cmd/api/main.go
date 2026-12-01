@@ -128,6 +128,8 @@ func main() {
 	// Daily forecast-accuracy snapshot — see internal/notifier/forecast_snapshots.go.
 	notifier.StartForecastSnapshots(ctx, db, cfg)
 	notifier.StartWeeklyDigest(ctx, db, cfg)
+	// Lead score refresh — Recency decays daily; see internal/notifier/lead_scores.go.
+	notifier.StartLeadScoreRefresh(ctx, db)
 
 	listenErr := make(chan error, 1)
 	go func() { listenErr <- app.Listen(":" + cfg.Port) }()
@@ -346,17 +348,35 @@ func seedPipelineConfig(db *gorm.DB) {
 	}
 }
 
-// seedLeadScoringCriteria inserts the default LeadScoringCriterion rows if
-// the table is empty, same first-run-only idiom as seedPipelineConfig above.
+// seedLeadScoringCriteria inserts the default LeadScoringCriterion rows on
+// first run. On an existing install it adds a category's defaults only when
+// that category has no rows at all (active or not), so a deployment that
+// predates the 4-part score gets starter Behavior/Intent criteria once, and
+// an Admin who deactivates or edits them never has them re-created.
 func seedLeadScoringCriteria(db *gorm.DB) {
-	var count int64
-	db.Model(&models.LeadScoringCriterion{}).Count(&count)
-	if count == 0 {
-		if err := db.Create(&models.DefaultLeadScoringCriteria).Error; err != nil {
-			log.Fatalf("failed to seed default lead scoring criteria: %v", err)
-		}
-		log.Printf("Seeded %d default lead scoring criteria", len(models.DefaultLeadScoringCriteria))
+	var existing []models.LeadScoringCriterion
+	if err := db.Find(&existing).Error; err != nil {
+		log.Fatalf("failed to read lead scoring criteria: %v", err)
 	}
+	hasCategory := map[models.LeadScoreCategory]bool{}
+	for _, cr := range existing {
+		hasCategory[cr.Category] = true
+	}
+	var toCreate []models.LeadScoringCriterion
+	for _, cr := range models.DefaultLeadScoringCriteria {
+		cr.Normalize()
+		if !hasCategory[cr.Category] {
+			toCreate = append(toCreate, cr)
+		}
+	}
+	if len(toCreate) == 0 {
+		return
+	}
+	// ON CONFLICT DO NOTHING: an Admin's own row may already use a default's name.
+	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&toCreate).Error; err != nil {
+		log.Fatalf("failed to seed default lead scoring criteria: %v", err)
+	}
+	log.Printf("Seeded %d default lead scoring criteria", len(toCreate))
 }
 
 // seedNotificationRules inserts each models.DefaultNotificationRules row
