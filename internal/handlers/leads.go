@@ -1,13 +1,17 @@
 package handlers
 
 import (
+	"log"
 	"net/mail"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
@@ -47,7 +51,7 @@ func NewLeadHandler(db *gorm.DB) *LeadHandler {
 // @Param assigned_to query string false "Filter by assigned Sales Rep user ID, or the word unassigned"
 // @Param company_id query int false "Filter by Company ID"
 // @Param search query string false "Search by name, email, or company name"
-// @Param sort query string false "Sort field, prefix with - for descending (e.g. -created_at, name)"
+// @Param sort query string false "Sort field, prefix with - for descending (created_at, name, position, company_name, score; e.g. -score for highest score first)"
 // @Param exclude_converted query bool false "Exclude leads already converted to a Deal"
 // @Param only_converted query bool false "Only leads already converted to a Deal"
 // @Param page query int false "Page number (default 1)"
@@ -116,6 +120,37 @@ type leadForm struct {
 	BusinessUnitItem *string                     `json:"business_unit_item"`
 	ReferredByType   *models.ActivityRelatedType `json:"referred_by_type"`
 	ReferredByID     *uint                       `json:"referred_by_id"`
+	// Lead-scoring Fit inputs and the manual Sales Ready mark — pointers so
+	// an omitted field keeps the stored value on PUT (older clients don't
+	// send them). sales_ready: false clears a mark; classification "sql"
+	// still sets one.
+	JobTitle         *string `json:"job_title"`
+	IsDecisionMaker  *bool   `json:"is_decision_maker"`
+	Location         *string `json:"location"`
+	BudgetIdentified *bool   `json:"budget_identified"`
+	SalesReady       *bool   `json:"sales_ready"`
+}
+
+// applyScoringInputs copies the optional scoring fields present in the form.
+func (f *leadForm) applyScoringInputs(lead *models.Lead) {
+	if f.JobTitle != nil {
+		lead.JobTitle = strings.TrimSpace(*f.JobTitle)
+	}
+	if f.IsDecisionMaker != nil {
+		lead.IsDecisionMaker = *f.IsDecisionMaker
+	}
+	if f.Location != nil {
+		lead.Location = strings.TrimSpace(*f.Location)
+	}
+	if f.BudgetIdentified != nil {
+		lead.BudgetIdentified = *f.BudgetIdentified
+	}
+	if f.SalesReady != nil {
+		lead.SalesReady = *f.SalesReady
+	}
+	if f.Classification == models.LeadClassificationSQL {
+		lead.SalesReady = true
+	}
 }
 
 // validateReferredBy enforces both-or-neither on ReferredByType/ReferredByID
@@ -243,80 +278,39 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	if lead.Status == "" {
 		lead.Status = models.LeadStatusNew
 	}
-	if err := h.computeAndClassify(&lead, form.Classification); err != nil {
+	form.applyScoringInputs(&lead)
+	if err := h.score(&lead); err != nil {
 		return utils.Internal(c, "Failed to score lead")
 	}
 	lead.Position = leadLanes.next(h.DB, lead.Status)
 	if err := h.DB.Create(&lead).Error; err != nil {
 		return utils.Internal(c, "Failed to create lead")
 	}
+	h.rescoreCompanies(lead.ID, lead.CompanyID)
 	return utils.Created(c, lead)
 }
 
-// computeLeadScore sums the Weight of every active LeadScoringCriterion that
-// matches this Lead (FR-CRM-006). Unknown Field values never match — new
-// match fields are additive, not something existing rows accidentally start
-// matching. "has_company_name" checks CompanyID; the key keeps its name so
-// existing Admin-configured criteria keep matching.
-func (h *LeadHandler) computeLeadScore(lead models.Lead) (int, error) {
-	score, _, err := h.computeLeadScoreDetailed(lead)
-	return score, err
+// score recomputes the Lead's score (internal/scoring) in memory and sets
+// its band and classification — FR-CRM-006/007.
+func (h *LeadHandler) score(lead *models.Lead) error {
+	_, err := scoring.Score(h.DB, lead, time.Now())
+	return err
 }
 
-// computeLeadScoreDetailed is computeLeadScore plus which criteria matched,
-// for FR-CRM-007's score breakdown (GET /leads/:id/score-breakdown).
-func (h *LeadHandler) computeLeadScoreDetailed(lead models.Lead) (int, []models.LeadScoringCriterion, error) {
-	var criteria []models.LeadScoringCriterion
-	if err := h.DB.Where("is_active = ?", true).Find(&criteria).Error; err != nil {
-		return 0, nil, err
-	}
-	score := 0
-	matched := make([]models.LeadScoringCriterion, 0, len(criteria))
-	for _, cr := range criteria {
-		isMatch := false
-		switch cr.Field {
-		case "source":
-			isMatch = string(lead.Source) == cr.MatchValue
-		case "has_company_name":
-			isMatch = lead.CompanyID != nil
-		case "has_phone":
-			isMatch = lead.Phone != ""
+// rescoreCompanies rescores the other open Leads of the given Companies
+// after a Lead joined or left them ("people from the same company" counts
+// them). The Lead's own write already succeeded, so a failure is logged.
+func (h *LeadHandler) rescoreCompanies(leadID uint, companyIDs ...*uint) {
+	seen := map[uint]bool{}
+	for _, id := range companyIDs {
+		if id == nil || seen[*id] {
+			continue
 		}
-		if isMatch {
-			score += cr.Weight
-			matched = append(matched, cr)
+		seen[*id] = true
+		if err := scoring.RefreshCompany(h.DB, *id, time.Now()); err != nil {
+			log.Printf("leads: rescore company %d after lead %d: %v", *id, leadID, err)
 		}
 	}
-	return score, matched, nil
-}
-
-// computeAndClassify recomputes lead.Score and sets lead.Classification —
-// FR-CRM-006/007. manualClassification lets a caller explicitly mark a Lead
-// "sql" (sales-ready); any other value defers to the auto mql/none result
-// against AppSettings.LeadScoringMqlThreshold.
-func (h *LeadHandler) computeAndClassify(lead *models.Lead, manualClassification models.LeadClassification) error {
-	score, err := h.computeLeadScore(*lead)
-	if err != nil {
-		return err
-	}
-	lead.Score = score
-
-	if manualClassification == models.LeadClassificationSQL {
-		lead.Classification = string(models.LeadClassificationSQL)
-		return nil
-	}
-
-	threshold := models.DefaultAppSettings.LeadScoringMqlThreshold
-	var settings models.AppSettings
-	if err := h.DB.First(&settings, 1).Error; err == nil {
-		threshold = settings.LeadScoringMqlThreshold
-	}
-	if score >= threshold {
-		lead.Classification = string(models.LeadClassificationMQL)
-	} else {
-		lead.Classification = string(models.LeadClassificationNone)
-	}
-	return nil
 }
 
 // pickAutoAssignee implements round-robin lead assignment via a stateless
@@ -402,21 +396,14 @@ func (h *LeadHandler) Get(c *fiber.Ctx) error {
 	return utils.OK(c, lead)
 }
 
-type scoreBreakdownCriterion struct {
-	ID     uint   `json:"id"`
-	Name   string `json:"name"`
-	Field  string `json:"field"`
-	Weight int    `json:"weight"`
-}
-
 // ScoreBreakdown godoc
 // @Summary Explain a Lead's score (Sales pipeline roles)
-// @Description FR-CRM-007 — returns the same total as Lead.Score plus which active LeadScoringCriterion rows matched and contributed, so a rep can see why a Lead scored what it did without needing Admin access to /admin/lead-scoring-criteria (Admin-only). Recomputed live from the Lead's current fields, same as computeAndClassify — always consistent with Lead.Score even if criteria changed since the Lead was last saved.
+// @Description FR-CRM-007 — the Lead's score recomputed live (internal/scoring): score (rounded) and score_exact, band and band_style, classification and sales_ready, parts (fit, behavior, intent, recency — each with its raw points, full points, 0–100 score, weight, weighted contribution and the matched criteria, count = matching occurrences), marketing_score, sales_score, last_engaged_at and days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.
 // @Tags leads
 // @Security BearerAuth
 // @Produce json
 // @Param id path int true "Lead ID"
-// @Success 200 {object} map[string]interface{} "{score, threshold, classification, matched: scoreBreakdownCriterion[]}"
+// @Success 200 {object} map[string]interface{} "scoring.Result plus band_style, classification, sales_ready"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
 // @Router /leads/{id}/score-breakdown [get]
 func (h *LeadHandler) ScoreBreakdown(c *fiber.Ctx) error {
@@ -424,28 +411,27 @@ func (h *LeadHandler) ScoreBreakdown(c *fiber.Ctx) error {
 	if err := utils.FindByID(c, h.DB, &lead, "Lead not found"); err != nil {
 		return nil
 	}
-
-	score, matchedCriteria, err := h.computeLeadScoreDetailed(lead)
+	model, err := scoring.LoadModel(h.DB)
 	if err != nil {
 		return utils.Internal(c, "Failed to compute score breakdown")
 	}
-
-	threshold := models.DefaultAppSettings.LeadScoringMqlThreshold
-	var settings models.AppSettings
-	if err := h.DB.First(&settings, 1).Error; err == nil {
-		threshold = settings.LeadScoringMqlThreshold
+	signals, err := scoring.LoadSignals(h.DB, &lead)
+	if err != nil {
+		return utils.Internal(c, "Failed to compute score breakdown")
 	}
-
-	matched := make([]scoreBreakdownCriterion, 0, len(matchedCriteria))
-	for _, cr := range matchedCriteria {
-		matched = append(matched, scoreBreakdownCriterion{ID: cr.ID, Name: cr.Name, Field: cr.Field, Weight: cr.Weight})
-	}
-
+	result := scoring.Compute(model, &lead, signals, time.Now())
 	return utils.OK(c, fiber.Map{
-		"score":          score,
-		"threshold":      threshold,
-		"classification": lead.Classification,
-		"matched":        matched,
+		"score":              result.Total,
+		"score_exact":        result.Exact,
+		"band":               result.Band,
+		"band_style":         model.BandStyle,
+		"classification":     scoring.Classification(result.Band, lead.SalesReady),
+		"sales_ready":        lead.SalesReady,
+		"parts":              result.Parts,
+		"marketing_score":    result.MarketingScore,
+		"sales_score":        result.SalesScore,
+		"last_engaged_at":    result.LastEngagedAt,
+		"days_since_engaged": result.DaysSinceEngaged,
 	})
 }
 
@@ -527,17 +513,10 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 		lead.Position = leadLanes.next(h.DB, lead.Status)
 	}
 
-	// A general-purpose Update PUT doesn't necessarily resend classification
-	// (most fields, like a status/notes edit, have nothing to do with it), so
-	// treat an omitted classification as "leave the manual sql override as it
-	// was" rather than letting it fall through to computeAndClassify's
-	// auto-recompute and silently downgrade a Lead a rep already marked
-	// sales-ready. An explicit "sql" in the form still always wins.
-	manualClassification := form.Classification
-	if manualClassification == "" && models.LeadClassification(lead.Classification) == models.LeadClassificationSQL {
-		manualClassification = models.LeadClassificationSQL
-	}
-	if err := h.computeAndClassify(&lead, manualClassification); err != nil {
+	// Omitted scoring fields and an omitted sales_ready keep their stored
+	// values (a manual Sales Ready mark survives an ordinary edit).
+	form.applyScoringInputs(&lead)
+	if err := h.score(&lead); err != nil {
 		return utils.Internal(c, "Failed to score lead")
 	}
 
@@ -552,6 +531,9 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	})
 	if err != nil {
 		return utils.Internal(c, "Failed to update lead")
+	}
+	if !utils.UintPtrEqual(oldCompanyID, lead.CompanyID) {
+		h.rescoreCompanies(lead.ID, oldCompanyID, lead.CompanyID)
 	}
 	return utils.OK(c, lead)
 }
@@ -609,6 +591,10 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	lead.Position = leadLanes.placeOnMove(h.DB, form.Position, oldStatus != lead.Status, lead.Status, lead.Position)
 	if oldStatus != lead.Status {
 		lead.MarkStageEntered(string(oldStatus))
+	}
+	// Status is an Intent signal — rescore before saving.
+	if err := h.score(&lead); err != nil {
+		return utils.Internal(c, "Failed to score lead")
 	}
 
 	rebalanced := false
@@ -712,10 +698,24 @@ func (h *LeadHandler) BulkReassign(c *fiber.Ctx) error {
 // @Failure 400 {object} map[string]interface{} "ids is required"
 // @Router /leads/bulk-tag [patch]
 func (h *LeadHandler) BulkTag(c *fiber.Ctx) error {
-	return bulkTagEntity(c, h.DB, "lead",
+	if err := bulkTagEntity(c, h.DB, "lead",
 		func(l *models.Lead) *uint { return l.AssignedTo },
 		func(l *models.Lead) []string { return []string(l.Tags) },
-		func(l *models.Lead, tags []string) { l.Tags = tags })
+		func(l *models.Lead, tags []string) { l.Tags = tags }); err != nil {
+		return err
+	}
+	// Tags can be Intent signals ("has_tag" criteria) — rescore what changed.
+	// The tags are already saved, so a scoring failure is logged, not a 500;
+	// the daily refresh catches it up.
+	if c.Response().StatusCode() == fiber.StatusNoContent {
+		var form bulkTagForm
+		if err := c.BodyParser(&form); err == nil {
+			if err := scoring.RefreshIDs(h.DB, form.IDs, time.Now()); err != nil {
+				log.Printf("leads: rescore after bulk tag: %v", err)
+			}
+		}
+	}
+	return nil
 }
 
 // BulkArchive godoc

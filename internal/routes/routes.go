@@ -75,6 +75,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	jobTitleOptionH := handlers.NewJobTitleOptionHandler(db)
 	productCategoryOptionH := handlers.NewProductCategoryOptionHandler(db)
 	leadScoringCriteriaH := handlers.NewLeadScoringCriteriaHandler(db)
+	leadScoringModelH := handlers.NewLeadScoringModelHandler(db)
+	leadEventH := handlers.NewLeadEventHandler(db)
 	notificationRuleH := handlers.NewNotificationRuleHandler(db)
 	notificationLogH := handlers.NewNotificationLogHandler(db)
 	settingsH := handlers.NewSettingsHandler(db, cfg)
@@ -264,6 +266,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openLeads.Post("/", idempotency, leadH.Create)
 	openLeads.Get("/:id", leadH.Get)
 	openLeads.Put("/:id", leadH.Update)
+	// A website/marketing tool records a Lead's signals (email opens, page
+	// visits, demo requests, ...) for lead scoring.
+	openLeads.Post("/:id/events", idempotency, leadEventH.CreateFromAPI)
 
 	// Deal payment schedules — read-only, the one Deal sub-resource exposed
 	// here, so an integration can follow a Project's deal_id to its planned
@@ -312,6 +317,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leads.Post("/", salesPipelineRoles, leadH.Create)
 	// Static routes before "/:id" so e.g. "trash" isn't captured as an id.
 	leads.Get("/status-counts", salesPipelineRoles, leadH.StatusCounts)
+	leads.Get("/scoring-model", salesPipelineRoles, leadScoringModelH.Get)
 	leads.Get("/trash", managerRoles, leadH.Trash)
 	leads.Patch("/bulk-reassign", managerRoles, leadH.BulkReassign)
 	leads.Patch("/bulk-tag", managerRoles, leadH.BulkTag)
@@ -320,6 +326,10 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Same gating as Get above (no extra role restriction beyond `authed`) —
 	// this is read-only detail about a Lead a caller can already view.
 	leads.Get("/:id/score-breakdown", leadH.ScoreBreakdown)
+	// Marketing/buying signals that feed event-based scoring criteria.
+	leads.Get("/:id/events", salesPipelineRoles, leadEventH.List)
+	leads.Post("/:id/events", salesPipelineRoles, leadEventH.Create)
+	leads.Delete("/:id/events/:eventId", salesPipelineRoles, leadEventH.Delete)
 	leads.Put("/:id", salesPipelineRoles, leadH.Update)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
 	// only) — see leadH.UpdateStatus's doc comment for why this exists
@@ -625,6 +635,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadScoringCriteria.Post("/", leadScoringCriteriaH.Create)
 	leadScoringCriteria.Patch("/:id", leadScoringCriteriaH.Update)
 	leadScoringCriteria.Delete("/:id", leadScoringCriteriaH.Delete)
+	// The score's caps, Recency window and MQL threshold as one full PUT.
+	authed.Put("/admin/lead-scoring-model", adminOnly, leadScoringModelH.Update)
 
 	// Workflow notification rules — Admin-only config, FR-CRM-100/101/102.
 	notificationRules := authed.Group("/admin/notification-rules", adminOnly)

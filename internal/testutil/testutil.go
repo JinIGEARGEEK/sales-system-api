@@ -61,6 +61,7 @@ var tables = []string{
 	// lead_scoring_criteria.name is uniqueIndex'd too, same as
 	// notification_rules above.
 	"lead_scoring_criteria",
+	"lead_events",
 	"projects",
 	"customer_products",
 	"products",

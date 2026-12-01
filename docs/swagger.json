@@ -630,6 +630,52 @@
                 }
             }
         },
+        "/admin/lead-scoring-model": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Full replace of the model (every field required). weights: 0–100 each, summing to 100; full_points (fit/behavior/intent) 1–10000; recency_tiers: 1–8 of {within_days 1–3650 (distinct), score 0–100}; decay_percent 0–100; decay_period_days 1–365; band_style \"stages\" or \"grades\"; stage_thresholds 0 \u003c warm \u003c mql \u003c sql \u003c hot ≤ 100; grade_thresholds 0 \u003c c \u003c b \u003c a ≤ 100. Every open Lead is rescored. Audited as settings/updated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/settings"
+                ],
+                "summary": "Update the lead scoring model (Admin only)",
+                "parameters": [
+                    {
+                        "description": "Scoring model",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadScoringModel"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadScoringModelResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid model (error.fields)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/admin/lead-sources": {
             "get": {
                 "security": [
@@ -5115,7 +5161,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Sort field, prefix with - for descending (e.g. -created_at, name)",
+                        "description": "Sort field, prefix with - for descending (created_at, name, position, company_name, score; e.g. -score for highest score first)",
                         "name": "sort",
                         "in": "query"
                     },
@@ -5350,6 +5396,31 @@
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/leads/scoring-model": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The lead score's configuration: part weights (percent, sum 100), full points per criteria part, Recency tiers, decay, band style and thresholds, the active criteria (each with its category/track) and the known lead event types.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "leads"
+                ],
+                "summary": "Get the lead scoring model (Sales pipeline roles)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadScoringModelResponse"
                         }
                     }
                 }
@@ -5691,6 +5762,157 @@
                 }
             }
         },
+        "/leads/{id}/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first (by occurred_at).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "leads"
+                ],
+                "summary": "List a Lead's events (Sales pipeline roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadEvent"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Lead not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Records a signal (email_open, email_click, website_visit, case_study_download, whitepaper_download, webinar_attended, pricing_page_visit, demo_request, contact_sales, trial_signup, enterprise_plan_view, competitor_comparison_view, integration_docs_view, product_category_search, unsubscribe, email_bounced) and rescores the Lead. occurred_at defaults to now and can't be in the future.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "leads"
+                ],
+                "summary": "Record a Lead event (Sales pipeline roles; also Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Event",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadEventForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadEvent"
+                        }
+                    },
+                    "404": {
+                        "description": "Lead not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown type, or occurred_at in the future",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/leads/{id}/events/{eventId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Hard delete; the recorder or a manager-level role only. Rescores the Lead.",
+                "tags": [
+                    "leads"
+                ],
+                "summary": "Delete a Lead event (Sales pipeline roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Event ID",
+                        "name": "eventId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Not the recorder",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Event not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/leads/{id}/restore": {
             "post": {
                 "security": [
@@ -5739,7 +5961,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "FR-CRM-007 — returns the same total as Lead.Score plus which active LeadScoringCriterion rows matched and contributed, so a rep can see why a Lead scored what it did without needing Admin access to /admin/lead-scoring-criteria (Admin-only). Recomputed live from the Lead's current fields, same as computeAndClassify — always consistent with Lead.Score even if criteria changed since the Lead was last saved.",
+                "description": "FR-CRM-007 — the Lead's score recomputed live (internal/scoring): score (rounded) and score_exact, band and band_style, classification and sales_ready, parts (fit, behavior, intent, recency — each with its raw points, full points, 0–100 score, weight, weighted contribution and the matched criteria, count = matching occurrences), marketing_score, sales_score, last_engaged_at and days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.",
                 "produces": [
                     "application/json"
                 ],
@@ -5758,7 +5980,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "{score, threshold, classification, matched: scoreBreakdownCriterion[]}",
+                        "description": "scoring.Result plus band_style, classification, sales_ready",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -9807,8 +10029,63 @@
                     "description": "LastWeeklyDigestAt — when the digest last went out; server-set only,\nso a restart mid-Monday can't send the same week twice.",
                     "type": "string"
                 },
+                "lead_score_band_style": {
+                    "type": "string"
+                },
+                "lead_score_behavior_full_points": {
+                    "type": "integer"
+                },
+                "lead_score_behavior_weight": {
+                    "type": "integer"
+                },
+                "lead_score_decay_percent": {
+                    "type": "integer"
+                },
+                "lead_score_decay_period_days": {
+                    "type": "integer"
+                },
+                "lead_score_fit_full_points": {
+                    "type": "integer"
+                },
+                "lead_score_fit_weight": {
+                    "description": "Lead score model (internal/scoring). Weights (percent of the final\nscore) must sum to 100. FullPoints is how many raw criteria points\nmake a part 100/100. RecencyTiers map days since the last engagement\nto a 0–100 Recency score. Decay: engagement points lose DecayPercent\nevery DecayPeriodDays of age. BandStyle picks Cold/Warm/MQL/SQL/Hot\n(\"stages\", thresholds Warm/LeadScoringMqlThreshold/SQL/Hot) or A–D\n(\"grades\", thresholds C/B/A). Written by PUT /admin/lead-scoring-model.",
+                    "type": "integer"
+                },
+                "lead_score_grade_a_threshold": {
+                    "type": "integer"
+                },
+                "lead_score_grade_b_threshold": {
+                    "type": "integer"
+                },
+                "lead_score_grade_c_threshold": {
+                    "type": "integer"
+                },
+                "lead_score_hot_threshold": {
+                    "type": "integer"
+                },
+                "lead_score_intent_full_points": {
+                    "type": "integer"
+                },
+                "lead_score_intent_weight": {
+                    "type": "integer"
+                },
+                "lead_score_recency_tiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.RecencyTier"
+                    }
+                },
+                "lead_score_recency_weight": {
+                    "type": "integer"
+                },
+                "lead_score_sql_threshold": {
+                    "type": "integer"
+                },
+                "lead_score_warm_threshold": {
+                    "type": "integer"
+                },
                 "lead_scoring_mql_threshold": {
-                    "description": "LeadScoringMqlThreshold — FR-CRM-007: a Lead whose computed Score meets\nor exceeds this value is classified \"mql\". Lives here rather than a new\nsingleton table since it's one more Admin-tunable number, same shape as\nthe two fields above.",
+                    "description": "LeadScoringMqlThreshold — FR-CRM-007: the MQL band's lower bound (see\nthe lead score model below). Lives here rather than a new\nsingleton table since it's one more Admin-tunable number, same shape as\nthe two fields above.",
                     "type": "integer"
                 },
                 "quarterly_sales_target": {
@@ -10453,6 +10730,9 @@
                 "assigned_to": {
                     "type": "integer"
                 },
+                "budget_identified": {
+                    "type": "boolean"
+                },
                 "business_unit": {
                     "description": "BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a\nlightweight tag of which Project or Product this Lead is interested\nin, not a real FK into the Project/CustomerProduct tables (api-system-\nspec.md §7.1/§7.4 note this exact distinction for Deal; same applies\nhere). Carried over automatically to the Deal on conversion.",
                     "allOf": [
@@ -10493,6 +10773,22 @@
                 "id": {
                     "type": "integer"
                 },
+                "is_decision_maker": {
+                    "type": "boolean"
+                },
+                "job_title": {
+                    "description": "Fit inputs — scoring facts about the person. Optional on PUT: an\nomitted field keeps the stored value.",
+                    "type": "string"
+                },
+                "last_engaged_at": {
+                    "type": "string"
+                },
+                "location": {
+                    "type": "string"
+                },
+                "marketing_score": {
+                    "type": "integer"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -10525,8 +10821,30 @@
                         }
                     ]
                 },
+                "sales_ready": {
+                    "description": "SalesReady is a rep's manual \"Mark Sales Ready\" — classification stays\n\"sql\" through every rescore while it's set.",
+                    "type": "boolean"
+                },
+                "sales_score": {
+                    "type": "integer"
+                },
                 "score": {
-                    "description": "Score/Classification — FR-CRM-006/007. Score is the sum of matching\nactive LeadScoringCriterion weights, recomputed on Create/Update.\nClassification is derived from Score vs AppSettings.LeadScoringMqlThreshold\n(\"mql\"), or set manually by a rep to \"sql\"; \"none\" below threshold.",
+                    "description": "Score/Classification — FR-CRM-006/007. Score (0–100) = Σ part score ×\nits weight (internal/scoring), recomputed whenever an input changes\nand daily (Recency, decay). The four part scores are each 0–100.\nScoreBand is the band Score falls in (cold, warm, mql, sql, hot — or\na–d with the \"grades\" band style). MarketingScore and SalesScore\n(0–100) split engagement points by track. LastEngagedAt is what\nRecency counts from. Classification is the older 3-way bucket, kept\nfor its consumers: \"sql\" for a rep's manual Sales Ready mark or an\nsql/hot (a/b) band, \"mql\" for the mql (c) band, else \"none\".",
+                    "type": "integer"
+                },
+                "score_band": {
+                    "type": "string"
+                },
+                "score_behavior": {
+                    "type": "integer"
+                },
+                "score_fit": {
+                    "type": "integer"
+                },
+                "score_intent": {
+                    "type": "integer"
+                },
+                "score_recency": {
                     "type": "integer"
                 },
                 "source": {
@@ -10565,6 +10883,115 @@
                 "LeadClassificationMQL",
                 "LeadClassificationSQL"
             ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.LeadEvent": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by_id": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lead_id": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source: \"manual\" (logged in the app) or \"api\" (Open API).",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.LeadScoreCategory": {
+            "type": "string",
+            "enum": [
+                "fit",
+                "behavior",
+                "intent",
+                "recency"
+            ],
+            "x-enum-varnames": [
+                "LeadScoreFit",
+                "LeadScoreBehavior",
+                "LeadScoreIntent",
+                "LeadScoreRecency"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.LeadScoreTrack": {
+            "type": "string",
+            "enum": [
+                "",
+                "marketing",
+                "sales"
+            ],
+            "x-enum-varnames": [
+                "LeadScoreTrackNone",
+                "LeadScoreTrackMarketing",
+                "LeadScoreTrackSales"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.LeadScoringCriterion": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadScoreCategory"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "match_value": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "integer"
+                },
+                "track": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadScoreTrack"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "weight": {
+                    "description": "Weight is the criterion's points (negative allowed: a penalty).",
+                    "type": "integer"
+                }
+            }
         },
         "github_com_igeargeek_sales-system-api_internal_models.LeadSource": {
             "type": "string",
@@ -11366,6 +11793,17 @@
                 },
                 "wht_rate": {
                     "type": "number"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.RecencyTier": {
+            "type": "object",
+            "properties": {
+                "score": {
+                    "type": "integer"
+                },
+                "within_days": {
+                    "type": "integer"
                 }
             }
         },
@@ -12220,6 +12658,20 @@
                 }
             }
         },
+        "internal_handlers.gradeThresholds": {
+            "type": "object",
+            "properties": {
+                "a": {
+                    "type": "integer"
+                },
+                "b": {
+                    "type": "integer"
+                },
+                "c": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_handlers.importError": {
             "type": "object",
             "properties": {
@@ -12251,11 +12703,42 @@
                 }
             }
         },
+        "internal_handlers.leadEventForm": {
+            "type": "object",
+            "properties": {
+                "note": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.leadEventTypeInfo": {
+            "type": "object",
+            "properties": {
+                "negative": {
+                    "type": "boolean"
+                },
+                "track": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadScoreTrack"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.leadForm": {
             "type": "object",
             "properties": {
                 "assigned_to": {
                     "type": "integer"
+                },
+                "budget_identified": {
+                    "type": "boolean"
                 },
                 "business_unit": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit"
@@ -12277,6 +12760,16 @@
                 "email": {
                     "type": "string"
                 },
+                "is_decision_maker": {
+                    "type": "boolean"
+                },
+                "job_title": {
+                    "description": "Lead-scoring Fit inputs and the manual Sales Ready mark — pointers so\nan omitted field keeps the stored value on PUT (older clients don't\nsend them). sales_ready: false clears a mark; classification \"sql\"\nstill sets one.",
+                    "type": "string"
+                },
+                "location": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -12292,11 +12785,90 @@
                 "referred_by_type": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
                 },
+                "sales_ready": {
+                    "type": "boolean"
+                },
                 "source": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource"
                 },
                 "status": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus"
+                }
+            }
+        },
+        "internal_handlers.leadScoringModel": {
+            "type": "object",
+            "properties": {
+                "band_style": {
+                    "type": "string"
+                },
+                "decay_percent": {
+                    "type": "integer"
+                },
+                "decay_period_days": {
+                    "type": "integer"
+                },
+                "full_points": {
+                    "$ref": "#/definitions/internal_handlers.partNumbers"
+                },
+                "grade_thresholds": {
+                    "$ref": "#/definitions/internal_handlers.gradeThresholds"
+                },
+                "recency_tiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.RecencyTier"
+                    }
+                },
+                "stage_thresholds": {
+                    "$ref": "#/definitions/internal_handlers.stageThresholds"
+                },
+                "weights": {
+                    "$ref": "#/definitions/internal_handlers.partNumbers"
+                }
+            }
+        },
+        "internal_handlers.leadScoringModelResponse": {
+            "type": "object",
+            "properties": {
+                "band_style": {
+                    "type": "string"
+                },
+                "criteria": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadScoringCriterion"
+                    }
+                },
+                "decay_percent": {
+                    "type": "integer"
+                },
+                "decay_period_days": {
+                    "type": "integer"
+                },
+                "event_types": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.leadEventTypeInfo"
+                    }
+                },
+                "full_points": {
+                    "$ref": "#/definitions/internal_handlers.partNumbers"
+                },
+                "grade_thresholds": {
+                    "$ref": "#/definitions/internal_handlers.gradeThresholds"
+                },
+                "recency_tiers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.RecencyTier"
+                    }
+                },
+                "stage_thresholds": {
+                    "$ref": "#/definitions/internal_handlers.stageThresholds"
+                },
+                "weights": {
+                    "$ref": "#/definitions/internal_handlers.partNumbers"
                 }
             }
         },
@@ -12466,6 +13038,23 @@
                     "type": "integer"
                 },
                 "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.partNumbers": {
+            "type": "object",
+            "properties": {
+                "behavior": {
+                    "type": "integer"
+                },
+                "fit": {
+                    "type": "integer"
+                },
+                "intent": {
+                    "type": "integer"
+                },
+                "recency": {
                     "type": "integer"
                 }
             }
@@ -12978,6 +13567,23 @@
                 },
                 "won_value": {
                     "type": "number"
+                }
+            }
+        },
+        "internal_handlers.stageThresholds": {
+            "type": "object",
+            "properties": {
+                "hot": {
+                    "type": "integer"
+                },
+                "mql": {
+                    "type": "integer"
+                },
+                "sql": {
+                    "type": "integer"
+                },
+                "warm": {
+                    "type": "integer"
                 }
             }
         },

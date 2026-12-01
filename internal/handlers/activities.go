@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
@@ -131,6 +133,7 @@ func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&activity).Error; err != nil {
 		return utils.Internal(c, "Failed to create activity")
 	}
+	rescoreLeadFor(h.DB, activity)
 
 	var user models.User
 	if err := h.DB.First(&user, actorID).Error; err == nil {
@@ -151,5 +154,19 @@ func (h *ActivityHandler) Delete(c *fiber.Ctx) error {
 	if err := h.DB.Delete(&activity).Error; err != nil {
 		return utils.Internal(c, "Failed to delete activity")
 	}
+	rescoreLeadFor(h.DB, activity)
 	return utils.NoContent(c)
+}
+
+// rescoreLeadFor recomputes a Lead's score after an activity on it was
+// logged or deleted (Behavior counts and Recency both read activities).
+// The activity write already succeeded, so a scoring failure is logged
+// rather than failing the request; the daily refresh catches it up.
+func rescoreLeadFor(db *gorm.DB, activity models.Activity) {
+	if activity.RelatedType != models.RelatedTypeLead {
+		return
+	}
+	if err := scoring.RefreshIDs(db, []uint{activity.RelatedID}, time.Now()); err != nil {
+		log.Printf("activities: rescore lead %d: %v", activity.RelatedID, err)
+	}
 }

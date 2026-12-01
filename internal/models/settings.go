@@ -23,11 +23,35 @@ type AppSettings struct {
 	ID                   uint  `gorm:"primaryKey" json:"id"`
 	QuarterlySalesTarget int64 `gorm:"not null;default:3000000" json:"quarterly_sales_target"`
 	AnnualRevenueGoal    int64 `gorm:"not null;default:12000000" json:"annual_revenue_goal"`
-	// LeadScoringMqlThreshold — FR-CRM-007: a Lead whose computed Score meets
-	// or exceeds this value is classified "mql". Lives here rather than a new
+	// LeadScoringMqlThreshold — FR-CRM-007: the MQL band's lower bound (see
+	// the lead score model below). Lives here rather than a new
 	// singleton table since it's one more Admin-tunable number, same shape as
 	// the two fields above.
 	LeadScoringMqlThreshold int `gorm:"not null;default:50" json:"lead_scoring_mql_threshold"`
+	// Lead score model (internal/scoring). Weights (percent of the final
+	// score) must sum to 100. FullPoints is how many raw criteria points
+	// make a part 100/100. RecencyTiers map days since the last engagement
+	// to a 0–100 Recency score. Decay: engagement points lose DecayPercent
+	// every DecayPeriodDays of age. BandStyle picks Cold/Warm/MQL/SQL/Hot
+	// ("stages", thresholds Warm/LeadScoringMqlThreshold/SQL/Hot) or A–D
+	// ("grades", thresholds C/B/A). Written by PUT /admin/lead-scoring-model.
+	LeadScoreFitWeight          int          `gorm:"not null;default:40" json:"lead_score_fit_weight"`
+	LeadScoreBehaviorWeight     int          `gorm:"not null;default:35" json:"lead_score_behavior_weight"`
+	LeadScoreIntentWeight       int          `gorm:"not null;default:15" json:"lead_score_intent_weight"`
+	LeadScoreRecencyWeight      int          `gorm:"not null;default:10" json:"lead_score_recency_weight"`
+	LeadScoreFitFullPoints      int          `gorm:"not null;default:75" json:"lead_score_fit_full_points"`
+	LeadScoreBehaviorFullPoints int          `gorm:"not null;default:100" json:"lead_score_behavior_full_points"`
+	LeadScoreIntentFullPoints   int          `gorm:"not null;default:60" json:"lead_score_intent_full_points"`
+	LeadScoreRecencyTiers       RecencyTiers `gorm:"type:jsonb;not null;default:'[{\"within_days\":1,\"score\":100},{\"within_days\":7,\"score\":75},{\"within_days\":30,\"score\":50},{\"within_days\":60,\"score\":25}]'" json:"lead_score_recency_tiers"`
+	LeadScoreDecayPercent       int          `gorm:"not null;default:10" json:"lead_score_decay_percent"`
+	LeadScoreDecayPeriodDays    int          `gorm:"not null;default:30" json:"lead_score_decay_period_days"`
+	LeadScoreBandStyle          string       `gorm:"type:varchar(16);not null;default:'stages'" json:"lead_score_band_style"`
+	LeadScoreWarmThreshold      int          `gorm:"not null;default:30" json:"lead_score_warm_threshold"`
+	LeadScoreSqlThreshold       int          `gorm:"not null;default:70" json:"lead_score_sql_threshold"`
+	LeadScoreHotThreshold       int          `gorm:"not null;default:85" json:"lead_score_hot_threshold"`
+	LeadScoreGradeCThreshold    int          `gorm:"not null;default:40" json:"lead_score_grade_c_threshold"`
+	LeadScoreGradeBThreshold    int          `gorm:"not null;default:60" json:"lead_score_grade_b_threshold"`
+	LeadScoreGradeAThreshold    int          `gorm:"not null;default:80" json:"lead_score_grade_a_threshold"`
 	// RequireSignedContractBeforeWon — FR-CRM-045: "configurable, not
 	// hard-enforced by default," so it defaults false. When true,
 	// DealHandler blocks a Deal from moving into Won (via Create, Update, or
@@ -61,6 +85,23 @@ var DefaultAppSettings = AppSettings{
 	QuarterlySalesTarget:           3000000,
 	AnnualRevenueGoal:              12000000,
 	LeadScoringMqlThreshold:        50,
+	LeadScoreFitWeight:             40,
+	LeadScoreBehaviorWeight:        35,
+	LeadScoreIntentWeight:          15,
+	LeadScoreRecencyWeight:         10,
+	LeadScoreFitFullPoints:         75,
+	LeadScoreBehaviorFullPoints:    100,
+	LeadScoreIntentFullPoints:      60,
+	LeadScoreRecencyTiers:          DefaultRecencyTiers,
+	LeadScoreDecayPercent:          10,
+	LeadScoreDecayPeriodDays:       30,
+	LeadScoreBandStyle:             BandStyleStages,
+	LeadScoreWarmThreshold:         30,
+	LeadScoreSqlThreshold:          70,
+	LeadScoreHotThreshold:          85,
+	LeadScoreGradeCThreshold:       40,
+	LeadScoreGradeBThreshold:       60,
+	LeadScoreGradeAThreshold:       80,
 	RequireSignedContractBeforeWon: false,
 	WeeklyDigestEnabled:            true,
 }
