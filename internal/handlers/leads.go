@@ -51,7 +51,7 @@ func NewLeadHandler(db *gorm.DB) *LeadHandler {
 // @Param assigned_to query string false "Filter by assigned Sales Rep user ID, or the word unassigned"
 // @Param company_id query int false "Filter by Company ID"
 // @Param search query string false "Search by name, email, or company name"
-// @Param sort query string false "Sort field, prefix with - for descending (created_at, name, position, company_name, score; e.g. -score for highest score first)"
+// @Param sort query string false "Sort field, prefix with - for descending (created_at, name, position, company_name, score, status; e.g. -score for highest score first, status for New → Contacted → Qualified → Disqualified, newest first in each)"
 // @Param exclude_converted query bool false "Exclude leads already converted to a Deal"
 // @Param only_converted query bool false "Only leads already converted to a Deal"
 // @Param page query int false "Page number (default 1)"
