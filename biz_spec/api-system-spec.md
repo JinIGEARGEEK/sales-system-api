@@ -359,6 +359,7 @@ interface Company {
 | `PUT` | `/companies/:id` | 🟢 | Update (full replace). Exception: `branch_code`/`postal_code` keep their saved value when the key is absent from the body (explicit `null`/`""` clears), since they're newer than existing clients such as the staff Company form. Same rule as `stale_days` on the stage config resources. The tax ID + branch `409` only runs when the pair changes, so a legacy duplicate can still be edited. |
 | `DELETE` | `/companies/:id` | 🟢 | Soft delete (`deleted_at`/`deleted_by`, §1.6; `status` is untouched) — never a hard delete, since Deals/Contacts/Payments reference `company_id`. **Admin/Sales Manager only** (`403` otherwise). `409` while the Company has an open or Won (non-deleted) Deal. Delete and `POST /companies/:id/restore` write `company`/`deleted` and `company`/`restored` audit entries (§8.5). Restore is `409` when a live Company has since taken its website domain. |
 | `POST` | `/companies/import` | 🟢 | Bulk import — see §6.2. `FR-CRM-014`. |
+| `POST` | `/companies/import/rows` | 🟢 | Generic column-mapped import (JSON rows) — see §6.2. `FR-CRM-014`. Added 2026-12-02. |
 | `POST` | `/companies/:id/merge` | 🟢 | Merge duplicate Companies into `:id`. **Admin/Sales Manager only.** See "Merging duplicates" below. |
 
 
@@ -443,14 +444,15 @@ interface Contact {
 
 ### 6.2 Bulk import (Companies/Contacts)
 
-Backs `components/Crm/ImportContactsModal.vue` — currently a **client-side-only** CSV/XLS/XLSX parser with no backend call; this endpoint replaces that parsing with a real server-side import so duplicate detection can be authoritative instead of best-effort in the browser.
+`POST /companies/import/rows` backs the frontend's generic import (`CrmImportMappedModal`, 2026-12-02): the browser reads any CSV/XLS/XLSX, the user maps its columns, and the mapped rows come here as JSON. The FlowAccount importer (`CrmImportContactsModal`) still writes through `POST /companies` / `POST /contacts`. The two CSV endpoints have no frontend caller.
 
 | Method | Path | Status | Description |
 |---|---|---|---|
 | `POST` | `/companies/import` | 🟢 | Body: `file`, a `.csv` (XLS/XLSX is `400`) of at most 10 MB (`413`) and 5000 data rows (`400`), header row skipped. Columns `name,industry,size,website`; a row without `name` is skipped. A matched Company keeps its `name`, and an empty `industry`/`size`/`website` cell keeps the stored value. Response: `{ data: { created: number, updated: number, skipped: number, errors: { row: number, message: string }[] } }`. |
+| `POST` | `/companies/import/rows` | 🟢 | JSON body `{ rows: { row: number, company: { name, website, industry, address }, contact?: { name, email, phone, role_title } }[] }`, 1–5000 rows (`422` `rows: required` when empty, `400` over the limit). `row` is the file's own row number, echoed in errors (defaults to index + 2). Each row is validated first and skipped, writing nothing, with an error `code`: `company_name_required`, `invalid_website` (domain check as on the Company form), `contact_name_required` (a contact cell is filled but not the name), `invalid_email`, `invalid_phone`, `invalid_role_title` (must be an active job title, matched case-insensitively and stored in the list's spelling), `nul_character`. A non-empty `industry` is added to the industry options (`EnsureActiveIndustry`, as the Company form does). Valid rows are written in one transaction with the CSV imports' own writers (`saveImportCompany`, `saveImportContact`): Companies first in file order (dedup as `/companies/import`; a matched one keeps its name, non-empty `industry`/`website`/`address` overwrite), then each row's Contact under that Company (dedup as `/contacts/import`). A write the database refuses is rolled back to its savepoint and reported as `company_save_failed` (the row's contact isn't attempted) or `contact_save_failed` (the Company stays). Response: `{ data: { companies: { created, updated }, contacts: { created, updated }, skipped: number, failed: number, errors: { row, code, message }[] } }`, errors sorted by row. |
 | `POST` | `/contacts/import` | 🟢 | Same file rules and response. Columns `company_id,name,email,phone,role_title`; a row without `company_id`/`name`, or whose `company_id` isn't a whole number, is skipped (`invalid company_id`). Every `company_id` must exist (`422` before anything is written). Matches lower(email) within the row's Company only (never moves a Contact); an empty phone/role_title cell keeps the stored value. |
 
-> `FR-CRM-014` specifies dedup by email/domain; the current frontend parser dedupes by company **name** instead. Implement the backend against email/domain per the spec — this is a deliberate improvement over, not a mirror of, today's frontend behavior.
+> `FR-CRM-014` specifies dedup by email/domain: Companies by website domain (with the name fallback below), Contacts by email within their Company. All three endpoints share it.
 
 > Both imports save each row under its own savepoint: a row the database rejects is listed in `errors` and skipped, and the rest are still imported. A row containing a NUL byte is skipped while parsing.
 

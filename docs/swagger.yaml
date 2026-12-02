@@ -2688,6 +2688,73 @@ definitions:
       status:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus'
     type: object
+  internal_handlers.mappedImportCounts:
+    properties:
+      created:
+        type: integer
+      updated:
+        type: integer
+    type: object
+  internal_handlers.mappedImportError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+      row:
+        type: integer
+    type: object
+  internal_handlers.mappedImportRequest:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/internal_handlers.mappedImportRow'
+        type: array
+    type: object
+  internal_handlers.mappedImportResult:
+    properties:
+      companies:
+        $ref: '#/definitions/internal_handlers.mappedImportCounts'
+      contacts:
+        $ref: '#/definitions/internal_handlers.mappedImportCounts'
+      errors:
+        items:
+          $ref: '#/definitions/internal_handlers.mappedImportError'
+        type: array
+      failed:
+        type: integer
+      skipped:
+        type: integer
+    type: object
+  internal_handlers.mappedImportRow:
+    properties:
+      company:
+        properties:
+          address:
+            type: string
+          industry:
+            type: string
+          name:
+            type: string
+          website:
+            type: string
+        type: object
+      contact:
+        description: 'Contact is optional: nil (or all blank) imports the Company
+          alone.'
+        properties:
+          email:
+            type: string
+          name:
+            type: string
+          phone:
+            type: string
+          role_title:
+            type: string
+        type: object
+      row:
+        type: integer
+    type: object
   internal_handlers.mergeConflict:
     properties:
       field:
@@ -5820,6 +5887,53 @@ paths:
       security:
       - BearerAuth: []
       summary: Bulk-import companies from CSV
+      tags:
+      - companies
+  /companies/import/rows:
+    post:
+      consumes:
+      - application/json
+      description: 'The generic CSV/XLSX import (FR-CRM-014): the client parses any
+        file, maps its columns onto these fields and sends the rows as JSON (at most
+        5000). Each row needs company.name; contact is optional, but needs a name
+        when any contact field is filled. Validation (website domain, email, phone,
+        active job title — matched case-insensitively) skips a row without writing
+        it. Companies dedupe exactly like POST /companies/import (website domain,
+        else name when either side has no website; a match keeps its name and only
+        non-empty cells overwrite), contacts like POST /contacts/import (normalized
+        email within the row''s Company; name always, phone/role_title when non-empty).
+        One transaction, a savepoint per write: a row whose save fails is reported
+        and the rest are imported. New industries are added to the industry options,
+        as the Company form does.'
+      parameters:
+      - description: 'rows: { row, company: { name, website, industry, address },
+          contact?: { name, email, phone, role_title } }[]'
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.mappedImportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: per-entity created/updated, skipped/failed row counts and a
+            per-row error list (row, code, message)
+          schema:
+            $ref: '#/definitions/internal_handlers.mappedImportResult'
+        "400":
+          description: Body isn't JSON, or more than 5000 rows
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: No rows
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Bulk-import companies (each with an optional contact) from mapped rows
       tags:
       - companies
   /companies/trash:

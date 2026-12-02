@@ -436,6 +436,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	companies.Get("/", companyH.List)
 	companies.Post("/", companyH.Create)
 	companies.Post("/import", importH.ImportCompanies)
+	// The generic import's column-mapped rows (JSON), FR-CRM-014.
+	companies.Post("/import/rows", importH.ImportMappedRows)
 	// Static routes before "/:id" so e.g. "trash" isn't captured as an id.
 	companies.Get("/trash", managerRoles, companyH.Trash)
 	companies.Get("/export", managerRoles, exportH.Companies)
