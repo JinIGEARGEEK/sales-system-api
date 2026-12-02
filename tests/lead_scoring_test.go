@@ -318,3 +318,26 @@ func TestLeadList_SortsByScore(t *testing.T) {
 	ids := listIDs(t, app, "/api/v1/leads?sort=-score", admin.ID, admin.Role)
 	require.Equal(t, []uint{high.ID, tieRecent.ID, tieOlder.ID, low.ID}, ids, "equal scores: most recent activity first")
 }
+
+// TestLeadList_SortsByStatusOrder guards sort=status: workflow order (not
+// alphabetical), newest first within a status.
+func TestLeadList_SortsByStatusOrder(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	mk := func(name string, status models.LeadStatus, age time.Duration) uint {
+		l := models.Lead{Name: name, Status: status}
+		require.NoError(t, db.Create(&l).Error)
+		require.NoError(t, db.Model(&l).UpdateColumn("created_at", time.Now().Add(-age)).Error)
+		return l.ID
+	}
+	disq := mk("Disq", models.LeadStatusDisqualified, time.Hour)
+	qual := mk("Qual", models.LeadStatusQualified, time.Hour)
+	contacted := mk("Contacted", models.LeadStatusContacted, time.Hour)
+	newOld := mk("New old", models.LeadStatusNew, 48*time.Hour)
+	newRecent := mk("New recent", models.LeadStatusNew, time.Hour)
+
+	ids := listIDs(t, app, "/api/v1/leads?sort=status", admin.ID, admin.Role)
+	require.Equal(t, []uint{newRecent, newOld, contacted, qual, disq}, ids)
+	ids = listIDs(t, app, "/api/v1/leads?sort=-status", admin.ID, admin.Role)
+	require.Equal(t, []uint{disq, qual, contacted, newRecent, newOld}, ids)
+}

@@ -395,6 +395,17 @@ func applyLeadLikeSort(query *gorm.DB, c *fiber.Ctx, table string, needsCompanyJ
 	if sortField == "company_name" {
 		return query
 	}
+	// sort=status groups Leads by their workflow order — New, Contacted,
+	// Qualified, Disqualified (reversed for -status) — newest first within
+	// each group. Not alphabetical: "Contacted" would come before "New".
+	if sort := c.Query("sort"); table == "leads" && (sort == "status" || sort == "-status") {
+		dir := " ASC"
+		if sort == "-status" {
+			dir = " DESC"
+		}
+		return query.Order("CASE leads.status WHEN 'New' THEN 1 WHEN 'Contacted' THEN 2 WHEN 'Qualified' THEN 3 WHEN 'Disqualified' THEN 4 ELSE 5 END" + dir).
+			Order("leads.created_at DESC").Order("leads.id DESC")
+	}
 	// Only Leads carry a score. sort=-score is the lead priority order:
 	// highest score, then the most recently engaged, then newest id.
 	if sort := c.Query("sort"); table == "leads" && (sort == "score" || sort == "-score") {
