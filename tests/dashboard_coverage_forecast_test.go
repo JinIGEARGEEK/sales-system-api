@@ -154,7 +154,9 @@ func TestDashboardCloseDateFigures_ApplyDashboardFilters(t *testing.T) {
 	repB := testutil.CreateUser(t, db, models.RoleSalesRep)
 
 	today := calendar.Today(time.Now())
-	overdue := dayStr(today.AddDate(0, 0, -40))
+	// Before this quarter, so it's overdue but never in the quarter's
+	// pipeline. (today-40 was inside the quarter for its last ~7 weeks.)
+	overdue := dayStr(calendar.QuarterStart(today).AddDate(0, 0, -10))
 	product, project := models.BusinessUnitProduct, models.BusinessUnitProject
 	// repB's Deals are in another business unit and should never be counted.
 	seed := func(rep *models.User, bu models.BusinessUnit, value float64, closeDate *string) *models.Deal {
