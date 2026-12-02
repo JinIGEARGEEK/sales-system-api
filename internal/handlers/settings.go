@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
@@ -45,6 +48,79 @@ type settingsForm struct {
 	LeadScoringMqlThreshold        *int64 `json:"lead_scoring_mql_threshold"`
 	RequireSignedContractBeforeWon *bool  `json:"require_signed_contract_before_won"`
 	WeeklyDigestEnabled            *bool  `json:"weekly_digest_enabled"`
+	companyProfileForm
+}
+
+// companyProfileForm is the optional letterhead part of the settings PATCH
+// (models.CompanyProfile, printed on the Quote PDF). Each field is kept
+// when omitted and cleared by "".
+type companyProfileForm struct {
+	CompanyName       *string `json:"company_name"`
+	CompanyNameEn     *string `json:"company_name_en"`
+	CompanyAddress    *string `json:"company_address"`
+	CompanyTaxID      *string `json:"company_tax_id"`
+	CompanyBranchCode *string `json:"company_branch_code"`
+	CompanyPhone      *string `json:"company_phone"`
+	CompanyEmail      *string `json:"company_email"`
+	CompanyWebsite    *string `json:"company_website"`
+	QuoteTerms        *string `json:"quote_terms"`
+}
+
+// Length caps for the free-text letterhead fields: generous for a Thai
+// registered name/address, but bounded so one paste can't push the Quote
+// PDF's header onto a second page.
+const (
+	companyProfileLineMax  = 200
+	companyProfileBlockMax = 500
+	quoteTermsMax          = 3000
+)
+
+// applyTo validates the form's present fields and writes them into p,
+// writing the 422 itself and returning false on the first invalid one (the
+// same contract as requireNonNegative).
+func (f companyProfileForm) applyTo(c *fiber.Ctx, p *models.CompanyProfile) bool {
+	fields := []struct {
+		key   string
+		value *string
+		dst   *string
+		max   int
+	}{
+		{"company_name", f.CompanyName, &p.CompanyName, companyProfileLineMax},
+		{"company_name_en", f.CompanyNameEn, &p.CompanyNameEn, companyProfileLineMax},
+		{"company_address", f.CompanyAddress, &p.CompanyAddress, companyProfileBlockMax},
+		{"company_tax_id", f.CompanyTaxID, &p.CompanyTaxID, 20},
+		{"company_branch_code", f.CompanyBranchCode, &p.CompanyBranchCode, 5},
+		{"company_phone", f.CompanyPhone, &p.CompanyPhone, companyProfileLineMax},
+		{"company_email", f.CompanyEmail, &p.CompanyEmail, companyProfileLineMax},
+		{"company_website", f.CompanyWebsite, &p.CompanyWebsite, companyProfileLineMax},
+		{"quote_terms", f.QuoteTerms, &p.QuoteTerms, quoteTermsMax},
+	}
+	for _, field := range fields {
+		if field.value == nil {
+			continue
+		}
+		v := strings.TrimSpace(*field.value)
+		switch field.key {
+		case "company_tax_id":
+			v = utils.NormalizeTaxID(v)
+		case "company_branch_code":
+			if v != "" && !fiveDigitCode.MatchString(v) {
+				_ = utils.ValidationError(c, "company_branch_code must be 5 digits", map[string][]string{field.key: {"invalid"}})
+				return false
+			}
+		case "company_email":
+			if !utils.IsValidEmail(v) {
+				_ = utils.ValidationError(c, "company_email is not a valid email address", map[string][]string{field.key: {"invalid"}})
+				return false
+			}
+		}
+		if utf8.RuneCountInString(v) > field.max {
+			_ = utils.ValidationError(c, fmt.Sprintf("%s must be at most %d characters", field.key, field.max), map[string][]string{field.key: {"too_long"}})
+			return false
+		}
+		*field.dst = v
+	}
+	return true
 }
 
 // requireNonNegative validates one required *int64 form field, writing the
@@ -71,7 +147,7 @@ func requireNonNegative(c *fiber.Ctx, field string, value *int64) bool {
 
 // Update godoc
 // @Summary Update app settings
-// @Description Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won and weekly_digest_enabled are optional and left unchanged if omitted.
+// @Description Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code — 5 digits, company_phone, company_email, company_website, quote_terms; "" clears one) are optional and left unchanged if omitted.
 // @Tags admin/settings
 // @Security BearerAuth
 // @Accept json
@@ -106,10 +182,15 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	oldQuarterlyTarget, oldAnnualGoal, oldMqlThreshold := settings.QuarterlySalesTarget, settings.AnnualRevenueGoal, settings.LeadScoringMqlThreshold
 	oldRequireSignedContract := settings.RequireSignedContractBeforeWon
 	oldWeeklyDigest := settings.WeeklyDigestEnabled
+	oldProfile := settings.CompanyProfile
 	before := models.JSONMap{
 		"quarterly_sales_target": oldQuarterlyTarget, "annual_revenue_goal": oldAnnualGoal,
 		"lead_scoring_mql_threshold": oldMqlThreshold, "require_signed_contract_before_won": oldRequireSignedContract,
-		"weekly_digest_enabled": oldWeeklyDigest,
+		"weekly_digest_enabled": oldWeeklyDigest, "company_profile": oldProfile,
+	}
+	// Optional letterhead fields (Quote PDF), each kept when omitted.
+	if !form.companyProfileForm.applyTo(c, &settings.CompanyProfile) {
+		return nil
 	}
 
 	settings.QuarterlySalesTarget = *form.QuarterlySalesTarget
@@ -130,12 +211,12 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	after := models.JSONMap{
 		"quarterly_sales_target": settings.QuarterlySalesTarget, "annual_revenue_goal": settings.AnnualRevenueGoal,
 		"lead_scoring_mql_threshold": settings.LeadScoringMqlThreshold, "require_signed_contract_before_won": settings.RequireSignedContractBeforeWon,
-		"weekly_digest_enabled": settings.WeeklyDigestEnabled,
+		"weekly_digest_enabled": settings.WeeklyDigestEnabled, "company_profile": settings.CompanyProfile,
 	}
 
 	changed := oldQuarterlyTarget != settings.QuarterlySalesTarget || oldAnnualGoal != settings.AnnualRevenueGoal ||
 		oldMqlThreshold != settings.LeadScoringMqlThreshold || oldRequireSignedContract != settings.RequireSignedContractBeforeWon ||
-		oldWeeklyDigest != settings.WeeklyDigestEnabled
+		oldWeeklyDigest != settings.WeeklyDigestEnabled || oldProfile != settings.CompanyProfile
 	err := utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Omit("last_weekly_digest_at").Save(&settings).Error },
 		changed, "settings", settings.ID, "updated", before, after, middleware.CurrentUserID(c))
 	if err != nil {

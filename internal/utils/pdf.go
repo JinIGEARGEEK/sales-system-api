@@ -63,57 +63,29 @@ func branchLabel(code string) string {
 }
 
 // RenderLineItemsTable draws the Description/Qty/Unit Price/Total header row,
-// one row per item, and a Grand Total row — used by Contract's PDF export
-// (unchanged from before the quotation-builder rebuild). Quote's own export
-// uses RenderQuoteItemsTable below instead, which adds a Discount % column;
-// Contract deliberately keeps this simpler 4-column layout rather than
-// picking up per-item discounts it has no field for. Header/party-info
-// sections around this table differ enough between Quote and Contract to
-// stay handler-specific.
+// one row per item, and a Grand Total row — Contract's PDF export, which has
+// no per-item discount field, so lines are qty × price. (The Quote PDF has
+// its own table in RenderQuotePDF.)
 func RenderLineItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem) float64 {
-	return renderItemsTable(pdf, items, false, "Grand Total")
-}
-
-// RenderQuoteItemsTable is RenderLineItemsTable plus a Discount % column —
-// Quote's PDF export uses this one so a discounted line item's PDF total
-// matches what the edit page's live total shows (both ultimately derive from
-// the same item.Qty/item.Price/item.DiscountPercent). Its bottom row is
-// labeled "Subtotal", not "Grand Total": QuoteHandler.ExportPDF adds its own
-// discount-total/VAT/WHT/grand-total rows immediately below this table.
-func RenderQuoteItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem) float64 {
-	return renderItemsTable(pdf, items, true, "Subtotal")
-}
-
-func renderItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem, showDiscount bool, totalLabel string) float64 {
-	descColWidth := 90.0
+	const descColWidth = 90.0
 	pdf.SetFont(PDFFont, "B", 10)
 	pdf.CellFormat(descColWidth, 8, "Description", "1", 0, "L", false, 0, "")
 	pdf.CellFormat(20, 8, "Qty", "1", 0, "R", false, 0, "")
 	pdf.CellFormat(30, 8, "Unit Price", "1", 0, "R", false, 0, "")
-	if showDiscount {
-		descColWidth = 75.0
-		pdf.CellFormat(20, 8, "Disc. %", "1", 0, "R", false, 0, "")
-	}
 	pdf.CellFormat(30, 8, "Total", "1", 1, "R", false, 0, "")
 
 	pdf.SetFont(PDFFont, "", 10)
 	const lineHeight = 5.0
 	var grandTotal float64
 	for _, item := range items {
-		// Rounded per line (QuoteLineTotal), the same figures
-		// ComputeQuoteTotals sums, so the printed lines add up to the
-		// printed subtotal.
 		lineTotal := RoundSatang(item.Qty * item.Price)
-		if showDiscount {
-			lineTotal = QuoteLineTotal(item)
-		}
 		grandTotal += lineTotal
 
-		// Descriptions can now run to several lines (e.g. a per-item scope-of-work
-		// paragraph, not just a short label) — a plain CellFormat silently clips
-		// anything past its fixed 8mm height, so size the row to fit first, then
-		// draw a MultiCell inside a manually-drawn border matching that height.
-		// SplitLines/MultiCell are given the same width so their wrapping agrees.
+		// Descriptions can run to several lines — a plain CellFormat silently
+		// clips anything past its fixed 8mm height, so size the row to fit
+		// first, then draw a MultiCell inside a manually-drawn border matching
+		// that height. SplitLines/MultiCell are given the same width so their
+		// wrapping agrees.
 		lines := pdf.SplitLines([]byte(item.Description), descColWidth)
 		rowHeight := float64(len(lines)) * lineHeight
 		if rowHeight < 8 {
@@ -126,18 +98,11 @@ func renderItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem, showDiscount boo
 		pdf.SetXY(x+descColWidth, y)
 		pdf.CellFormat(20, rowHeight, fmt.Sprintf("%.0f", item.Qty), "1", 0, "R", false, 0, "")
 		pdf.CellFormat(30, rowHeight, fmt.Sprintf("%.2f", item.Price), "1", 0, "R", false, 0, "")
-		if showDiscount {
-			pdf.CellFormat(20, rowHeight, fmt.Sprintf("%.1f", item.DiscountPercent), "1", 0, "R", false, 0, "")
-		}
 		pdf.CellFormat(30, rowHeight, fmt.Sprintf("%.2f", lineTotal), "1", 1, "R", false, 0, "")
 	}
 	grandTotal = RoundSatang(grandTotal)
 	pdf.SetFont(PDFFont, "B", 10)
-	labelWidth := 150.0
-	if showDiscount {
-		labelWidth = 165.0
-	}
-	pdf.CellFormat(labelWidth, 8, totalLabel, "1", 0, "R", false, 0, "")
+	pdf.CellFormat(150, 8, "Grand Total", "1", 0, "R", false, 0, "")
 	pdf.CellFormat(30, 8, fmt.Sprintf("%.2f", grandTotal), "1", 1, "R", false, 0, "")
 
 	return grandTotal

@@ -406,6 +406,192 @@
                 }
             }
         },
+        "/admin/custom-fields": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every custom field definition (active and inactive), ordered by entity, sort_order, id. ?entity=deal|company|contact narrows to one record type; ?active=true to active ones. Open to every authenticated role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "List custom field definitions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "deal, company or contact",
+                        "name": "entity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "true: only active definitions",
+                        "name": "active",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition"
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown entity",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. entity (deal/company/contact), key (^[a-z][a-z0-9_]{0,49}$, unique per entity), label (max 100), type (text, long_text, number, date, select, checkbox) are required; a select needs at least one option (unique, max 100 chars each); a checkbox can't be required.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "Create a custom field definition",
+                "parameters": [
+                    {
+                        "description": "Definition",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.customFieldForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error, or key already used on this entity (fields.key [\\\"duplicate\\\"])",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/custom-fields/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Sets is_active false: records keep their stored values (still returned in custom_fields), but forms stop offering the field and writes reject a changed value for it. Re-activate with PATCH is_active true.",
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "Deactivate a custom field definition",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Definition ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Custom field not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Full update of label, options, required, sort_order and (when sent) is_active. entity/key/type can't change (422 fields.\u003cname\u003e [\"immutable\"] when sent with a different value). Removing a select option or making a field required doesn't touch stored values; they're checked the next time a record's custom_fields are sent with a changed value (an unchanged stored value is accepted as is).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "Update a custom field definition",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Definition ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Definition",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.customFieldForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition"
+                        }
+                    },
+                    "404": {
+                        "description": "Custom field not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/admin/industries": {
             "get": {
                 "security": [
@@ -1933,7 +2119,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won and weekly_digest_enabled are optional and left unchanged if omitted.",
+                "description": "Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code — 5 digits, company_phone, company_email, company_website, quote_terms; \"\" clears one) are optional and left unchanged if omitted.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2791,6 +2977,59 @@
                     },
                     "413": {
                         "description": "File over 10MB",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/companies/import/rows": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The generic CSV/XLSX import (FR-CRM-014): the client parses any file, maps its columns onto these fields and sends the rows as JSON (at most 5000). Each row needs company.name; contact is optional, but needs a name when any contact field is filled. Validation (website domain, email, phone, active job title — matched case-insensitively) skips a row without writing it. Companies dedupe exactly like POST /companies/import (website domain, else name when either side has no website; a match keeps its name and only non-empty cells overwrite), contacts like POST /contacts/import (normalized email within the row's Company; name always, phone/role_title when non-empty). One transaction, a savepoint per write: a row whose save fails is reported and the rest are imported. New industries are added to the industry options, as the Company form does.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "companies"
+                ],
+                "summary": "Bulk-import companies (each with an optional contact) from mapped rows",
+                "parameters": [
+                    {
+                        "description": "rows: { row, company: { name, website, industry, address }, contact?: { name, email, phone, role_title } }[]",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.mappedImportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "per-entity created/updated, skipped/failed row counts and a per-row error list (row, code, message)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.mappedImportResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Body isn't JSON, or more than 5000 rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "No rows",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -6145,7 +6384,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.",
+                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6526,6 +6765,142 @@
                     },
                     "422": {
                         "description": "status is not New/Contacted/Qualified/Disqualified, or position out of range (±1e9)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's own notifications (task_due, task_overdue, mention), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "List my in-app notifications",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Only unread notifications",
+                        "name": "unread",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Rows per page (default 20, max 200)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated notification list (data, page, per_page, total)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/read-all": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Mark all my notifications read",
+                "responses": {
+                    "200": {
+                        "description": "data.updated",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/unread-count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Count my unread notifications",
+                "responses": {
+                    "200": {
+                        "description": "data.count",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/{id}/read": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Mark one of my notifications read",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Notification ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.notificationRow"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found, or another user's notification",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -11932,7 +12307,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Renders the quote's line items as a PDF — document number, scope of work, line items table (with per-item discount and tax/WHT totals), Deal/Company/Contact header, validity date, status, and notes (never internal_notes). Read-only, same access level as List (no CanWrite ownership check). FR-CRM-042, api-system-spec.md §7.4.",
+                "description": "Renders the customer-facing quotation PDF (utils.RenderQuotePDF): our letterhead from the AppSettings company profile, document number/date/validity/credit/reference, a status stamp unless Sent, customer block (Company legal name, address, tax ID + branch, Contact) and Deal/salesperson, scope of work, line items (with per-item discount), totals exactly as ComputeQuoteTotals (discount, VAT, WHT, grand total) with the grand total in Thai words, notes (never internal_notes), the company's standard quote terms, and signature blocks. Thai renders via the embedded Sarabun font. Read-only, same access level as List (no CanWrite ownership check). FR-CRM-042, api-system-spec.md §7.4.",
                 "produces": [
                     "application/pdf"
                 ],
@@ -13971,6 +14346,13 @@
                 "id": {
                     "type": "integer"
                 },
+                "mentioned_user_ids": {
+                    "description": "MentionedUserIDs — the teammates this note @mentions (FR-CRM-034),\nas accepted by ActivityHandler.Create (handlers/mentions.go): each was\nnotified in-app. The note itself keeps the readable \"@First Last\".",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "notes": {
                     "type": "string"
                 },
@@ -14033,6 +14415,33 @@
             "properties": {
                 "annual_revenue_goal": {
                     "type": "integer"
+                },
+                "company_address": {
+                    "description": "CompanyAddress is the full registered address, postal code included.",
+                    "type": "string"
+                },
+                "company_branch_code": {
+                    "type": "string"
+                },
+                "company_email": {
+                    "type": "string"
+                },
+                "company_name": {
+                    "description": "CompanyName is the registered name as it should print (usually Thai,\ne.g. \"บริษัท ตัวอย่าง จำกัด\"); CompanyNameEn an optional English line\nunder it.",
+                    "type": "string"
+                },
+                "company_name_en": {
+                    "type": "string"
+                },
+                "company_phone": {
+                    "type": "string"
+                },
+                "company_tax_id": {
+                    "description": "CompanyTaxID is stored normalized (utils.NormalizeTaxID);\nCompanyBranchCode is five digits (\"00000\" = head office) or blank.",
+                    "type": "string"
+                },
+                "company_website": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "integer"
@@ -14102,6 +14511,10 @@
                 },
                 "quarterly_sales_target": {
                     "type": "integer"
+                },
+                "quote_terms": {
+                    "description": "QuoteTerms are standard terms \u0026 conditions printed on every Quote PDF\nbelow the quote's own Notes (which stay per-quote).",
+                    "type": "string"
                 },
                 "require_signed_contract_before_won": {
                     "description": "RequireSignedContractBeforeWon — FR-CRM-045: \"configurable, not\nhard-enforced by default,\" so it defaults false. When true,\nDealHandler blocks a Deal from moving into Won (via Create, Update, or\nUpdateStage) unless it already has at least one Contract with\nstatus Signed.",
@@ -14280,6 +14693,14 @@
                 "created_by": {
                     "type": "integer"
                 },
+                "custom_fields": {
+                    "description": "CustomFields — Admin-defined custom field values; see Deal.CustomFields.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
+                },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
                 },
@@ -14382,6 +14803,14 @@
                 },
                 "created_by": {
                     "type": "integer"
+                },
+                "custom_fields": {
+                    "description": "CustomFields — Admin-defined custom field values; see Deal.CustomFields.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
                 },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
@@ -14493,6 +14922,97 @@
                 "ContractStatusExpired"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "entity": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "description": "Key is the record's custom_fields map key: lowercase letters, digits\nand underscores, starting with a letter, unique per Entity.",
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "options": {
+                    "description": "Options are a select field's choices, in display order (empty for\nevery other type).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldType"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity": {
+            "type": "string",
+            "enum": [
+                "deal",
+                "company",
+                "contact"
+            ],
+            "x-enum-varnames": [
+                "CustomFieldEntityDeal",
+                "CustomFieldEntityCompany",
+                "CustomFieldEntityContact"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldType": {
+            "type": "string",
+            "enum": [
+                "text",
+                "long_text",
+                "number",
+                "date",
+                "select",
+                "checkbox"
+            ],
+            "x-enum-varnames": [
+                "CustomFieldTypeText",
+                "CustomFieldTypeLongText",
+                "CustomFieldTypeNumber",
+                "CustomFieldTypeDate",
+                "CustomFieldTypeSelect",
+                "CustomFieldTypeCheckbox"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues": {
+            "type": "object",
+            "additionalProperties": true
+        },
         "github_com_igeargeek_sales-system-api_internal_models.CustomerProduct": {
             "type": "object",
             "properties": {
@@ -14593,6 +15113,14 @@
                 },
                 "created_by": {
                     "type": "integer"
+                },
+                "custom_fields": {
+                    "description": "CustomFields holds Admin-defined custom field values (FR-CRM-081,\ncustom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id\nkeeps it when the body omits custom_fields (handlers.resolveCustomFields).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
                 },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
@@ -15199,6 +15727,19 @@
                 "NotificationEntityPaymentInstallment",
                 "NotificationEntityCustomerProductRenewal",
                 "NotificationEntityContractExpiry"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.NotificationKind": {
+            "type": "string",
+            "enum": [
+                "task_due",
+                "task_overdue",
+                "mention"
+            ],
+            "x-enum-varnames": [
+                "NotificationKindTaskDue",
+                "NotificationKindTaskOverdue",
+                "NotificationKindMention"
             ]
         },
         "github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole": {
@@ -16089,7 +16630,11 @@
                     "type": "integer"
                 },
                 "notified_at": {
-                    "description": "NotifiedAt is set once the due-date reminder email has been sent for this\ntask, so the background checker doesn't re-send it on every tick.",
+                    "description": "NotifiedAt is set once the due-date reminder (in-app notification, plus\nan email when SMTP is configured) has gone out for this task, so the\nbackground checker doesn't re-send it on every tick. Cleared when the\ndue date changes (TaskHandler.Update), so a snoozed task reminds again.",
+                    "type": "string"
+                },
+                "overdue_notified_at": {
+                    "description": "OverdueNotifiedAt is the same claim for the one \"still open a day after\nits due date\" in-app reminder (models.NotificationKindTaskOverdue).",
                     "type": "string"
                 },
                 "priority": {
@@ -16568,6 +17113,38 @@
                 }
             }
         },
+        "internal_handlers.customFieldForm": {
+            "type": "object",
+            "properties": {
+                "entity": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldType"
+                }
+            }
+        },
         "internal_handlers.customerProductForm": {
             "type": "object",
             "properties": {
@@ -16705,6 +17282,14 @@
                 },
                 "created_by": {
                     "type": "integer"
+                },
+                "custom_fields": {
+                    "description": "CustomFields holds Admin-defined custom field values (FR-CRM-081,\ncustom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id\nkeeps it when the body omits custom_fields (handlers.resolveCustomFields).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
                 },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
@@ -17187,6 +17772,108 @@
                 }
             }
         },
+        "internal_handlers.mappedImportCounts": {
+            "type": "object",
+            "properties": {
+                "created": {
+                    "type": "integer"
+                },
+                "updated": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.mappedImportError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "row": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.mappedImportRequest": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.mappedImportRow"
+                    }
+                }
+            }
+        },
+        "internal_handlers.mappedImportResult": {
+            "type": "object",
+            "properties": {
+                "companies": {
+                    "$ref": "#/definitions/internal_handlers.mappedImportCounts"
+                },
+                "contacts": {
+                    "$ref": "#/definitions/internal_handlers.mappedImportCounts"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.mappedImportError"
+                    }
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.mappedImportRow": {
+            "type": "object",
+            "properties": {
+                "company": {
+                    "type": "object",
+                    "properties": {
+                        "address": {
+                            "type": "string"
+                        },
+                        "industry": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "website": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "contact": {
+                    "description": "Contact is optional: nil (or all blank) imports the Company alone.",
+                    "type": "object",
+                    "properties": {
+                        "email": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "phone": {
+                            "type": "string"
+                        },
+                        "role_title": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "row": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_handlers.mergeConflict": {
             "type": "object",
             "properties": {
@@ -17235,6 +17922,74 @@
                     }
                 },
                 "target": {}
+            }
+        },
+        "internal_handlers.notificationRow": {
+            "type": "object",
+            "properties": {
+                "activity_id": {
+                    "type": "integer"
+                },
+                "actor_id": {
+                    "description": "ActorID — who caused it: the mentioning user. Nil for task reminders.",
+                    "type": "integer"
+                },
+                "actor_name": {
+                    "description": "ActorName — the mentioning user's \"First Last\"; \"\" for task reminders.",
+                    "type": "string"
+                },
+                "body": {
+                    "description": "Body — the start of the Activity notes for a mention; \"\" otherwise.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationKind"
+                },
+                "read_at": {
+                    "type": "string"
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_name": {
+                    "type": "string"
+                },
+                "related_type": {
+                    "description": "RelatedType/RelatedID/RelatedName — the Deal/Contact/Company/\nProspect/Lead the source Task or Activity belongs to.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                        }
+                    ]
+                },
+                "task_id": {
+                    "type": "integer"
+                },
+                "task_status": {
+                    "description": "TaskStatus/DueDate — the Task's current state, for task_* rows.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus"
+                        }
+                    ]
+                },
+                "title": {
+                    "description": "Title — the Task title or the Activity subject at the time of the\nalert, so the list reads the way it did when it fired.",
+                    "type": "string"
+                },
+                "user_id": {
+                    "description": "(user_id, read_at) serves both the list (newest first per user) and\nthe unread count (read_at IS NULL per user).",
+                    "type": "integer"
+                }
             }
         },
         "internal_handlers.notificationRuleForm": {
@@ -17914,11 +18669,38 @@
                 "annual_revenue_goal": {
                     "type": "integer"
                 },
+                "company_address": {
+                    "type": "string"
+                },
+                "company_branch_code": {
+                    "type": "string"
+                },
+                "company_email": {
+                    "type": "string"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "company_name_en": {
+                    "type": "string"
+                },
+                "company_phone": {
+                    "type": "string"
+                },
+                "company_tax_id": {
+                    "type": "string"
+                },
+                "company_website": {
+                    "type": "string"
+                },
                 "lead_scoring_mql_threshold": {
                     "type": "integer"
                 },
                 "quarterly_sales_target": {
                     "type": "integer"
+                },
+                "quote_terms": {
+                    "type": "string"
                 },
                 "require_signed_contract_before_won": {
                     "type": "boolean"

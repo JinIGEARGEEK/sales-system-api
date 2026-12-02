@@ -67,19 +67,17 @@ func cell(row []string, i int) string {
 // importRowNum is the 1-based CSV line of data row i (the header is line 1).
 func importRowNum(i int) int { return i + 2 }
 
-// importSaveRow runs write under importRow's savepoint and records the
-// outcome: false (and a skip with failMsg) when the row failed. err aborts
-// the import.
-func importSaveRow(tx *gorm.DB, result *importResult, rowNum int, failMsg string, write func() error) (ok bool, err error) {
-	rowErr, err := importRow(tx, write)
-	if err != nil {
-		return false, err
+// tally records one row's write in result: a failure (failMsg) is a skip,
+// otherwise a create or an update.
+func (r *importResult) tally(rowNum int, created bool, failMsg string) {
+	switch {
+	case failMsg != "":
+		r.skip(rowNum, failMsg)
+	case created:
+		r.Created++
+	default:
+		r.Updated++
 	}
-	if rowErr != nil {
-		result.skip(rowNum, failMsg)
-		return false, nil
-	}
-	return true, nil
 }
 
 // openImportFile validates and reads the multipart `file` field. CSV only for
@@ -248,6 +246,60 @@ func (idx *companyIndex) put(company *models.Company) {
 type companyImportRow struct {
 	rowNum                    int
 	name, industry, size, web string
+	// address is only set by ImportMappedRows (the CSV has no such column).
+	address string
+}
+
+// saveImportCompany writes one import row: it updates the Company idx
+// matches (name kept; a blank cell keeps the stored value), else creates
+// one, and indexes the result so later rows in the file match it too. Under
+// importRow's savepoint: failMsg is set (and nothing written) when the row's
+// own write failed; err aborts the import. Shared by ImportCompanies and
+// ImportMappedRows, so both dedupe exactly alike.
+func saveImportCompany(tx *gorm.DB, idx *companyIndex, pr companyImportRow) (*models.Company, bool, string, error) {
+	if found := idx.lookup(pr.name, pr.web); found != nil {
+		// A copy, so a failed save leaves the index as it was.
+		existing := *found
+		if pr.industry != "" {
+			existing.Industry = pr.industry
+		}
+		if pr.size != "" {
+			existing.Size = pr.size
+		}
+		if pr.web != "" {
+			existing.Website, existing.Domain = pr.web, utils.ExtractDomain(pr.web)
+		}
+		if pr.address != "" {
+			address := pr.address
+			existing.Address = &address
+		}
+		rowErr, err := importRow(tx, func() error { return tx.Save(&existing).Error })
+		if err != nil {
+			return nil, false, "", err
+		}
+		if rowErr != nil {
+			return nil, false, "failed to update", nil
+		}
+		// Written back, so every index entry for it sees the save.
+		*found = existing
+		idx.put(found)
+		return found, false, "", nil
+	}
+
+	company := &models.Company{Name: pr.name, Industry: pr.industry, Size: pr.size, Website: pr.web, Domain: utils.ExtractDomain(pr.web), Status: models.StatusActive}
+	if pr.address != "" {
+		address := pr.address
+		company.Address = &address
+	}
+	rowErr, err := importRow(tx, func() error { return tx.Create(company).Error })
+	if err != nil {
+		return nil, false, "", err
+	}
+	if rowErr != nil {
+		return nil, false, "failed to create", nil
+	}
+	idx.put(company)
+	return company, true, "", nil
 }
 
 // parseCompanyImportRows reads name,industry,size,website rows, recording
@@ -302,41 +354,11 @@ func (h *ImportHandler) ImportCompanies(c *fiber.Ctx) error {
 			return err
 		}
 		for _, pr := range parsed {
-			if found := idx.lookup(pr.name, pr.web); found != nil {
-				// A copy, so a failed save leaves the index as it was. An
-				// empty cell keeps the stored value.
-				existing := *found
-				if pr.industry != "" {
-					existing.Industry = pr.industry
-				}
-				if pr.size != "" {
-					existing.Size = pr.size
-				}
-				if pr.web != "" {
-					existing.Website, existing.Domain = pr.web, utils.ExtractDomain(pr.web)
-				}
-				ok, err := importSaveRow(tx, &result, pr.rowNum, "failed to update", func() error { return tx.Save(&existing).Error })
-				if err != nil {
-					return err
-				}
-				if ok {
-					// Written back, so every index entry for it sees the save.
-					*found = existing
-					idx.put(found)
-					result.Updated++
-				}
-				continue
-			}
-
-			company := models.Company{Name: pr.name, Industry: pr.industry, Size: pr.size, Website: pr.web, Domain: utils.ExtractDomain(pr.web), Status: models.StatusActive}
-			ok, err := importSaveRow(tx, &result, pr.rowNum, "failed to create", func() error { return tx.Create(&company).Error })
+			_, created, failMsg, err := saveImportCompany(tx, idx, pr)
 			if err != nil {
 				return err
 			}
-			if ok {
-				idx.put(&company)
-				result.Created++
-			}
+			result.tally(pr.rowNum, created, failMsg)
 		}
 		return nil
 	})
@@ -443,6 +465,51 @@ func loadImportContacts(tx *gorm.DB, parsed []contactImportRow, companyIDs []uin
 	return byKey, nil
 }
 
+// saveImportContact writes one import row: it updates the Contact byKey
+// matches on (company, normalized email) — name always, phone/role_title
+// only when non-empty — else creates one and adds it to byKey. Same
+// savepoint/failMsg/err contract as saveImportCompany; shared by
+// ImportContacts and ImportMappedRows.
+func saveImportContact(tx *gorm.DB, byKey map[contactImportKey]*models.Contact, pr contactImportRow) (bool, string, error) {
+	key := contactImportKey{pr.companyID, utils.NormalizeEmail(pr.email)}
+	if found, ok := byKey[key]; ok && key.email != "" {
+		// A copy, so a failed save leaves the map as it was.
+		existing := *found
+		existing.Name = pr.name
+		if pr.phone != "" {
+			existing.Phone = pr.phone
+		}
+		if pr.roleTitle != "" {
+			existing.RoleTitle = pr.roleTitle
+		}
+		rowErr, err := importRow(tx, func() error { return tx.Save(&existing).Error })
+		if err != nil {
+			return false, "", err
+		}
+		if rowErr != nil {
+			return false, "failed to update", nil
+		}
+		*found = existing
+		return false, "", nil
+	}
+
+	contact := models.Contact{
+		CompanyID: pr.companyID, Name: pr.name, Email: pr.email, Phone: pr.phone, RoleTitle: pr.roleTitle,
+		Status: models.StatusActive,
+	}
+	rowErr, err := importRow(tx, func() error { return tx.Create(&contact).Error })
+	if err != nil {
+		return false, "", err
+	}
+	if rowErr != nil {
+		return false, "failed to create", nil
+	}
+	if key.email != "" {
+		byKey[key] = &contact
+	}
+	return true, "", nil
+}
+
 // ImportContacts godoc
 // @Summary Bulk-import contacts from CSV
 // @Description Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns company_id,name,email,phone,role_title — company_id (a whole number) and name are required per row, and every company_id must be an existing Company (422 before anything is imported). Dedupes by email per FR-CRM-014, case-insensitively and within the row's own Company: a match there is updated (name always; phone/role_title only when the CSV cell is non-empty), otherwise a new Contact is created — a Contact is never moved to another Company. Same savepoint-per-row treatment as ImportCompanies.
@@ -489,43 +556,11 @@ func (h *ImportHandler) ImportContacts(c *fiber.Ctx) error {
 			return err
 		}
 		for _, pr := range parsed {
-			key := contactImportKey{pr.companyID, utils.NormalizeEmail(pr.email)}
-			if found, ok := byKey[key]; ok && key.email != "" {
-				// A copy, so a failed save leaves the map as it was. An empty
-				// phone/role_title cell keeps the stored value.
-				existing := *found
-				existing.Name = pr.name
-				if pr.phone != "" {
-					existing.Phone = pr.phone
-				}
-				if pr.roleTitle != "" {
-					existing.RoleTitle = pr.roleTitle
-				}
-				ok, err := importSaveRow(tx, &result, pr.rowNum, "failed to update", func() error { return tx.Save(&existing).Error })
-				if err != nil {
-					return err
-				}
-				if ok {
-					*found = existing
-					result.Updated++
-				}
-				continue
-			}
-
-			contact := models.Contact{
-				CompanyID: pr.companyID, Name: pr.name, Email: pr.email, Phone: pr.phone, RoleTitle: pr.roleTitle,
-				Status: models.StatusActive,
-			}
-			ok, err := importSaveRow(tx, &result, pr.rowNum, "failed to create", func() error { return tx.Create(&contact).Error })
+			created, failMsg, err := saveImportContact(tx, byKey, pr)
 			if err != nil {
 				return err
 			}
-			if ok {
-				if key.email != "" {
-					byKey[key] = &contact
-				}
-				result.Created++
-			}
+			result.tally(pr.rowNum, created, failMsg)
 		}
 		return nil
 	})

@@ -22,6 +22,8 @@ type Contact struct {
 	// layer (ContactHandler.Create/Update), not a DB constraint, since GORM has
 	// no native "unique where true" partial index helper.
 	IsPrimary bool `gorm:"default:false" json:"is_primary"`
+	// CustomFields — Admin-defined custom field values; see Deal.CustomFields.
+	CustomFields CustomFieldValues `gorm:"type:jsonb;not null;default:'{}'" json:"custom_fields"`
 }
 
 func (Contact) TableName() string { return "contacts" }

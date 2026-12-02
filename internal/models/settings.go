@@ -74,6 +74,35 @@ type AppSettings struct {
 	// that from the app itself, closing a "why aren't reminder emails
 	// arriving" gap with zero visibility before this.
 	SMTPConfigured bool `gorm:"-" json:"smtp_configured"`
+	// CompanyProfile — our own company's letterhead details, printed on the
+	// Quote PDF (FR-CRM-042). Embedded so its columns and JSON keys sit flat
+	// on this row/response (company_name, company_tax_id, …).
+	CompanyProfile `gorm:"embedded"`
+}
+
+// CompanyProfile is the seller block of a customer-facing document: who the
+// quote is from. Every field is optional free text (blank by default) and
+// simply left off the PDF while blank; an Admin fills them in under
+// Settings. Strings only, so SettingsHandler.Update can tell whether
+// anything changed with a plain !=.
+type CompanyProfile struct {
+	// CompanyName is the registered name as it should print (usually Thai,
+	// e.g. "บริษัท ตัวอย่าง จำกัด"); CompanyNameEn an optional English line
+	// under it.
+	CompanyName   string `gorm:"not null;default:''" json:"company_name"`
+	CompanyNameEn string `gorm:"not null;default:''" json:"company_name_en"`
+	// CompanyAddress is the full registered address, postal code included.
+	CompanyAddress string `gorm:"not null;default:''" json:"company_address"`
+	// CompanyTaxID is stored normalized (utils.NormalizeTaxID);
+	// CompanyBranchCode is five digits ("00000" = head office) or blank.
+	CompanyTaxID      string `gorm:"not null;default:''" json:"company_tax_id"`
+	CompanyBranchCode string `gorm:"type:varchar(5);not null;default:''" json:"company_branch_code"`
+	CompanyPhone      string `gorm:"not null;default:''" json:"company_phone"`
+	CompanyEmail      string `gorm:"not null;default:''" json:"company_email"`
+	CompanyWebsite    string `gorm:"not null;default:''" json:"company_website"`
+	// QuoteTerms are standard terms & conditions printed on every Quote PDF
+	// below the quote's own Notes (which stay per-quote).
+	QuoteTerms string `gorm:"not null;default:''" json:"quote_terms"`
 }
 
 func (AppSettings) TableName() string { return "app_settings" }

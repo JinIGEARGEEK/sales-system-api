@@ -66,6 +66,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	pipelineOverviewH := handlers.NewPipelineOverviewHandler(db)
 	attachmentH := handlers.NewAttachmentHandler(db, storage)
 	pipelineStageH := handlers.NewPipelineStageHandler(db)
+	customFieldH := handlers.NewCustomFieldHandler(db)
 	leadSourceH := handlers.NewLeadSourceHandler(db)
 	prospectSourceH := handlers.NewProspectSourceHandler(db)
 	prospectStageH := handlers.NewProspectStageHandler(db)
@@ -79,6 +80,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadEventH := handlers.NewLeadEventHandler(db)
 	notificationRuleH := handlers.NewNotificationRuleHandler(db)
 	notificationLogH := handlers.NewNotificationLogHandler(db)
+	notificationH := handlers.NewNotificationHandler(db)
 	settingsH := handlers.NewSettingsHandler(db, cfg)
 	salesTargetH := handlers.NewSalesTargetHandler(db)
 	apiKeyH := handlers.NewAPIKeyHandler(db)
@@ -434,6 +436,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	companies.Get("/", companyH.List)
 	companies.Post("/", companyH.Create)
 	companies.Post("/import", importH.ImportCompanies)
+	// The generic import's column-mapped rows (JSON), FR-CRM-014.
+	companies.Post("/import/rows", importH.ImportMappedRows)
 	// Static routes before "/:id" so e.g. "trash" isn't captured as an id.
 	companies.Get("/trash", managerRoles, companyH.Trash)
 	companies.Get("/export", managerRoles, exportH.Companies)
@@ -698,6 +702,14 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	productCategories.Patch("/:id", productCategoryOptionH.Update)
 	productCategories.Delete("/:id", productCategoryOptionH.Delete)
 
+	// Custom field definitions for Deals/Companies/Contacts (FR-CRM-081):
+	// List open to every role (forms render them), writes Admin only.
+	authed.Get("/admin/custom-fields", customFieldH.List)
+	customFields := authed.Group("/admin/custom-fields", adminOnly)
+	customFields.Post("/", customFieldH.Create)
+	customFields.Patch("/:id", customFieldH.Update)
+	customFields.Delete("/:id", customFieldH.Delete)
+
 	// Lead scoring criteria — Admin-only config, FR-CRM-006.
 	leadScoringCriteria := authed.Group("/admin/lead-scoring-criteria", adminOnly)
 	leadScoringCriteria.Get("/", leadScoringCriteriaH.List)
@@ -717,6 +729,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Recent rule firings, in-app — any authenticated role; per-row CanWrite
 	// scoping happens inside the handler, not via adminOnly/RequireRoles.
 	authed.Get("/notification-log", notificationLogH.List)
+
+	// The caller's own in-app notifications (top-bar bell): task due/overdue
+	// reminders and @mentions — any authenticated role, every route acts on
+	// the caller's rows only. read-all before /:id/read so it isn't an id.
+	notifications := authed.Group("/notifications")
+	notifications.Get("/", notificationH.List)
+	notifications.Get("/unread-count", notificationH.UnreadCount)
+	notifications.Patch("/read-all", notificationH.MarkAllRead)
+	notifications.Patch("/:id/read", notificationH.MarkRead)
 
 	// App settings (e.g. quarterly sales quota) — Admin-only to configure,
 	// FR-CRM-058. Get is opened to salesPipelineRoles (not adminOnly) so a

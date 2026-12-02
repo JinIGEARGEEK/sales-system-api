@@ -58,9 +58,14 @@ type Task struct {
 	// AssignedTo is a TaskHandler.List filter column — indexed for the same
 	// reason Deal.AssignedTo/Lead.AssignedTo are.
 	AssignedTo *uint `gorm:"index" json:"assigned_to"`
-	// NotifiedAt is set once the due-date reminder email has been sent for this
-	// task, so the background checker doesn't re-send it on every tick.
+	// NotifiedAt is set once the due-date reminder (in-app notification, plus
+	// an email when SMTP is configured) has gone out for this task, so the
+	// background checker doesn't re-send it on every tick. Cleared when the
+	// due date changes (TaskHandler.Update), so a snoozed task reminds again.
 	NotifiedAt *time.Time `gorm:"index" json:"notified_at"`
+	// OverdueNotifiedAt is the same claim for the one "still open a day after
+	// its due date" in-app reminder (models.NotificationKindTaskOverdue).
+	OverdueNotifiedAt *time.Time `gorm:"index" json:"overdue_notified_at"`
 	// CampaignID links a task to the Campaign it was bulk-created for (see
 	// CampaignHandler.BulkCreateTasks) — nullable, since most tasks aren't
 	// created as part of a campaign.

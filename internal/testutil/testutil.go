@@ -57,6 +57,9 @@ var tables = []string{
 	"webhook_subscriptions",
 	"attachments",
 	"audit_log_entries",
+	// Per-user alerts point at tasks/activities by id, which restart with
+	// those tables — a leftover row would attach to a later test's record.
+	"notifications",
 	// notification_rules.name is uniqueIndex'd, so a test's rule would
 	// collide with the next run's.
 	"notification_logs",
@@ -96,6 +99,9 @@ var tables = []string{
 	// uniqueIndex'd on snapshot_date — one test's snapshot for today would
 	// otherwise make every later test's pass skip the day.
 	"forecast_snapshots",
+	// (entity, key) is uniqueIndex'd, and a test's required definition
+	// would make every later test's Deal/Company/Contact create 422.
+	"custom_field_definitions",
 }
 
 var (

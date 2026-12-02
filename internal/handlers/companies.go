@@ -384,6 +384,10 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityCompany, nil, true)
+	if err != nil {
+		return nil
+	}
 
 	actorID := middleware.CurrentUserID(c)
 	company := models.Company{
@@ -393,6 +397,7 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 		Status:    result.Status,
 		LegalName: form.LegalName, Address: form.Address, TaxID: result.TaxID,
 		BranchCode: result.BranchCode, PostalCode: result.PostalCode,
+		CustomFields: customFields,
 	}
 	if company.Status == "" {
 		company.Status = models.StatusActive
@@ -462,6 +467,11 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	// Omitted custom_fields keeps the stored values (custom_field_values.go).
+	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityCompany, company.CustomFields, false)
+	if err != nil {
+		return nil
+	}
 
 	company.Name, company.Industry, company.Size, company.RevenueSize, company.Website = form.Name, form.Industry, form.Size, form.RevenueSize, form.Website
 	company.Domain = result.Domain
@@ -469,6 +479,7 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	company.Notes = form.Notes
 	company.LegalName, company.Address, company.TaxID = form.LegalName, form.Address, result.TaxID
 	company.BranchCode, company.PostalCode = result.BranchCode, result.PostalCode
+	company.CustomFields = customFields
 	if result.Status != "" {
 		company.Status = result.Status
 	}

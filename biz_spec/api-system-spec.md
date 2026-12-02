@@ -359,6 +359,7 @@ interface Company {
 | `PUT` | `/companies/:id` | 🟢 | Update (full replace). Exception: `branch_code`/`postal_code` keep their saved value when the key is absent from the body (explicit `null`/`""` clears), since they're newer than existing clients such as the staff Company form. Same rule as `stale_days` on the stage config resources. The tax ID + branch `409` only runs when the pair changes, so a legacy duplicate can still be edited. |
 | `DELETE` | `/companies/:id` | 🟢 | Soft delete (`deleted_at`/`deleted_by`, §1.6; `status` is untouched) — never a hard delete, since Deals/Contacts/Payments reference `company_id`. **Admin/Sales Manager only** (`403` otherwise). `409` while the Company has an open or Won (non-deleted) Deal. Delete and `POST /companies/:id/restore` write `company`/`deleted` and `company`/`restored` audit entries (§8.5). Restore is `409` when a live Company has since taken its website domain. |
 | `POST` | `/companies/import` | 🟢 | Bulk import — see §6.2. `FR-CRM-014`. |
+| `POST` | `/companies/import/rows` | 🟢 | Generic column-mapped import (JSON rows) — see §6.2. `FR-CRM-014`. Added 2026-12-02. |
 | `POST` | `/companies/:id/merge` | 🟢 | Merge duplicate Companies into `:id`. **Admin/Sales Manager only.** See "Merging duplicates" below. |
 
 
@@ -443,14 +444,15 @@ interface Contact {
 
 ### 6.2 Bulk import (Companies/Contacts)
 
-Backs `components/Crm/ImportContactsModal.vue` — currently a **client-side-only** CSV/XLS/XLSX parser with no backend call; this endpoint replaces that parsing with a real server-side import so duplicate detection can be authoritative instead of best-effort in the browser.
+`POST /companies/import/rows` backs the frontend's generic import (`CrmImportMappedModal`, 2026-12-02): the browser reads any CSV/XLS/XLSX, the user maps its columns, and the mapped rows come here as JSON. The FlowAccount importer (`CrmImportContactsModal`) still writes through `POST /companies` / `POST /contacts`. The two CSV endpoints have no frontend caller.
 
 | Method | Path | Status | Description |
 |---|---|---|---|
 | `POST` | `/companies/import` | 🟢 | Body: `file`, a `.csv` (XLS/XLSX is `400`) of at most 10 MB (`413`) and 5000 data rows (`400`), header row skipped. Columns `name,industry,size,website`; a row without `name` is skipped. A matched Company keeps its `name`, and an empty `industry`/`size`/`website` cell keeps the stored value. Response: `{ data: { created: number, updated: number, skipped: number, errors: { row: number, message: string }[] } }`. |
+| `POST` | `/companies/import/rows` | 🟢 | JSON body `{ rows: { row: number, company: { name, website, industry, address }, contact?: { name, email, phone, role_title } }[] }`, 1–5000 rows (`422` `rows: required` when empty, `400` over the limit). `row` is the file's own row number, echoed in errors (defaults to index + 2). Each row is validated first and skipped, writing nothing, with an error `code`: `company_name_required`, `invalid_website` (domain check as on the Company form), `contact_name_required` (a contact cell is filled but not the name), `invalid_email`, `invalid_phone`, `invalid_role_title` (must be an active job title, matched case-insensitively and stored in the list's spelling), `nul_character`. A non-empty `industry` is added to the industry options (`EnsureActiveIndustry`, as the Company form does). Valid rows are written in one transaction with the CSV imports' own writers (`saveImportCompany`, `saveImportContact`): Companies first in file order (dedup as `/companies/import`; a matched one keeps its name, non-empty `industry`/`website`/`address` overwrite), then each row's Contact under that Company (dedup as `/contacts/import`). A write the database refuses is rolled back to its savepoint and reported as `company_save_failed` (the row's contact isn't attempted) or `contact_save_failed` (the Company stays). Response: `{ data: { companies: { created, updated }, contacts: { created, updated }, skipped: number, failed: number, errors: { row, code, message }[] } }`, errors sorted by row. |
 | `POST` | `/contacts/import` | 🟢 | Same file rules and response. Columns `company_id,name,email,phone,role_title`; a row without `company_id`/`name`, or whose `company_id` isn't a whole number, is skipped (`invalid company_id`). Every `company_id` must exist (`422` before anything is written). Matches lower(email) within the row's Company only (never moves a Contact); an empty phone/role_title cell keeps the stored value. |
 
-> `FR-CRM-014` specifies dedup by email/domain; the current frontend parser dedupes by company **name** instead. Implement the backend against email/domain per the spec — this is a deliberate improvement over, not a mirror of, today's frontend behavior.
+> `FR-CRM-014` specifies dedup by email/domain: Companies by website domain (with the name fallback below), Contacts by email within their Company. All three endpoints share it.
 
 > Both imports save each row under its own savepoint: a row the database rejects is listed in `errors` and skipped, and the rest are still imported. A row containing a NUL byte is skipped while parsing.
 
@@ -539,8 +541,11 @@ interface Activity {
   related_id: number
   created_by: string
   created_at: string
+  mentioned_user_ids: number[] | null   // added 2026-12-02 (FR-CRM-034) — teammates the notes @mention, each notified in-app (§7.8)
 }
 ```
+
+**@mentions (added 2026-12-02, `FR-CRM-034`).** The note keeps plain readable text — `@First Last`, the teammate's `name` exactly as `GET /team-members` gives it — and `POST /activities` takes the picked users' ids alongside it as `mentioned_user_ids: number[]` (optional). An id counts only if its user is active, isn't the author, and `@<their name>` (case-insensitive, no word-boundary check so Thai text that runs straight on still matches) is still in `notes`; others are dropped silently (no `422` — a teammate deactivated mid-typing shouldn't block the save), duplicates collapse, at most 50 are looked up. Each one kept gets a `mention` notification (§7.8) in the same transaction as the activity, and the activity's `mentioned_user_ids` records exactly those. Why ids + text rather than a `@[Name](user:ID)` token: the ids say who without parsing names that repeat or contain spaces, while the notes stay readable everywhere they already go (CSV, Open API, webhooks, older clients). `POST /open/activities` accepts the same field.
 
 | Method | Path | Status | Description |
 |---|---|---|---|
@@ -641,7 +646,7 @@ interface Quote {
 | `PUT` | `/quotes/:id` | 🟢 | Update status/items and every other field above (`number` excepted — immutable after Create). Lifecycle rules above. |
 | `POST` | `/quotes/:id/duplicate` | 🟢 | New Draft copy on the same Deal (the way to revise an Accepted/Rejected quote): every editable field copied, new `number`, `issue_date` = today, `validity_date` = today + the original's issue→validity gap (else + `credit_days`, else null). `revision_of_id` = the chain's root quote, `revision_no` = the chain's highest + 1 (the root row is locked, so concurrent duplicates get distinct numbers). The original is unchanged. |
 | `DELETE` | `/quotes/:id` | 🟢 | Delete a draft (`409` for any other status). |
-| `GET` | `/quotes/:id/export-pdf` | 🟢 | `FR-CRM-042` — returns a generated PDF (`github.com/go-pdf/fpdf`): document number, scope of work, line items table (with per-item discount and tax/WHT totals), Deal/Company/Contact header (Company address with postal code, tax ID with branch — same `utils.CompanyPartyLines` block as the Contract PDF, since 2026-09-27), validity date, status, and `notes` (never `internal_notes`). Read-only, same access level as List (no `CanWrite` ownership check). |
+| `GET` | `/quotes/:id/export-pdf` | 🟢 | `FR-CRM-042` — returns a generated PDF (`github.com/go-pdf/fpdf`): document number, scope of work, line items table (with per-item discount and tax/WHT totals), Deal/Company/Contact header (Company address with postal code, tax ID with branch — same `utils.CompanyPartyLines` block as the Contract PDF, since 2026-09-27), validity date, status, and `notes` (never `internal_notes`). Read-only, same access level as List (no `CanWrite` ownership check). **Rebuilt 2026-12-02 as a company template** (`utils.RenderQuotePDF`, same path and response: `application/pdf`, `attachment; filename="quote-<id>.pdf"`): bilingual Thai/English A4 quotation — letterhead from the §8.6 company profile (name, English name, address, tax ID + branch, phone/email/website), title with a status stamp unless Sent (ฉบับร่าง/DRAFT, ACCEPTED, REJECTED, EXPIRED), number/revision/date (`issue_date`, else the created day)/valid-until/credit/reference panel, customer panel (Company legal name, address + postal code, tax ID + branch, Contact name/title/phone/email), Deal title and the Deal's assignee as sales contact, price type, scope of work, line items (No./Description/Qty/Unit price/Disc. % — only when some line has one/Amount; the header repeats on each page and a row never splits), totals rows taken only from `ComputeQuoteTotals` (Subtotal, Discount, Amount before VAT + VAT 7% — "included" for `incl_tax`, Total + Withholding tax when WHT is on, Grand Total = `grand_total`), the grand total in Thai words (`utils.BahtText`, e.g. "หนึ่งพันบาทถ้วน"), Notes, the company's `quote_terms`, and Quoted by / Accepted by signature blocks anchored to the foot of the last page; page footer "หน้า n / N". Thai renders with the embedded Sarabun font, and stacked marks (ที่, เมื่อ, ปี่, น้ำ) are positioned from Sarabun's GPOS anchors by `utils.ThaiText`, since fpdf does no OpenType shaping; text still copies/searches as typed. Long Thai text wraps between character clusters (`utils.WrapText`), never splitting a vowel or tone mark from its consonant. |
 
 > **Quote totals (`utils.ComputeQuoteTotals`, 2026-10-01).** Every step rounds to satang (`utils.RoundSatang`, half up — same as the frontend's `roundSatang`), and the frontend's `useQuoteTotals` mirrors it operation for operation: line = qty × price × (1 − discount_percent/100); subtotal = Σ lines; net = subtotal − `discount_total`. `excl_tax`: taxable = net, VAT = taxable × 7%. `incl_tax` (prices already include VAT): taxable = net × 100/107, VAT = net − taxable, so taxable + VAT is exactly what was quoted. VAT off: taxable = net for both. WHT = taxable × `wht_rate`% (pre-VAT). Grand total = taxable + VAT − WHT. Before this, `incl_tax` was a label only and VAT was added on top again — overstating tax-inclusive quotes with VAT on by 7% in the PDF, the Outstanding Balance receivable, and expiring-soon `total_value`. Receivable (`utils.DealReceivable`) = latest Accepted Quote's taxable + VAT when priced, else Deal value; revenue is the taxable amount. The PDF prints "Amount before VAT" and "VAT (7%, included)" for `incl_tax`. **Quotes priced before the fix keep their totals:** a one-time boot migration (`database.KeepLegacyInclTaxQuoteTotals`) switched every sent/accepted/rejected `incl_tax` quote with VAT on created before the fix merged (2026-10-01 04:43 UTC) to `excl_tax`, which is exactly the old calculation, so what the customer was sent doesn't change; Deals linked to one (`value_quote_id`) were unlinked with their value kept. Drafts and later quotes use the tax-inclusive rule above.
 
@@ -725,6 +730,8 @@ interface Task {
   status: TaskStatus
   assigned_to: number | null
   campaign_id: number | null   // added — optional link to a Campaign (§7.7); null for ordinary, ungrouped Tasks
+  notified_at: string | null           // when the due reminder went out (read-only; cleared by a due_date change)
+  overdue_notified_at: string | null   // added 2026-12-02 — when the one overdue reminder went out (read-only)
   created_at: string
 }
 ```
@@ -738,7 +745,7 @@ interface Task {
 | `PATCH` | `/tasks/bulk-mark-done` | 🟢 | Body: `{ ids: number[] }`. `FR-CRM-032`'s bulk mark-done on the all-tasks page. Unlike Deal/Lead bulk endpoints (Admin/Sales-Manager only), this is open to every authenticated role — ownership is enforced per row (the same `assigned_to`-or-unassigned rule `PATCH /tasks/:id/toggle` uses), since a Sales Rep bulk-clearing their own backlog is the primary use case. A forbidden row rolls back the whole call — no partial apply. |
 | `PATCH` | `/tasks/bulk-reassign` | 🟢 | Body: `{ ids: number[], assigned_to: number \| null }`. Same per-row ownership rule as above, checked against both the new assignee (once, up front) and each task's current assignee (per row) — a Sales Rep may bulk-reassign their own tasks to themselves/unassigned, not to a different rep. A non-null `assigned_to` must pass the same active sales-role check as Create (`422` on `assigned_to`). |
 | `DELETE` | `/tasks/:id` | 🟢 | Hard delete (Tasks have no Trash). Same ownership rule as toggle (`403`). |
-| — | *(reminder notifications)* | 🔜 | `FR-CRM-032`'s "notification on due" — no delivery mechanism (email/push) exists in the frontend; needs a scheduled job + `/6` integrations, out of scope for this v1 endpoint list. |
+| — | *(reminder notifications)* | 🟢 | `FR-CRM-032`'s "notification on due" — **in-app since 2026-12-02** (§7.8). The 15-minute notifier pass (`internal/notifier/task_reminders.go`) claims each pending task once its `due_date` passes (conditional `UPDATE` of `notified_at`, at most once across instances) and, in the same transaction, writes a `task_due` notification for its active assignee; an email follows only when SMTP is configured. A task still pending 24 h after its due date gets one `task_overdue` notification, claimed the same way on the new `overdue_notified_at`. A workflow rule's alert Task (§8.8) gets its `task_due` notification when the rule creates it. `PATCH /tasks/:id` with a different `due_date` (a snooze) clears both stamps, so the reminders fire again for the new date. Tasks already past due when the column was added were stamped at migration, so no backlog fires. |
 
 **Task owners are sales-role users.** Production can't be given a Task: §1.7 limits it to Project `status`/`production_reference`, the frontend shows Production no Task lists, and moving a user to Production already hands their pending Tasks to a `reassign_to` user (§2 `PUT /users/:id`). So task `assigned_to` uses the same `validateAssignee` rule as Deals/Leads/Prospects rather than a looser "any active user" check. `FOCUSABLE_ROLES` in the frontend is the Admin's view-as switcher, not a list of task owners. Existing Tasks already owned by a Production or inactive user are left alone; they can still be edited and toggled.
 
@@ -773,6 +780,46 @@ interface CampaignProgress {
 | `GET` | `/campaigns/:id/progress` | 🟢 | Returns `CampaignProgress`. `converted` reuses the same `has_won_deal` EXISTS-subquery shape `GET /companies`'s `has_won_deal` filter uses (`applyCompanyFilters`, see the Companies section above), scoped to `deals.created_at >= campaign.created_at` — one EXISTS clause per `related_type` (Company Tasks match `deals.company_id` directly; Lead/Contact Tasks match through their own `company_id`), counted as one `DISTINCT` over `related_type || ':' || related_id` since Postgres has no native multi-column `COUNT(DISTINCT a, b)`. |
 
 Not role-gated (`/campaigns` group), same as `/tasks` above and for the same reason — ownership is enforced per-assignee inside `BulkCreateTasks` rather than restricting who may launch a campaign, since this is meant to be self-serve for both Sales and Marketing.
+
+### 7.8 In-app notifications (`FR-CRM-032`, `FR-CRM-034`) — added 2026-12-02
+
+The company runs without SMTP, so anything alert-like reaches people in the app. A `Notification` (`internal/models/notification.go`, table `notifications`) is one alert for **one recipient**, with its own read state — the top-bar bell. It complements, not replaces, the workflow-rule `NotificationLog` (§8.8, the dashboard's Recent Alerts), which records that a rule fired for an entity and has no recipient.
+
+```ts
+type NotificationKind = 'task_due' | 'task_overdue' | 'mention'
+
+interface Notification {
+  id: number
+  user_id: number              // the recipient (always the caller)
+  kind: NotificationKind
+  task_id: number | null       // task_due / task_overdue
+  activity_id: number | null   // mention
+  actor_id: number | null      // the mentioning user; null for task reminders
+  title: string                // Task title / Activity subject when it fired
+  body: string                 // mention: the first 140 characters of the notes; '' otherwise
+  read_at: string | null
+  created_at: string
+  // Resolved when listing, from the Task/Activity as it is now (so a merge
+  // that re-points it is followed):
+  related_type: ActivityRelatedType | ''   // the CRM record to open
+  related_id: number                       // 0 if the source has no record
+  related_name: string                     // Deal title / Contact, Company, Prospect, Lead name
+  actor_name: string                       // "First Last"; '' for task reminders
+  task_status?: TaskStatus                 // task_* only
+  due_date?: string                        // task_* only — the task's current due date
+}
+```
+
+Who gets what: `task_due` — a pending Task's active assignee when its `due_date` passes, or when a workflow rule creates an alert Task for them (§7.6 reminder row); `task_overdue` — the same assignee once more if the Task is still pending 24 h after its due date; `mention` — each teammate a new Activity's notes @mention (§7.2). A notification whose Task or Activity has been deleted is no longer listed or counted.
+
+| Method | Path | Status | Description |
+|---|---|---|---|
+| `GET` | `/notifications` | 🟢 | The caller's notifications, newest first, paginated (§1.4 envelope). `unread=true` narrows to unread. Any authenticated role. |
+| `GET` | `/notifications/unread-count` | 🟢 | `{ data: { count } }` — the bell's badge, cheap enough to poll (the frontend polls every 60 s while the tab is visible). |
+| `PATCH` | `/notifications/:id/read` | 🟢 | Marks one read and returns it (row shape above). Idempotent — an already-read one keeps its first `read_at`. Another user's id (or an unknown one) is a `404`. |
+| `PATCH` | `/notifications/read-all` | 🟢 | Marks all the caller's unread notifications read — `{ data: { updated } }`. |
+
+Not on the Open API (`/open`): notifications belong to a person, not an integration.
 
 ---
 
@@ -950,13 +997,24 @@ interface AppSettings {
                                     // time (not a stored column), not settable via PATCH. Lets an Admin see from
                                     // the app itself whether Task due-date email reminders can actually send.
   updated_at: string               // "last updated" hint for the Admin config UI — neither figure resets itself automatically
+  // Added 2026-12-02 (FR-CRM-042) — our own company's letterhead on the Quote PDF
+  // (models.CompanyProfile, embedded). All free text, '' by default = left off the PDF.
+  company_name: string             // as registered, usually Thai
+  company_name_en: string
+  company_address: string          // full registered address incl. postal code
+  company_tax_id: string           // stored normalized (spaces/dashes dropped, like Company.tax_id)
+  company_branch_code: string      // 5 digits ("00000" = head office) or ''
+  company_phone: string
+  company_email: string
+  company_website: string
+  quote_terms: string              // standard terms printed on every Quote PDF after the quote's own notes
 }
 ```
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | `GET` | `/admin/settings` | Admin | Returns the singleton row. |
-| `PATCH` | `/admin/settings` | Admin | Body: `{ quarterly_sales_target: number, annual_revenue_goal: number }`. **Both fields are required on every request** — this is a singleton config row, not a per-field partial-update resource, so an omitted field is a `422` rather than "leave it unchanged." Both must be `>= 0`. Writes an audit-log entry (`entity_type: "settings"`, `action: "updated"`) only when at least one value actually changed — a no-op PATCH (identical values) doesn't add a second entry. **Updated 2026-09-24 (FR-CRM-124):** also optional `weekly_digest_enabled: boolean` (default `true`; omitting it leaves it unchanged). The row also carries server-set `last_weekly_digest_at` (read-only). |
+| `PATCH` | `/admin/settings` | Admin | Body: `{ quarterly_sales_target: number, annual_revenue_goal: number }`. **Both fields are required on every request** — this is a singleton config row, not a per-field partial-update resource, so an omitted field is a `422` rather than "leave it unchanged." Both must be `>= 0`. Writes an audit-log entry (`entity_type: "settings"`, `action: "updated"`) only when at least one value actually changed — a no-op PATCH (identical values) doesn't add a second entry. **Updated 2026-09-24 (FR-CRM-124):** also optional `weekly_digest_enabled: boolean` (default `true`; omitting it leaves it unchanged). The row also carries server-set `last_weekly_digest_at` (read-only). **Updated 2026-12-02 (FR-CRM-042):** the letterhead fields above are optional too — each is kept when omitted, trimmed, and cleared by `""`; `company_branch_code` must be 5 digits (`422 fields.company_branch_code: ["invalid"]`), `company_email` a valid address (`["invalid"]`), and lengths are capped (200 for one-line fields, 500 for `company_address`, 3000 for `quote_terms`; `["too_long"]`). A change is audited in the same entry under `company_profile`. |
 | `GET` | `/admin/weekly-digest/preview` | Admin | **Added 2026-09-24 (FR-CRM-124).** Renders the weekly Overview Pipeline email as it would go out now, without sending: `{ subject, body, recipients: string[], week_from, week_to, enabled, smtp_configured, last_sent_at }`. |
 | `POST` | `/admin/weekly-digest/test` | Admin | **Added 2026-09-24 (FR-CRM-124).** Emails the current digest to the calling Admin only (`{ sent_to }`); `422` when SMTP isn't configured or the Admin has no email. Doesn't affect the Monday schedule. **Scheduled send (2026-09-25):** from Monday 08:00 server-local time (`TZ`), the hourly check claims the week with one conditional update before sending, so a second API instance can't send it again; the claim is released only when every send failed, so the next hour retries. A settings save never touches `last_weekly_digest_at`. Money and percentages are formatted like the page (`฿1.6K`, rounded cohort %). |
 
@@ -1036,6 +1094,43 @@ interface OptionRow {              // LeadSourceOption / IndustryOption / Compan
 | `PATCH` / `DELETE` | `/admin/prospect-sources/:id` | Update / delete. |
 | `GET` / `POST` | `/admin/prospect-stages` | List / create a `ProspectStage` for `Prospect.status` (§3a) — replaces the previously hardcoded `ProspectStatus` *working*-stage enum (`New/Engaging/Nurturing/Disqualified`) as the source of truth. `"Converted"` is deliberately **not** a row here — it's the system-set terminal status `POST /prospects/:id/convert` alone sets (see the `ProspectStatus` note above), so Create/Update reject a client-supplied `name: "Converted"` with `422`. No `is_won_stage`/`is_lost_stage` equivalent — Prospect stages are a straight funnel sequence, not a win/loss outcome — but `is_disqualified_stage` mirrors that pattern for the one stage that does gate behavior (the frontend's "Convert to Lead" action visibility/status badge color, and — added same day — `checkProspectStaleRule`'s FR-CRM-107 exclusion), so renaming "Disqualified" doesn't silently break any of the three. Added 2026-09-09. **Updated 2026-09-24:** optional `stale_days` (1–365, or `null` for the default 14) — how long a record may sit in this stage before the Overview Pipeline flags it stale; not used on won/lost/disqualified stages. Unlike the stage's other fields, an update that omits `stale_days` leaves the saved value alone (older clients can't wipe it); only an explicit `null` resets it. **Updated 2026-09-24:** a rename repoints Prospects' `status`/`previous_stage` in the same transaction (see pipeline stages). |
 | `PATCH` / `DELETE` | `/admin/prospect-stages/:id` | Update (including `is_active`/`sort_order`/`is_disqualified_stage`) / soft-delete (`is_active: false`, not a hard row delete — existing Prospects may still reference the name). Same reserved-name rejection as Create. **Fixed 2026-09-10**: setting `is_disqualified_stage` now clears that flag from every other row (one transaction alongside the save), same fix and reasoning as `is_won_stage`/`is_lost_stage` above — `checkProspectStaleRule` resolves "the" disqualified stage with a single lookup. |
+
+**Custom fields** (`FR-CRM-081`, added 2026-12-02; code: `internal/handlers/custom_fields.go`, `custom_field_values.go`, `internal/models/custom_field.go`). Admin-defined extra fields on Deals, Companies and Contacts. Labels are a single string (the app stores no bilingual config labels elsewhere either).
+
+```ts
+interface CustomFieldDefinition {
+  id: number
+  entity: 'deal' | 'company' | 'contact'      // fixed after create
+  key: string                                 // ^[a-z][a-z0-9_]{0,49}$, unique per entity, fixed after create
+  label: string                               // max 100
+  type: 'text' | 'long_text' | 'number' | 'date' | 'select' | 'checkbox'   // fixed after create
+  options: string[] | null                    // select only: ≥1, unique (case-insensitive), max 100 chars each
+  required: boolean                           // not allowed on a checkbox
+  sort_order: number
+  is_active: boolean
+  created_at: string
+}
+```
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/admin/custom-fields` | Every definition (active and inactive), ordered by entity, `sort_order`, id. `?entity=deal\|company\|contact` (422 otherwise), `?active=true`. Open to every authenticated role — forms and detail pages render them. |
+| `POST` | `/admin/custom-fields` | Admin only. 422 `fields.<name>`: `required`/`invalid`/`too_long`; `key` `duplicate` when the entity already has it (inactive definitions included). |
+| `PATCH` | `/admin/custom-fields/:id` | Admin only. Full update of `label`, `options`, `required`, `sort_order`, and `is_active` when sent. Sending a different `entity`/`key`/`type` is 422 `immutable`. Removing an option or making a field required doesn't rewrite stored values. |
+| `DELETE` | `/admin/custom-fields/:id` | Admin only. Deactivates (`is_active: false`); stored values stay on the records and keep appearing in their `custom_fields`. |
+
+**Values** live on each record as `custom_fields` (jsonb, never null — always an object in responses, `{}` when empty), keyed by `key`: `text`/`long_text` (max 500/5000 chars, trimmed)/`date` (`YYYY-MM-DD`)/`select` (one of `options`) as strings, `number` as a JSON number (a numeric string is accepted and stored as a number), `checkbox` as a boolean. Returned by every Deal/Company/Contact single-record and list response (staff and Open API), webhook payloads and Trash.
+
+Writes (`POST`/`PUT` `/deals`, `/companies`, `/contacts`, staff and Open API):
+
+- **`PUT` with `custom_fields` omitted keeps every stored value** and runs no custom-field validation. The records' PUTs are otherwise full replacements (§7.1, frontend `biz_spec/design-system.md` §8); this key is the exception, so a client that doesn't know about custom fields (an older form, the Kanban's full PUT, an integration) never wipes them. `PATCH /deals/:id/stage` doesn't touch them either.
+- **`custom_fields` present is a merge by key:** each sent key replaces that value, `null` or `""` clears it, keys not sent keep their stored value. `custom_fields: null` changes nothing (but still runs the required check below).
+- Validation (422, `error.fields["custom_fields.<key>"]`): `unknown_field` (no definition), `invalid` (wrong type / bad date / not an object → `fields.custom_fields`), `too_long`, `not_an_option`, `inactive_field` (a *changed* value for a deactivated definition), `required` (an active required definition with no value after the merge). A sent value equal to the stored one is accepted as is, so a removed select option or a deactivated field never blocks saving a record that still holds it.
+- `POST` treats an omitted `custom_fields` as `{}` and enforces required definitions. The required check runs on a `PUT` only when `custom_fields` is sent, so a newly required field doesn't block saves until the record's form is saved with its custom fields.
+- Open API (API key) writes are type-checked but **never** required-checked: an integration can't know which fields an Admin has since made required. Same for Lead Convert's optional `deal.custom_fields` (the board's drag-to-convert has no form for them).
+- Records written without going through these handlers (import, Lead/Prospect conversion's Company/Contact, seeds) start with `{}`.
+
+Merge (`POST /companies|contacts/:id/merge`): a key the target lacks takes the first source's value (in `source_ids` order), reported as `custom_fields.<key>` in `filled`. CSV exports (`/deals|companies|contacts/export`) append one column per *active* definition (header = label, in `sort_order`; numbers as plain decimals, checkboxes `Yes`/`No`); values of deactivated definitions aren't exported. Not yet: custom-field filters/sort on the lists, and CSV import of custom values.
 
 **Lead scoring** (`FR-CRM-006`/`007`; reworked 2026-12-01 into a weighted, normalized B2B model; code: `internal/scoring`, frontend guide: `pages/crm/lead-scoring.vue`):
 

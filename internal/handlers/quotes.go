@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -689,7 +688,7 @@ func (h *QuoteHandler) Delete(c *fiber.Ctx) error {
 
 // ExportPDF godoc
 // @Summary Export a quote as PDF
-// @Description Renders the quote's line items as a PDF — document number, scope of work, line items table (with per-item discount and tax/WHT totals), Deal/Company/Contact header, validity date, status, and notes (never internal_notes). Read-only, same access level as List (no CanWrite ownership check). FR-CRM-042, api-system-spec.md §7.4.
+// @Description Renders the customer-facing quotation PDF (utils.RenderQuotePDF): our letterhead from the AppSettings company profile, document number/date/validity/credit/reference, a status stamp unless Sent, customer block (Company legal name, address, tax ID + branch, Contact) and Deal/salesperson, scope of work, line items (with per-item discount), totals exactly as ComputeQuoteTotals (discount, VAT, WHT, grand total) with the grand total in Thai words, notes (never internal_notes), the company's standard quote terms, and signature blocks. Thai renders via the embedded Sarabun font. Read-only, same access level as List (no CanWrite ownership check). FR-CRM-042, api-system-spec.md §7.4.
 // @Tags quotes
 // @Security BearerAuth
 // @Produce application/pdf
@@ -710,104 +709,26 @@ func (h *QuoteHandler) ExportPDF(c *fiber.Ctx) error {
 	h.DB.First(&company, deal.CompanyID)
 	var contact models.Contact
 	h.DB.First(&contact, deal.ContactID)
-
-	pdf := utils.NewPDF()
-	pdf.AddPage()
-
-	pdf.SetFont(utils.PDFFont, "B", 16)
-	pdf.Cell(0, 10, "Quotation")
-	if quote.Number != nil {
-		pdf.Cell(0, 10, fmt.Sprintf("  %s", *quote.Number))
-	}
-	pdf.Ln(12)
-
-	pdf.SetFont(utils.PDFFont, "", 11)
-	pdf.Cell(0, 6, fmt.Sprintf("Deal: %s", deal.Title))
-	pdf.Ln(6)
-	// Same party-info block (name/address/tax ID) as Contract's export.
-	utils.RenderPartyBlock(pdf, fmt.Sprintf("Company: %s", utils.StringOrDefault(company.LegalName, company.Name)), company)
-	pdf.Cell(0, 6, fmt.Sprintf("Contact: %s", contact.Name))
-	pdf.Ln(6)
-	if quote.ReferenceNumber != nil && *quote.ReferenceNumber != "" {
-		pdf.Cell(0, 6, fmt.Sprintf("Reference No.: %s", *quote.ReferenceNumber))
-		pdf.Ln(6)
-	}
-	if quote.IssueDate != nil {
-		pdf.Cell(0, 6, fmt.Sprintf("Date: %s", *quote.IssueDate))
-		pdf.Ln(6)
-	}
-	if quote.CreditDays > 0 {
-		pdf.Cell(0, 6, fmt.Sprintf("Credit: %d days", quote.CreditDays))
-		pdf.Ln(6)
-	}
-	if quote.ValidityDate != nil {
-		pdf.Cell(0, 6, fmt.Sprintf("Due Date: %s", *quote.ValidityDate))
-		pdf.Ln(6)
-	}
-	priceTypeLabel := "Prices exclude tax"
-	if quote.PriceType == models.QuotePriceTypeInclTax {
-		priceTypeLabel = "Prices include tax"
-	}
-	pdf.Cell(0, 6, priceTypeLabel)
-	pdf.Ln(6)
-	pdf.Cell(0, 6, fmt.Sprintf("Status: %s", quote.EffectiveStatus()))
-	pdf.Ln(10)
-
-	if quote.ScopeOfWork != "" {
-		pdf.SetFont(utils.PDFFont, "B", 11)
-		pdf.Cell(0, 6, "Scope of Work")
-		pdf.Ln(7)
-		pdf.SetFont(utils.PDFFont, "", 10)
-		pdf.MultiCell(0, 5, quote.ScopeOfWork, "", "L", false)
-		pdf.Ln(4)
+	// The Deal's assignee prints as the sales contact and under "Quoted by".
+	var salesperson *models.User
+	if deal.AssignedTo != nil {
+		var user models.User
+		if err := h.DB.First(&user, *deal.AssignedTo).Error; err == nil {
+			salesperson = &user
+		}
 	}
 
-	utils.RenderQuoteItemsTable(pdf, quote.Items)
-
-	// Discount total / VAT / WHT / grand total — same formula as
-	// utils.ComputeQuoteTotals so this PDF and the edit page's live totals
-	// never disagree.
-	totals := utils.QuoteTotalsOf(&quote)
-	pdf.SetFont(utils.PDFFont, "", 10)
-	if quote.DiscountTotal > 0 {
-		pdf.Ln(1)
-		pdf.CellFormat(165, 7, "Discount", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(30, 7, fmt.Sprintf("-%.2f", quote.DiscountTotal), "0", 1, "R", false, 0, "")
-	}
-	if quote.VatEnabled && quote.PriceType == models.QuotePriceTypeInclTax {
-		// Prices already include VAT: show it split out of them, not added.
-		pdf.CellFormat(165, 7, "Amount before VAT", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(30, 7, fmt.Sprintf("%.2f", totals.TaxableAmount), "0", 1, "R", false, 0, "")
-		pdf.CellFormat(165, 7, "VAT (7%, included)", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(30, 7, fmt.Sprintf("%.2f", totals.Vat), "0", 1, "R", false, 0, "")
-	} else if quote.VatEnabled {
-		pdf.CellFormat(165, 7, "VAT (7%)", "0", 0, "R", false, 0, "")
-		pdf.CellFormat(30, 7, fmt.Sprintf("%.2f", totals.Vat), "0", 1, "R", false, 0, "")
-	}
-	if quote.WhtEnabled {
-		pdf.CellFormat(165, 7, fmt.Sprintf("Withholding Tax (%.1f%%)", quote.WhtRate), "0", 0, "R", false, 0, "")
-		pdf.CellFormat(30, 7, fmt.Sprintf("-%.2f", totals.Wht), "0", 1, "R", false, 0, "")
-	}
-	pdf.SetFont(utils.PDFFont, "B", 11)
-	pdf.CellFormat(165, 8, "Grand Total", "0", 0, "R", false, 0, "")
-	pdf.CellFormat(30, 8, fmt.Sprintf("%.2f", totals.GrandTotal), "0", 1, "R", false, 0, "")
-	pdf.Ln(6)
-
-	// Notes prints; InternalNotes deliberately never reaches this PDF.
-	if quote.Notes != nil && *quote.Notes != "" {
-		pdf.SetFont(utils.PDFFont, "B", 10)
-		pdf.Cell(0, 6, "Notes")
-		pdf.Ln(6)
-		pdf.SetFont(utils.PDFFont, "", 10)
-		pdf.MultiCell(0, 5, *quote.Notes, "", "L", false)
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
+	pdfBytes, err := utils.RenderQuotePDF(utils.QuotePDFInput{
+		Quote: quote, Deal: deal, Company: company, Contact: contact,
+		Salesperson: salesperson,
+		Seller:      utils.GetAppSettings(h.DB).CompanyProfile,
+		Now:         time.Now(),
+	})
+	if err != nil {
 		return utils.Internal(c, "Failed to generate PDF")
 	}
 
 	c.Set("Content-Type", "application/pdf")
 	c.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="quote-%d.pdf"`, quote.ID))
-	return c.Send(buf.Bytes())
+	return c.Send(pdfBytes)
 }

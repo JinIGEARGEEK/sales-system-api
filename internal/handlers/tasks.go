@@ -134,6 +134,13 @@ func (h *TaskHandler) Update(c *fiber.Ctx) error {
 
 	task.Title = form.Title
 	task.Description = form.Description
+	// A new due date (e.g. a snooze) re-arms the due and overdue reminders
+	// (internal/notifier/task_reminders.go), which otherwise fire once per
+	// task: the assignee is reminded again when the new date arrives.
+	if !task.DueDate.Equal(form.DueDate) {
+		task.NotifiedAt = nil
+		task.OverdueNotifiedAt = nil
+	}
 	task.DueDate = form.DueDate
 	task.Priority = form.Priority
 	if task.Priority == "" {

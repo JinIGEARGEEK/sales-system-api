@@ -4,6 +4,35 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — In-app notifications (task due/overdue, @mentions)
+
+- **Added:** `models.Notification` (`notifications` table) — a per-user in-app alert with `kind` `task_due` / `task_overdue` / `mention`, a `task_id` or `activity_id` source, `actor_id`, `title`, `body`, `read_at` (spec §7.8).
+- **Added:** `GET /notifications` (caller's own, newest first, paginated, `?unread=true`), `GET /notifications/unread-count`, `PATCH /notifications/:id/read` (`404` for another user's), `PATCH /notifications/read-all`. Any authenticated role. Rows carry the record to open (`related_type`/`related_id`/`related_name`), resolved from the Task/Activity at list time; a deleted source hides its notification.
+- **Changed:** the 15-minute task reminder pass now writes a `task_due` notification for the active assignee in the same transaction as its `notified_at` claim (still at most once); the email still follows only when SMTP is configured. New one-time `task_overdue` notification for a task still pending 24 h after its due date, claimed on the new `tasks.overdue_notified_at` (tasks already overdue at migration are stamped, so no backlog fires). A workflow rule's alert Task also notifies its owner in-app when created.
+- **Changed:** `PATCH /tasks/:id` with a different `due_date` clears `notified_at`/`overdue_notified_at`, so a snoozed task reminds again.
+- **Added:** `POST /activities` (and `/open/activities`) take `mentioned_user_ids`; each id whose user is active, isn't the author and is still written as `@First Last` in `notes` gets a `mention` notification, in the same transaction as the activity. `Activity.mentioned_user_ids` (`bigint[]`) records them. Unknown/stale ids are dropped, not a `422`.
+- Tests: `internal/notifier/in_app_notifications_test.go`, `tests/notifications_test.go`.
+
+## Unreleased — Custom fields on Deals, Companies and Contacts (FR-CRM-081)
+
+- **Added:** `models.CustomFieldDefinition` (`custom_field_definitions`; entity `deal`/`company`/`contact`, key, label, type `text`/`long_text`/`number`/`date`/`select`/`checkbox`, options, required, sort_order, is_active) with `GET /admin/custom-fields` (every role; `?entity=`, `?active=true`) and Admin-only `POST`, `PATCH /:id`, `DELETE /:id` (deactivates). Entity, key and type are fixed after create (`422 immutable`).
+- **Added:** `custom_fields` (jsonb, `NOT NULL DEFAULT '{}'`, always an object in responses) on Deals, Companies and Contacts, validated on `POST`/`PUT` against the definitions with 422 `fields["custom_fields.<key>"]` (`unknown_field`, `invalid`, `too_long`, `not_an_option`, `inactive_field`, `required`). Lead Convert takes an optional `deal.custom_fields`.
+- **PUT semantics:** an omitted `custom_fields` keeps the stored values (no validation); a present one merges by key (`null`/`""` clears a key). Required definitions are enforced on create and on a `PUT` that sends `custom_fields`, never for Open API keys or Lead Convert. Unchanged stored values are never re-validated, so a removed option or deactivated field doesn't block a save.
+- **Changed:** Company/Contact merge fills custom values the target lacks from the sources (`filled` lists `custom_fields.<key>`); Deal/Company/Contact CSV exports append a column per active definition.
+- Spec §8.8 "Custom fields". Tests: `tests/custom_fields_test.go` (definition CRUD/roles, create validation, PUT keep/merge, Kanban stage move, new required field on an existing record, deactivated definitions and removed options, Company/Contact, merge, export, Open API, Lead Convert).
+
+## Unreleased — Generic column-mapped Company/Contact import
+
+- **Added:** `POST /companies/import/rows` (FR-CRM-014): JSON rows already mapped onto Company (`name`, `website`, `industry`, `address`) and optional Contact (`name`, `email`, `phone`, `role_title`) fields by the frontend's generic CSV/XLSX import. Per-row validation with error codes (`company_name_required`, `contact_name_required`, `invalid_website`, `invalid_email`, `invalid_phone`, `invalid_role_title`, `nul_character`; `company_save_failed`/`contact_save_failed` for rolled-back writes); response counts companies and contacts created/updated plus `skipped`/`failed`. Spec §6.2.
+- Refactor with no contract change: the per-row create-or-update of `POST /companies/import` and `POST /contacts/import` moved into `saveImportCompany`/`saveImportContact`, which the new endpoint reuses, so all three dedupe alike.
+- Tests: `tests/import_mapped_test.go` (dedup across stored rows and the same file, per-row validation codes, savepoint per write, body limits, Production 403).
+
+## Unreleased — Quote PDF company template (FR-CRM-042)
+
+- **Changed:** `GET /quotes/:id/export-pdf` renders a bilingual Thai/English company quotation (`utils.RenderQuotePDF`): letterhead, number/date/validity panel, status stamp unless Sent, customer and sales-contact panels, a paginated line-item table, totals taken only from `ComputeQuoteTotals` (`utils.QuoteSummaryRows`), the grand total in Thai words, notes, standard terms and signature blocks. Same path, content type and file name. Tested by `TestRenderQuotePDF`, `TestQuoteSummaryRows_MatchComputeQuoteTotals`, `TestQuoteExportPDF`.
+- **Added:** company letterhead fields on the settings row (`company_name`, `company_name_en`, `company_address`, `company_tax_id`, `company_branch_code`, `company_phone`, `company_email`, `company_website`, `quote_terms`), optional on `PATCH /admin/settings` (kept when omitted; branch code 5 digits, email format and lengths checked). New columns default to `''`. Tested by `TestSettingsUpdate_CompanyProfile`.
+- **Added:** `utils.BahtText` (amount in Thai words, matching Excel's BAHTTEXT), `utils.WrapText` (wraps Thai between character clusters) and `utils.ThaiText`, which places stacked Thai marks (ที่, ปี่, น้ำ) from Sarabun's GPOS anchors, since fpdf does no shaping. The Contract PDF still uses plain fpdf cells, so stacked tone marks there can still overlap their vowel.
+
 ## Unreleased — Open API review follow-ups
 
 - **Added:** finished webhook deliveries (delivered or failed) are deleted after 30 days, checked hourly by the delivery worker (`webhooks.Prune`); pending ones are kept. Tested by `TestWebhooks_PruneKeepsPendingAndRecent`.
