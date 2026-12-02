@@ -51,8 +51,8 @@ func (h *ReportHandler) LeadSourceConversionExport(c *fiber.Ctx) error {
 }
 
 // ProspectSourceConversionExport godoc
-// @Summary Export prospect source conversion report as CSV (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description CSV download of the prospect source conversion report (see GET /reports/prospect-source-conversion). Open to Admin, Marketing, Sales Manager, and Sales Rep.
+// @Summary Export potential customer source conversion report as CSV (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description CSV download of the potential customer source conversion report (see GET /reports/prospect-source-conversion). Open to Admin, Marketing, Sales Manager, and Sales Rep.
 // @Tags reports
 // @Security BearerAuth
 // @Produce text/csv
@@ -61,14 +61,14 @@ func (h *ReportHandler) LeadSourceConversionExport(c *fiber.Ctx) error {
 // @Param date_to query string false "ISO date upper bound (YYYY-MM-DD, inclusive of that whole server-local day), filters on created_at"
 // @Success 200 {file} file "CSV export"
 // @Failure 422 {object} map[string]interface{} "Malformed date_from/date_to, or date_to before date_from"
-// @Failure 500 {object} map[string]interface{} "Failed to export prospect source conversion"
+// @Failure 500 {object} map[string]interface{} "Failed to export potential customer source conversion"
 // @Router /reports/prospect-source-conversion/export [get]
 func (h *ReportHandler) ProspectSourceConversionExport(c *fiber.Ctx) error {
 	rows, err := h.fetchProspectSourceConversion(c)
 	if err != nil {
-		return reportError(c, err, "Failed to export prospect source conversion")
+		return reportError(c, err, "Failed to export potential customer source conversion")
 	}
-	header := []string{"Source", "Total Prospects", "Converted", "Conversion Rate (%)"}
+	header := []string{"Source", "Total Potential Customers", "Converted", "Conversion Rate (%)"}
 	return streamCSV(c, "prospect-source-conversion.csv", header, func(w *csv.Writer) error {
 		for _, r := range rows {
 			if err := writeCSVRow(w, []string{

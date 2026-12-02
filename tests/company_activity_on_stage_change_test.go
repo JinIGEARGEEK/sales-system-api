@@ -94,5 +94,5 @@ func TestProspectStatusChange_LogsCompanyActivity(t *testing.T) {
 	var activity models.Activity
 	require.NoError(t, db.Where("related_type = ? AND related_id = ?", models.RelatedTypeCompany, company.ID).
 		First(&activity).Error, "a Prospect status change must log a company-scoped Activity")
-	assert.Contains(t, activity.Subject, "Prospect status changed")
+	assert.Contains(t, activity.Subject, "Potential Customer status changed")
 }

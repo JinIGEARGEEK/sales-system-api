@@ -64,7 +64,7 @@ func (h *DashboardHandler) ProspectSummary(c *fiber.Ctx) error {
 		Select("status, count(*) as count").
 		Group("status").
 		Scan(&statusRows).Error; err != nil {
-		return utils.Internal(c, "Failed to compute prospect status breakdown")
+		return utils.Internal(c, "Failed to compute potential customer status breakdown")
 	}
 
 	var openCount int64
@@ -82,7 +82,7 @@ func (h *DashboardHandler) ProspectSummary(c *fiber.Ctx) error {
 
 	sourceBreakdown, err := (&ReportHandler{DB: h.DB}).fetchProspectSourceConversion(c)
 	if err != nil {
-		return utils.Internal(c, "Failed to compute prospect source breakdown")
+		return utils.Internal(c, "Failed to compute potential customer source breakdown")
 	}
 
 	return utils.OK(c, ProspectDashboardSummary{

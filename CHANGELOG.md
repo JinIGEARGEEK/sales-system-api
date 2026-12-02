@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — "Potential Customers" wording
+
+The product now calls Prospects **Potential Customers**; the API's own user-facing text follows. API values, routes, fields and database names are unchanged (`/prospects`, `related_type: "prospect"`, `prospect_id`, …).
+
+- Stale reminder (workflow rule): task title "Potential Customer stale N days: …", email subject "Potential Customer stale: …" and body.
+- Weekly pipeline email: "New Potential Customers" and "… new Potential Customers became Leads"; the summary labels are padded to one width so the figures stay aligned (`TestRenderDigest_PotentialCustomersWording`).
+- Potential Customer source report CSV: column "Total Potential Customers".
+- Company activity entries: "Potential Customer status changed: A → B", "Potential Customer converted to Lead". Entries written before this keep their old text.
+- Error messages on the Potential Customer, stage and source endpoints (e.g. "Potential Customer not found", "Potential Customer has already been converted") and their Swagger docs.
 ## Unreleased — Open API for the expense, marketing and operations systems
 
 - **Added:** API key **scopes** (`api_keys.scopes`). Every `/open` route now checks a scope (`<resource>:read`/`:write`, `deals:read`, `payments:read`, `payment_schedules:read`, `attachments:read`, `users:read`, `reports:read`, `external_refs:*`) on top of the owner's role gate. `POST /admin/api-keys` takes `preset` (`expense`, `marketing`, `operations`, `legacy`) and/or `scopes` (`422` if unknown); `PUT /admin/api-keys/:id/scopes` replaces them; `GET /admin/api-keys/scopes` lists them. Keys with `scopes: null` (all keys issued before this) get the legacy set — exactly the previous Open API — so nothing existing gains or loses access.
