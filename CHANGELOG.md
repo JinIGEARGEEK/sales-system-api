@@ -4,6 +4,12 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Generic column-mapped Company/Contact import
+
+- **Added:** `POST /companies/import/rows` (FR-CRM-014): JSON rows already mapped onto Company (`name`, `website`, `industry`, `address`) and optional Contact (`name`, `email`, `phone`, `role_title`) fields by the frontend's generic CSV/XLSX import. Per-row validation with error codes (`company_name_required`, `contact_name_required`, `invalid_website`, `invalid_email`, `invalid_phone`, `invalid_role_title`, `nul_character`; `company_save_failed`/`contact_save_failed` for rolled-back writes); response counts companies and contacts created/updated plus `skipped`/`failed`. Spec §6.2.
+- Refactor with no contract change: the per-row create-or-update of `POST /companies/import` and `POST /contacts/import` moved into `saveImportCompany`/`saveImportContact`, which the new endpoint reuses, so all three dedupe alike.
+- Tests: `tests/import_mapped_test.go` (dedup across stored rows and the same file, per-row validation codes, savepoint per write, body limits, Production 403).
+
 ## Unreleased — Open API review follow-ups
 
 - **Added:** finished webhook deliveries (delivered or failed) are deleted after 30 days, checked hourly by the delivery worker (`webhooks.Prune`); pending ones are kept. Tested by `TestWebhooks_PruneKeepsPendingAndRecent`.
