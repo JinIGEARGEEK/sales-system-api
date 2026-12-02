@@ -3349,12 +3349,10 @@ definitions:
 info:
   contact: {}
   description: |-
-    CRM/sales-pipeline API. This spec currently covers the
-    Prospect stage, Pipeline stage, and Dashboard summary routes
-    as a scaffold — the annotation pattern on those handlers
-    (see internal/handlers/prospect_stages.go, pipeline_stages.go,
-    dashboard.go) extends to the rest of internal/routes/routes.go
-    as they're annotated. Run `go run github.com/swaggo/swag/cmd/swag@v1.16.6
+    CRM/sales-pipeline API. Covers most staff routes and every
+    /open/* (X-API-Key) route — tests/open_api_key_gate_test.go fails
+    when an /open route is missing here. biz_spec/api-system-spec.md
+    stays the complete contract. Run `go run github.com/swaggo/swag/cmd/swag@v1.16.6
     init -g cmd/api/main.go -o docs --parseDependency --parseInternal` from the
     repo root to regenerate docs/ after editing annotations (the two flags are
     required to resolve gorm.DeletedAt across package boundaries).
@@ -8551,7 +8549,7 @@ paths:
       - application/json
       description: Sets marketing_consent (true/false), consent_updated_at (now),
         consent_source and unsubscribed_at (now when false, cleared when true). Not
-        subject to Lead/Prospect ownership. Needs contacts:write.
+        subject to Lead/potential customer ownership. Needs contacts:write.
       parameters:
       - description: Contact ID
         in: path
@@ -9664,7 +9662,7 @@ paths:
         in: query
         name: marketing_consent
         type: string
-      - description: Prospect stage
+      - description: Potential customer stage
         in: query
         name: status
         type: string
@@ -9700,7 +9698,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: Paginated Prospect list
+          description: Paginated potential customer list
           schema:
             additionalProperties: true
             type: object
@@ -9716,7 +9714,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: List prospects (Open API)
+      summary: List potential customers (Open API)
       tags:
       - open
     post:
@@ -9747,7 +9745,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Create a prospect (Open API)
+      summary: Create a potential customer (Open API)
       tags:
       - open
   /open/prospects/{id}:
@@ -9778,7 +9776,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Get a prospect (Open API)
+      summary: Get a potential customer (Open API)
       tags:
       - open
     put:
@@ -9810,7 +9808,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Replace a prospect (Open API)
+      summary: Replace a potential customer (Open API)
       tags:
       - open
   /open/prospects/{id}/consent:
@@ -9818,7 +9816,7 @@ paths:
       consumes:
       - application/json
       description: Same as the Contact consent endpoint. Carried over to the Lead
-        when the Prospect is converted. Needs prospects:write.
+        when the potential customer is converted. Needs prospects:write.
       parameters:
       - description: Potential Customer ID
         in: path
@@ -9850,16 +9848,16 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Record a Prospect's marketing consent (Open API)
+      summary: Record a potential customer's marketing consent (Open API)
       tags:
       - open
   /open/prospects/{id}/convert:
     post:
       consumes:
       - application/json
-      description: Same body as the staff POST /prospects/{id}/convert. Marketing
-        consent is copied to the Lead. Needs the prospects:write and leads:write scope.
-        See docs/OPEN_API_GUIDE.md.
+      description: Same body as the staff POST /prospects/{id}/convert. The potential
+        customer's marketing consent is copied to the Lead. Needs the prospects:write
+        and leads:write scope. See docs/OPEN_API_GUIDE.md.
       parameters:
       - description: Record ID
         in: path
@@ -9886,7 +9884,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Convert a prospect to a lead (Open API)
+      summary: Convert a potential customer to a lead (Open API)
       tags:
       - open
   /open/prospects/{id}/status:
@@ -9920,7 +9918,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Move a prospect to another stage (Open API)
+      summary: Move a potential customer to another stage (Open API)
       tags:
       - open
   /open/quotes/{id}:
@@ -10056,7 +10054,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Prospect source conversion report (Open API)
+      summary: Potential customer source conversion report (Open API)
       tags:
       - open
   /open/reports/source-performance:

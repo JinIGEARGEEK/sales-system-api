@@ -76,7 +76,7 @@ func resolveScopes(c *fiber.Ctx, preset string, scopes []string) ([]string, erro
 	if preset == "" && len(scopes) == 0 {
 		out = models.LegacyAPIKeyScopes
 	}
-	return models.NormalizeScopes(out), nil
+	return models.SortedUnique(out), nil
 }
 
 // Create godoc

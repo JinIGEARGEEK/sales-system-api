@@ -414,3 +414,45 @@ func TestWebhooks_AdminValidation(t *testing.T) {
 	require.Equal(t, fiber.StatusUnprocessableEntity, post(admin.ID, models.RoleAdmin, map[string]interface{}{"name": "x", "url": "https://hooks.example.com", "events": []string{"deal.exploded"}}))
 	require.Equal(t, fiber.StatusUnprocessableEntity, post(admin.ID, models.RoleAdmin, map[string]interface{}{"name": "x", "url": "https://hooks.example.com", "events": []string{}}))
 }
+
+func TestWebhooks_PruneKeepsPendingAndRecent(t *testing.T) {
+	_, db := testutil.App(t)
+	sub := models.WebhookSubscription{Name: "x", URL: "https://hooks.example.com", Secret: "s", Events: []string{"*"}, IsActive: true}
+	require.NoError(t, db.Create(&sub).Error)
+	now := time.Now()
+	mk := func(status models.WebhookDeliveryStatus, age time.Duration) uint {
+		d := models.WebhookDelivery{SubscriptionID: sub.ID, EventID: "e", Event: "webhook.ping", Payload: []byte(`{}`), Status: status, NextAttemptAt: now}
+		require.NoError(t, db.Create(&d).Error)
+		require.NoError(t, db.Model(&d).UpdateColumn("updated_at", now.Add(-age)).Error)
+		return d.ID
+	}
+	oldDelivered := mk(models.WebhookDeliveryDelivered, webhooks.Retention+time.Hour)
+	oldFailed := mk(models.WebhookDeliveryFailed, webhooks.Retention+time.Hour)
+	oldPending := mk(models.WebhookDeliveryPending, webhooks.Retention+time.Hour)
+	recent := mk(models.WebhookDeliveryDelivered, time.Hour)
+
+	n, err := webhooks.Prune(db, now)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, n)
+	var left []uint
+	require.NoError(t, db.Model(&models.WebhookDelivery{}).Order("id").Pluck("id", &left).Error)
+	require.Equal(t, []uint{oldPending, recent}, left)
+	require.NotContains(t, left, oldDelivered)
+	require.NotContains(t, left, oldFailed)
+}
+
+func TestOpenAPI_ScopeErrorNamesEveryAcceptedScope(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	deal := seedDeal(t, db, nil)
+	key := createScopedKey(t, app, admin.ID, admin.ID, "", models.ScopeCompaniesRead)
+
+	var out struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	resp := doJSON(t, app, openRequest(t, http.MethodGet, "/api/v1/open/deals/"+itoa(deal.ID)+"/payment-installments", nil, key), &out)
+	require.Equal(t, fiber.StatusForbidden, resp.StatusCode)
+	require.Equal(t, "This API key lacks the payments:read or payment_schedules:read scope", out.Error.Message)
+}

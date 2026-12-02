@@ -4,6 +4,14 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Open API review follow-ups
+
+- **Added:** finished webhook deliveries (delivered or failed) are deleted after 30 days, checked hourly by the delivery worker (`webhooks.Prune`); pending ones are kept. Tested by `TestWebhooks_PruneKeepsPendingAndRecent`.
+- **Changed:** a scope `403` names every scope that would have worked, e.g. "This API key lacks the payments:read or payment_schedules:read scope" on `/open/deals/:dealId/payment-installments` (it named only the first). Tested by `TestOpenAPI_ScopeErrorNamesEveryAcceptedScope`.
+- Open API Swagger text and the consent endpoint docs say "potential customer", matching the wording change; routes, scopes, `resource_type` values and webhook event names keep `prospect`.
+- Refactors with no contract change: `models.NormalizeScopes` is now `models.SortedUnique` (it also normalizes webhook event lists); webhook subscription validation is one rule per field.
+- Docs: the guide and use-cases doc explain the Potential Customer / `prospect` naming; the guide and spec §8.9 describe what deactivating a subscription does to pending deliveries and the 30-day retention; the Swagger intro and routes comment no longer call the spec a three-route scaffold.
+
 ## Unreleased — "Potential Customers" wording
 
 The product now calls Prospects **Potential Customers**; the API's own user-facing text follows. API values, routes, fields and database names are unchanged (`/prospects`, `related_type: "prospect"`, `prospect_id`, …).

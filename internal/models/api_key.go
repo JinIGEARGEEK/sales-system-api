@@ -143,8 +143,9 @@ func (k APIKey) EffectiveScopes() []string {
 	return k.Scopes
 }
 
-// NormalizeScopes de-duplicates and sorts a scope list.
-func NormalizeScopes(in []string) []string {
+// SortedUnique returns in de-duplicated and sorted, as a new slice — the
+// stored form of scope and webhook event lists.
+func SortedUnique(in []string) []string {
 	seen := make(map[string]bool, len(in))
 	out := make([]string, 0, len(in))
 	for _, s := range in {

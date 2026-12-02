@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -184,7 +185,7 @@ func CurrentAPIKeyScopes(c *fiber.Ctx) []string {
 	for s := range set {
 		out = append(out, s)
 	}
-	return models.NormalizeScopes(out)
+	return models.SortedUnique(out)
 }
 
 // RequireScope 403s an /open request whose key holds none of scopes. Runs
@@ -196,6 +197,6 @@ func RequireScope(scopes ...string) fiber.Handler {
 				return c.Next()
 			}
 		}
-		return utils.Forbidden(c, "This API key lacks the "+scopes[0]+" scope")
+		return utils.Forbidden(c, "This API key lacks the "+strings.Join(scopes, " or ")+" scope")
 	}
 }

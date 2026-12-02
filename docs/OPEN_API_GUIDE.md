@@ -2,6 +2,8 @@
 
 A guide for external/partner integrations that work with this CRM without a staff login: create, read and update **Company**, **Contact**, **Project**, **Product**, **Prospect**, **Lead**, **Campaign**, **Task** and **Activity** records; read **Deals** with their quotes, contracts, payments and payment schedules; read reports; map your own ids to CRM records; record marketing consent; and receive **webhooks** when things change. If you're working inside this repo on the main resource API instead, see [`biz_spec/api-system-spec.md`](../biz_spec/api-system-spec.md) — this document only covers the `/open/*` routes, the `/admin/api-keys` credentials that unlock them and the `/admin/webhooks` subscriptions (§8.9 there).
 
+> **Terminology.** The CRM calls Prospects **Potential Customers**. The API keeps the original names — `/open/prospects`, `prospects:read`/`:write`, `resource_type: "prospect"`, `prospect.*` webhook events, `prospect_id` — so this document uses "Prospect" when it means those.
+
 **Connecting a specific system?** [`OPEN_API_USE_CASES.md`](OPEN_API_USE_CASES.md) walks through the expense system, the marketing system and operations' project tracker: which key preset to issue, which endpoints and webhooks each one uses, and in what order.
 
 This CRM is meant to be the **source of truth** for this data across our internal systems — several of them create, update, and read the same records here. Two things follow from that, both covered in detail below: every Company Create is deduped by website domain and by tax ID + branch, so the same real-world company never ends up as two rows (§12b's `409 Conflict`), and every Create across every resource supports an `Idempotency-Key` header so a retried call can't accidentally create a duplicate either (§12a).
@@ -161,7 +163,7 @@ X-API-Key: sk_live_<REDACTED-64-HEX-CHARS-SHOWN-ONLY-ONCE-HERE>
 | Header missing | `401 Unauthorized` — `{"error":{"code":"UNAUTHORIZED","message":"Missing X-API-Key header"}}` |
 | Key unknown, malformed, or revoked | `401 Unauthorized` — `{"error":{"code":"UNAUTHORIZED","message":"Invalid API key"}}` |
 | Owner account since deactivated | Same as above — a key stops working the moment its owner is deactivated |
-| Valid key, endpoint outside its scopes | `403 Forbidden` — `{"error":{"code":"FORBIDDEN","message":"This API key lacks the deals:read scope"}}` |
+| Valid key, endpoint outside its scopes | `403 Forbidden` — `{"error":{"code":"FORBIDDEN","message":"This API key lacks the deals:read scope"}}`. Where either of two scopes works, both are named: "lacks the payments:read or payment_schedules:read scope". |
 
 Check what a key can do with `GET /api/v1/open/me`: it returns the key's `api_key_id`, `name`, `key_prefix`, `owner_user_id`, `owner_role` and `scopes`.
 
@@ -1092,6 +1094,8 @@ def verify(secret: str, headers, raw_body: bytes) -> bool:
 - Anything else (or a timeout) is retried after 1m, 5m, 15m, 1h, 3h, 6h, 12h and 24h, then marked `failed`; an Admin can redeliver it.
 - A retry can arrive after a later event, and the same event can arrive twice. De-duplicate on `X-Webhook-Id`, and if order matters, re-read the record with the Open API rather than trusting the payload's age.
 - Redirects aren't followed. URLs that resolve to private or internal addresses are refused.
+- Deactivating a subscription (`is_active: false`) stops new events being queued for it; deliveries still waiting are marked `failed` when their turn comes. Reactivate, then redeliver any you still need.
+- Delivered and failed deliveries are kept for 30 days for the delivery history, then deleted. Pending ones are never deleted.
 
 ## 12. Avoiding duplicates (idempotent retries + Company dedupe)
 

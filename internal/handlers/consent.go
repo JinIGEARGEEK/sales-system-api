@@ -13,7 +13,7 @@ import (
 )
 
 // ConsentHandler records marketing consent (models.ConsentFields) on
-// Contacts, Prospects and Leads.
+// Contacts, Prospects (potential customers) and Leads.
 //
 // Unlike the records' own Update, this doesn't apply the CanWrite ownership
 // rule: an unsubscribe has to be recordable whoever the record is assigned
@@ -77,7 +77,7 @@ func (h *ConsentHandler) update(c *fiber.Ctx, model interface{}, notFound string
 
 // Contact godoc
 // @Summary Record a Contact's marketing consent (Open API)
-// @Description Sets marketing_consent (true/false), consent_updated_at (now), consent_source and unsubscribed_at (now when false, cleared when true). Not subject to Lead/Prospect ownership. Needs contacts:write.
+// @Description Sets marketing_consent (true/false), consent_updated_at (now), consent_source and unsubscribed_at (now when false, cleared when true). Not subject to Lead/potential customer ownership. Needs contacts:write.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json
@@ -93,8 +93,8 @@ func (h *ConsentHandler) Contact(c *fiber.Ctx) error {
 }
 
 // Prospect godoc
-// @Summary Record a Prospect's marketing consent (Open API)
-// @Description Same as the Contact consent endpoint. Carried over to the Lead when the Prospect is converted. Needs prospects:write.
+// @Summary Record a potential customer's marketing consent (Open API)
+// @Description Same as the Contact consent endpoint. Carried over to the Lead when the potential customer is converted. Needs prospects:write.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json

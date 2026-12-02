@@ -88,13 +88,10 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	webhookH := handlers.NewWebhookHandler(db, cfg.WebhookAllowPrivate)
 
 	// /swagger/index.html — browsable OpenAPI docs generated from handler
-	// annotations (see docs.JSON's own doc for the regen command). Currently
-	// covers Prospect stage, Pipeline stage, and Dashboard summary as a
-	// scaffold — see main.go's @description for the pattern to extend it to
-	// the rest of this file's routes. Development-only: unlike
-	// biz_spec/api-system-spec.md this isn't hand-curated for external
-	// consumption yet, so it stays off in production until coverage is
-	// broader. Serves the embedded spec + a CDN-loaded Swagger UI directly
+	// annotations (see docs.JSON's own doc for the regen command). Covers
+	// most routes and every /open one (tests/open_api_key_gate_test.go).
+	// Development-only: integrators get docs/OPEN_API_GUIDE.md rather than a
+	// live UI on the production host. Serves the embedded spec + a CDN-loaded Swagger UI directly
 	// (see swaggerUIHTML) rather than depending on swaggo/swag's runtime
 	// package — see docs.JSON's doc for why.
 	if cfg.AppEnv == "development" {
