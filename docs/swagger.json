@@ -39,7 +39,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a new open-API key acting as owner_user_id (must be an active existing User — the key inherits that user's role and attributes created_by/updated_by to them on every /open/* write). Returns the raw key in the \"key\" field — shown exactly once; only its hash is ever persisted.",
+                "description": "Creates a new open-API key acting as owner_user_id (must be an active existing User — the key inherits that user's role and attributes created_by/updated_by to them on every /open/* write). preset (expense, marketing, operations, legacy) and/or scopes choose what the key may call; with neither, it gets the legacy scope set. Returns the raw key in the \"key\" field — shown exactly once; only its hash is ever persisted.",
                 "consumes": [
                     "application/json"
                 ],
@@ -70,7 +70,39 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid body, missing fields, or unknown/inactive owner_user_id",
+                        "description": "Invalid body",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Missing fields, unknown/inactive owner_user_id, or an unknown preset/scope",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/api-keys/scopes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List grantable API key scopes and presets (Admin only)",
+                "responses": {
+                    "200": {
+                        "description": "scopes, presets",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -148,6 +180,66 @@
                     },
                     "404": {
                         "description": "API key not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/api-keys/{id}/scopes": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the key's scope list with preset (if given) plus scopes. Takes effect on this instance at once and on others within the 30s key cache.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Replace an API key's scopes (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "API key ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "preset and/or scopes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.apiKeyScopesForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.APIKey"
+                        }
+                    },
+                    "404": {
+                        "description": "API key not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown preset or scope",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -1872,6 +1964,372 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Secrets are never returned here, only at create/rotate.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List webhook subscriptions (Admin only)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.WebhookSubscription"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Registers url to receive events (names from GET /admin/webhooks/events, or \"*\" for all). url must be https outside development. Returns the signing secret in \"secret\" — shown only here and on rotate.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Create a webhook subscription (Admin only)",
+                "parameters": [
+                    {
+                        "description": "name, url, events",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.webhookForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "webhook, secret",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Missing name, bad url, or unknown event",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List webhook event names (Admin only)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the subscription and its delivery history.",
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Delete a webhook subscription (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Webhook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Webhook not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Partial: only name, url, events and is_active that are sent change.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Change a webhook subscription (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Webhook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.webhookForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.WebhookSubscription"
+                        }
+                    },
+                    "404": {
+                        "description": "Webhook not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Bad url or unknown event",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks/{id}/deliveries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, filterable by status (pending, delivered, failed) and event.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List a webhook's deliveries (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Webhook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "pending, delivered or failed",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Event name",
+                        "name": "event",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated delivery list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Webhook not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks/{id}/deliveries/{deliveryId}/redeliver": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Puts a delivery (typically a failed one) back in the queue with a fresh set of attempts.",
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Retry a webhook delivery now (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Webhook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Delivery ID",
+                        "name": "deliveryId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "404": {
+                        "description": "Delivery not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks/{id}/rotate-secret": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Issues a new secret, used for every delivery from now on (including retries of earlier events). Returned once.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Rotate a webhook's signing secret (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Webhook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "webhook, secret",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Webhook not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/webhooks/{id}/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Queues a webhook.ping delivery to this subscription, whatever its event list. Delivered within a few seconds; check GET /admin/webhooks/:id/deliveries.",
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Send a test event (Admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Webhook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "404": {
+                        "description": "Webhook not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -5161,7 +5619,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Sort field, prefix with - for descending (created_at, name, position, company_name, score; e.g. -score for highest score first)",
+                        "description": "Sort field, prefix with - for descending (created_at, name, position, company_name, score, status; e.g. -score for highest score first, status for New → Contacted → Qualified → Disqualified, newest first in each)",
                         "name": "sort",
                         "in": "query"
                     },
@@ -6076,6 +6534,1186 @@
                 }
             }
         },
+        "/open/activities": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the activities:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List activities (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Related type",
+                        "name": "related_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Related record ID",
+                        "name": "related_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Activity list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Body: type, subject, notes, related_type, related_id. Shows on the record's timeline in the CRM. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Log an activity (Open API)",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Activity"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/attachments": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the attachments:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List a record's attachments (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Related type",
+                        "name": "related_type",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Related record ID",
+                        "name": "related_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Attachment"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/campaigns": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the campaigns:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List campaigns (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Campaign list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Body: {\"name\": \"...\", \"type\": \"win_back|upsell|new_channel\"}. Needs the campaigns:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a campaign (Open API)",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Campaign"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/campaigns/{id}/progress": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the campaigns:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a campaign's progress (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Task counts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/campaigns/{id}/tasks": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "One Task per target (company, lead or contact). Needs the campaigns:write and tasks:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a campaign's tasks (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created tasks",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/companies": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List companies (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Name, website or tax ID",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "active/archived",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tag",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact tax ID",
+                        "name": "tax_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact branch code",
+                        "name": "branch_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, name, industry), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Company list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Deduped by website domain and tax ID + branch (409). Send Idempotency-Key to retry safely. Needs the companies:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a company (Open API)",
+                "parameters": [
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.companyForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/companies/{companyId}/products": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "CustomerProduct links: which catalog products the company has and their status. Needs the customer_products:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List a company's products (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomerProduct"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/companies/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a company (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Full replace; omitted fields are cleared except status, branch_code and postal_code. Needs the companies:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Replace a company (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.companyForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/contacts": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the contacts:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List contacts (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "true, false or unknown",
+                        "name": "marketing_consent",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Name or email",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, name, email, company_name), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Contact list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the contacts:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a contact (Open API)",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Skip the email/phone duplicate check",
+                        "name": "allow_duplicate",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contactForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/contacts/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the contacts:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a contact (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Full replace; marketing consent is kept (use /consent). Needs the contacts:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Replace a contact (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contactForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/contacts/{id}/consent": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Sets marketing_consent (true/false), consent_updated_at (now), consent_source and unsubscribed_at (now when false, cleared when true). Not subject to Lead/Prospect ownership. Needs contacts:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Record a Contact's marketing consent (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Contact ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Consent",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.consentForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact"
+                        }
+                    },
+                    "404": {
+                        "description": "Contact not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "marketing_consent missing, or source too long",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/customer-products/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Same body as PATCH /customer-products/{id}: status and dates of a product the company has. Needs the customer_products:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Update a company's product link (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomerProduct"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/deals": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Read-only. Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List deals (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Stage",
+                        "name": "stage",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "open, won or lost",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID or unassigned",
+                        "name": "assigned_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Title",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, title, value, company_name), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Deal list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/deals/{dealId}/contracts": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List a deal's contracts (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "dealId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contract"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/open/deals/{dealId}/payment-installments": {
             "get": {
                 "security": [
@@ -6130,6 +7768,836 @@
                 }
             }
         },
+        "/open/deals/{dealId}/payments": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the payments:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List a deal's payments (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "dealId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "payments, total_paid, total_wht, total_settled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/deals/{dealId}/quotes": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "With line items, totals and effective status. Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List a deal's quotes (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "dealId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Quote"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/deals/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a deal (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.dealDetail"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/external-refs": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Filters: system, resource_type, resource_id, external_id (all exact). Only mappings for resource types the key may read (its \u003cresource\u003e:read scope) are returned. Typical use: ?system=expense\u0026resource_type=deal\u0026external_id=EXP-123 to find the CRM Deal, or ?system=expense\u0026resource_type=deal\u0026resource_id=19 for the other way round.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Look up external id mappings (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Your system's name, e.g. expense",
+                        "name": "system",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "company, contact, project, product, prospect, lead, deal, quote, contract, payment, task, campaign",
+                        "name": "resource_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "CRM record id",
+                        "name": "resource_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Your system's id",
+                        "name": "external_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated mapping list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks external_refs:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Sets the id that system uses for one CRM record. Keyed on (system, resource_type, resource_id): sending a new external_id for the same record replaces the old one. 409 if that external_id is already mapped to a different record of the same type in the same system. The record must exist and the key needs its \u003cresource\u003e:read scope.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create or change an external id mapping (Open API)",
+                "parameters": [
+                    {
+                        "description": "Mapping",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.externalRefForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ExternalRef"
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks external_refs:write or the resource's read scope",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "The CRM record doesn't exist",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "external_id already maps to another record",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Missing/invalid system, resource_type, resource_id or external_id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/external-refs/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Removes only the mapping row, never the CRM record.",
+                "tags": [
+                    "open"
+                ],
+                "summary": "Remove an external id mapping (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Mapping id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Mapping not found (or of a type the key can't read)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List leads (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "true, false or unknown",
+                        "name": "marketing_consent",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Lead status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Source",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID or unassigned",
+                        "name": "assigned_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Name, email or company name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, name, status, score), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Lead list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a lead (Open API)",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Skip the email/phone duplicate check",
+                        "name": "allow_duplicate",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads/scoring-model": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get the lead scoring model (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Weights, bands, recency tiers",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a lead (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Replace a lead (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads/{id}/consent": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Same as the Contact consent endpoint. Needs leads:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Record a Lead's marketing consent (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Consent",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.consentForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead"
+                        }
+                    },
+                    "404": {
+                        "description": "Lead not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "marketing_consent missing, or source too long",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads/{id}/events": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Body: {\"type\": \"\u003cevent type\u003e\", \"occurred_at\": \"\u003cRFC 3339\u003e\", \"note\": \"...\"}. Rescores the Lead. Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Record a lead signal (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadEvent"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads/{id}/score-breakdown": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Explain a lead's score (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Score parts and matched criteria",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/leads/{id}/status": {
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Body: {\"status\": \"\u003cstatus\u003e\", \"position\": \u003coptional int\u003e}. Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Move a lead to another status (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/me": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns the key's id, name, prefix, the staff user it acts as (and that user's role), and its scopes — a quick way for an integration to check its own access.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Describe the calling API key (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.openMe"
+                        }
+                    }
+                }
+            }
+        },
         "/open/options": {
             "get": {
                 "security": [
@@ -6137,7 +8605,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns every currently active option value Company/Contact fields validate against: industry (free text, shown here as a reference list rather than an enforced one — any value is still accepted), size, revenue_size, role_title. Lets an external integrator discover valid values without a staff login.",
+                "description": "Returns every currently active option value the Open API validates against: industry (free text, shown here as a reference list rather than an enforced one — any value is still accepted), size, revenue_size, role_title, Lead/Prospect sources, Prospect and Deal pipeline stages (in board order), product categories and active tags, plus the fixed project statuses, task priorities, campaign types and lead event types. Lets an external integrator discover valid values without a staff login.",
                 "produces": [
                     "application/json"
                 ],
@@ -6155,7 +8623,318 @@
                 }
             }
         },
+        "/open/products": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the products:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List products (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Category",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, name), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Product list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Unlike the staff POST /products (Admin only), any owner role may create here. Needs the products:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a product (Open API)",
+                "parameters": [
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.productForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Product"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/products/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the products:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a product (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Product"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the products:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Replace a product (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.productForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Product"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/open/projects": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the projects:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List projects (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Project status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, name, target_end_date), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Project list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -6207,6 +8986,1143 @@
                     },
                     "422": {
                         "description": "Missing name or company_id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/projects/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the projects:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a project (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Project"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Partial update. A Production-owned key may change only status and production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Update a project (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.projectForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Project"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/prospects": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the prospects:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List prospects (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "true, false or unknown",
+                        "name": "marketing_consent",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Prospect stage",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Source",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID or unassigned",
+                        "name": "assigned_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Name, email or company name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, name), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Prospect list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a prospect (Open API)",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Skip the email/phone duplicate check",
+                        "name": "allow_duplicate",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/prospects/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the prospects:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a prospect (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Replace a prospect (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/prospects/{id}/consent": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Same as the Contact consent endpoint. Carried over to the Lead when the Prospect is converted. Needs prospects:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Record a Prospect's marketing consent (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Prospect ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Consent",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.consentForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect"
+                        }
+                    },
+                    "404": {
+                        "description": "Prospect not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "marketing_consent missing, or source too long",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/prospects/{id}/convert": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Same body as the staff POST /prospects/{id}/convert. Marketing consent is copied to the Lead. Needs the prospects:write and leads:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Convert a prospect to a lead (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "lead, company, contact",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/prospects/{id}/status": {
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Body: {\"status\": \"\u003cstage\u003e\", \"position\": \u003coptional int\u003e}. Converted can't be set here; use /convert. Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Move a prospect to another stage (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/quotes/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Get a quote (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Quote with deal_title",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/lead-source-conversion": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Lead source conversion report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/outstanding-balance": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Outstanding balance report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/projects-at-risk": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Projects at risk report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/prospect-source-conversion": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Prospect source conversion report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/source-performance": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Source performance report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/stalled-deals": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Stalled deals report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/reports/win-loss-reasons": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Win/loss reasons report (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "Report rows",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/tasks": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the tasks:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List tasks (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date",
+                        "name": "updated_since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "contact, company, deal, prospect or lead",
+                        "name": "related_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Related record ID",
+                        "name": "related_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "pending or done",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "assigned_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Campaign ID",
+                        "name": "campaign_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Due on/after",
+                        "name": "due_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Due before",
+                        "name": "due_before",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort field (created_at, updated_at, due_date, title), prefix - for descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated Task list",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the tasks:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Create a task (Open API)",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/tasks/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "title, description, due_date, priority, assigned_to (all sent). Needs the tasks:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Update a task (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/tasks/{id}/toggle": {
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Needs the tasks:write scope. See docs/OPEN_API_GUIDE.md.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Toggle a task done/pending (Open API)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Record ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/open/users": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "id, name, email and role of every active user. Needs the users:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "List active staff (Open API)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.teamMember"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -9988,6 +13904,50 @@
         }
     },
     "definitions": {
+        "github_com_igeargeek_sales-system-api_internal_models.APIKey": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "key_prefix": {
+                    "description": "KeyPrefix is the raw key's first utils.APIKeyPrefixLen chars (the\n\"sk_live_\" marker plus a few bytes of the secret) — stored only so an\nAdmin can tell keys apart in the list UI without the full secret ever\ntouching the DB.",
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "revoked_at": {
+                    "description": "RevokedAt/RevokedBy record a soft revoke (IsActive=false) — kept\ninstead of deleting the row so a revoked key's audit trail (who made\nit, when, who killed it) survives for the Admin API-key list.",
+                    "type": "string"
+                },
+                "revoked_by": {
+                    "type": "integer"
+                },
+                "scopes": {
+                    "description": "Scopes limits what this key may do on /open/* (see APIScope*). The\nowner's role still applies on top: a scope never grants more than the\nowner could do in the staff app. NULL (every key issued before scopes\nexisted) means LegacyAPIKeyScopes, so those keys keep exactly the\naccess they had and gain nothing new.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.ActiveArchivedStatus": {
             "type": "string",
             "enum": [
@@ -9998,6 +13958,43 @@
                 "StatusActive",
                 "StatusArchived"
             ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.Activity": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_type": {
+                    "description": "Composite index on (related_type, related_id) — every List query filters\non both together (see ActivityHandler.List), so this is far more\neffective than two separate single-column indexes bitmap-AND'd together.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                        }
+                    ]
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityType"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
         },
         "github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType": {
             "type": "string",
@@ -10014,6 +14011,21 @@
                 "RelatedTypeDeal",
                 "RelatedTypeProspect",
                 "RelatedTypeLead"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ActivityType": {
+            "type": "string",
+            "enum": [
+                "call",
+                "email",
+                "meeting",
+                "note"
+            ],
+            "x-enum-varnames": [
+                "ActivityTypeCall",
+                "ActivityTypeEmail",
+                "ActivityTypeMeeting",
+                "ActivityTypeNote"
             ]
         },
         "github_com_igeargeek_sales-system-api_internal_models.AppSettings": {
@@ -10216,6 +14228,42 @@
                 "BusinessUnitProduct"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.Campaign": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CampaignType"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CampaignType": {
+            "type": "string",
+            "enum": [
+                "win_back",
+                "upsell",
+                "new_channel"
+            ],
+            "x-enum-varnames": [
+                "CampaignTypeWinBack",
+                "CampaignTypeUpsell",
+                "CampaignTypeNewChannel"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.Company": {
             "type": "object",
             "properties": {
@@ -10323,6 +14371,12 @@
                 "company_id": {
                     "type": "integer"
                 },
+                "consent_source": {
+                    "type": "string"
+                },
+                "consent_updated_at": {
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -10343,6 +14397,9 @@
                 },
                 "is_primary": {
                     "description": "IsPrimary marks the one Contact a Sales rep should reach first for this\nCompany (FR-CRM-012). Enforced as at-most-one-per-company at the handler\nlayer (ContactHandler.Create/Update), not a DB constraint, since GORM has\nno native \"unique where true\" partial index helper.",
+                    "type": "boolean"
+                },
+                "marketing_consent": {
                     "type": "boolean"
                 },
                 "name": {
@@ -10367,6 +14424,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "unsubscribed_at": {
+                    "description": "UnsubscribedAt is set when consent is withdrawn and cleared when it's\ngiven again.",
+                    "type": "string"
                 },
                 "updated_at": {
                     "type": "string"
@@ -10647,6 +14708,36 @@
                 "DealStatusLost"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.ExternalRef": {
+            "type": "object",
+            "properties": {
+                "api_key_id": {
+                    "description": "APIKeyID is the key that last wrote the mapping.",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "external_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "resource_id": {
+                    "type": "integer"
+                },
+                "resource_type": {
+                    "type": "string"
+                },
+                "system": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.ForecastCategory": {
             "type": "string",
             "enum": [
@@ -10751,6 +14842,12 @@
                     "description": "CompanyID is a real FK to Company, as on Deal/Contact, but nullable:\na Lead can exist before a company is picked. See\ndatabase.backfillLeadCompanyIDs for rows migrated from free text.",
                     "type": "integer"
                 },
+                "consent_source": {
+                    "type": "string"
+                },
+                "consent_updated_at": {
+                    "type": "string"
+                },
                 "converted_deal_id": {
                     "description": "ConvertedDealID is set once this Lead has been converted into a Deal\n(nil = not yet converted). Prevents double-conversion.",
                     "type": "integer"
@@ -10785,6 +14882,9 @@
                 },
                 "location": {
                     "type": "string"
+                },
+                "marketing_consent": {
+                    "type": "boolean"
                 },
                 "marketing_score": {
                     "type": "integer"
@@ -10862,6 +14962,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "unsubscribed_at": {
+                    "description": "UnsubscribedAt is set when consent is withdrawn and cleared when it's\ngiven again.",
+                    "type": "string"
                 },
                 "updated_at": {
                     "type": "string"
@@ -11478,6 +15582,12 @@
                 "company_id": {
                     "type": "integer"
                 },
+                "consent_source": {
+                    "type": "string"
+                },
+                "consent_updated_at": {
+                    "type": "string"
+                },
                 "converted_lead_id": {
                     "description": "ConvertedLeadID is set once this Prospect has been converted into a Lead\n(nil = not yet converted). Prevents double-conversion, same guard as\nLead.ConvertedDealID.",
                     "type": "integer"
@@ -11499,6 +15609,9 @@
                 },
                 "id": {
                     "type": "integer"
+                },
+                "marketing_consent": {
+                    "type": "boolean"
                 },
                 "name": {
                     "type": "string"
@@ -11532,6 +15645,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "unsubscribed_at": {
+                    "description": "UnsubscribedAt is set when consent is withdrawn and cleared when it's\ngiven again.",
+                    "type": "string"
                 },
                 "updated_at": {
                     "type": "string"
@@ -11947,6 +16064,105 @@
                 "TagStatusInactive"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.Task": {
+            "type": "object",
+            "properties": {
+                "assigned_to": {
+                    "description": "AssignedTo is a TaskHandler.List filter column — indexed for the same\nreason Deal.AssignedTo/Lead.AssignedTo are.",
+                    "type": "integer"
+                },
+                "campaign_id": {
+                    "description": "CampaignID links a task to the Campaign it was bulk-created for (see\nCampaignHandler.BulkCreateTasks) — nullable, since most tasks aren't\ncreated as part of a campaign.",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description is a free-text elaboration on Title, optional — kept as a\nseparate field rather than folded into Title so the task list can show\na short name with the fuller detail available on demand.",
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "notified_at": {
+                    "description": "NotifiedAt is set once the due-date reminder email has been sent for this\ntask, so the background checker doesn't re-send it on every tick.",
+                    "type": "string"
+                },
+                "priority": {
+                    "description": "Priority is a plain triage label (Low/Medium/High) — display-only, no\nautomated behavior (unlike Status), same spirit as Deal.LostReason.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority"
+                        }
+                    ]
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_type": {
+                    "description": "Composite index on (related_type, related_id) — every List query filters\non both together (see TaskHandler.List), same reasoning as Activity's.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskRelatedType"
+                        }
+                    ]
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.TaskPriority": {
+            "type": "string",
+            "enum": [
+                "low",
+                "medium",
+                "high"
+            ],
+            "x-enum-varnames": [
+                "TaskPriorityLow",
+                "TaskPriorityMedium",
+                "TaskPriorityHigh"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.TaskRelatedType": {
+            "type": "string",
+            "enum": [
+                "contact",
+                "company",
+                "deal",
+                "prospect",
+                "lead"
+            ],
+            "x-enum-varnames": [
+                "RelatedTypeContact",
+                "RelatedTypeCompany",
+                "RelatedTypeDeal",
+                "RelatedTypeProspect",
+                "RelatedTypeLead"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.TaskStatus": {
+            "type": "string",
+            "enum": [
+                "pending",
+                "done"
+            ],
+            "x-enum-varnames": [
+                "TaskStatusPending",
+                "TaskStatusDone"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.User": {
             "type": "object",
             "properties": {
@@ -12004,6 +16220,39 @@
                 }
             }
         },
+        "github_com_igeargeek_sales-system-api_internal_models.WebhookSubscription": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "events": {
+                    "description": "Events is the event names this subscription receives (WebhookEvents),\nor [\"*\"] for all of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_utils.InstallmentStatus": {
             "type": "object",
             "properties": {
@@ -12051,6 +16300,30 @@
                 },
                 "owner_user_id": {
                     "type": "integer"
+                },
+                "preset": {
+                    "description": "Preset expands to models.APIKeyScopePresets[preset]; Scopes are added\nto it. Neither given: the key gets models.LegacyAPIKeyScopes.",
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_handlers.apiKeyScopesForm": {
+            "type": "object",
+            "properties": {
+                "preset": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -12213,6 +16486,19 @@
                     "type": "string"
                 },
                 "website": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.consentForm": {
+            "type": "object",
+            "properties": {
+                "marketing_consent": {
+                    "description": "MarketingConsent is required: true = opted in, false = opted out.",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "Source says where it was recorded, e.g. \"newsletter_form\",\n\"unsubscribe_link\" (max 100 chars).",
                     "type": "string"
                 }
             }
@@ -12622,6 +16908,23 @@
                 }
             }
         },
+        "internal_handlers.externalRefForm": {
+            "type": "object",
+            "properties": {
+                "external_id": {
+                    "type": "string"
+                },
+                "resource_id": {
+                    "type": "integer"
+                },
+                "resource_type": {
+                    "type": "string"
+                },
+                "system": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.forecastAccuracyQuarter": {
             "type": "object",
             "properties": {
@@ -12958,9 +17261,41 @@
                 }
             }
         },
+        "internal_handlers.openMe": {
+            "type": "object",
+            "properties": {
+                "api_key_id": {
+                    "type": "integer"
+                },
+                "key_prefix": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "owner_role": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Role"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "internal_handlers.openOptions": {
             "type": "object",
             "properties": {
+                "campaign_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "industries": {
                     "type": "array",
                     "items": {
@@ -12973,6 +17308,50 @@
                         "type": "string"
                     }
                 },
+                "lead_event_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "lead_sources": {
+                    "description": "Pipeline/marketing values, so an integration can check a Lead source,\nProspect stage or Deal stage without a staff login.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "pipeline_stages": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "product_categories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "project_statuses": {
+                    "description": "Fixed enums (not admin-configurable).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "prospect_sources": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "prospect_stages": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "revenue_sizes": {
                     "type": "array",
                     "items": {
@@ -12980,6 +17359,18 @@
                     }
                 },
                 "sizes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "task_priorities": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -13793,6 +18184,26 @@
                 },
                 "updated_by": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.webhookForm": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
                 }
             }
         }

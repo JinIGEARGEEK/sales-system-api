@@ -34,6 +34,7 @@ type ProspectSource string
 // pattern exactly, just one funnel stage earlier.
 type Prospect struct {
 	AuditedModel
+	ConsentFields
 	Name       string         `gorm:"not null" json:"name"`
 	CompanyID  *uint          `gorm:"index" json:"company_id,omitempty"`
 	Email      string         `json:"email"`

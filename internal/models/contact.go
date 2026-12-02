@@ -5,6 +5,7 @@ import "github.com/lib/pq"
 // Contact — api-system-spec.md §5.
 type Contact struct {
 	AuditedModel
+	ConsentFields
 	CompanyID uint           `gorm:"not null;index" json:"company_id"`
 	Name      string         `gorm:"not null" json:"name"`
 	Email     string         `json:"email"`

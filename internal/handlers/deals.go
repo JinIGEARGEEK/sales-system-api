@@ -39,6 +39,10 @@ func NewDealHandler(db *gorm.DB) *DealHandler {
 func (h *DealHandler) List(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
 	query := applyDealFilters(h.DB.Model(&models.Deal{}), c)
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "deals"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
@@ -47,7 +51,7 @@ func (h *DealHandler) List(c *fiber.Ctx) error {
 	if joined, ok := utils.ApplyCompanyNameSort(query, "deals", c.Query("sort")); ok {
 		query = joined
 	} else {
-		query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "title": true, "value": true, "position": true}, "-created_at")
+		query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "updated_at": true, "title": true, "value": true, "position": true}, "-created_at")
 	}
 	if err := query.Limit(perPage).Offset(offset).Find(&deals).Error; err != nil {
 		return utils.Internal(c, "Failed to list deals")
@@ -340,6 +344,7 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&deal).Error; err != nil {
 		return utils.Internal(c, "Failed to create deal")
 	}
+	emitDealCreated(h.DB, deal)
 	return utils.Created(c, deal)
 }
 
@@ -383,6 +388,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	if err := utils.FindByID(c, h.DB, &deal, "Deal not found"); err != nil {
 		return nil
 	}
+	prevStage, prevStatus := deal.Stage, deal.Status
 	if !CanWrite(c, deal.AssignedTo) {
 		return utils.Forbidden(c, "Not authorized to update this deal")
 	}
@@ -543,7 +549,9 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update deal")
 	}
-	return utils.OK(c, withValueQuoteNumber(h.DB, deal))
+	detail := withValueQuoteNumber(h.DB, deal)
+	emitDealUpdated(h.DB, prevStage, prevStatus, deal, detail)
+	return utils.OK(c, detail)
 }
 
 // Delete godoc
@@ -750,6 +758,7 @@ func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 	if err := utils.FindByID(c, h.DB, &deal, "Deal not found"); err != nil {
 		return nil
 	}
+	prevStage, prevStatus := deal.Stage, deal.Status
 	if !CanWrite(c, deal.AssignedTo) {
 		return utils.Forbidden(c, "Not authorized to update this deal")
 	}
@@ -852,7 +861,9 @@ func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 	if rebalanced {
 		c.Set(LaneRebalancedHeader, "true")
 	}
-	return utils.OK(c, withValueQuoteNumber(h.DB, deal))
+	detail := withValueQuoteNumber(h.DB, deal)
+	emitDealUpdated(h.DB, prevStage, prevStatus, deal, detail)
+	return utils.OK(c, detail)
 }
 
 type dealReassignForm struct {

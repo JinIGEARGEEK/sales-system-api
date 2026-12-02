@@ -10,6 +10,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type ProspectHandler struct {
@@ -40,6 +41,10 @@ func (h *ProspectHandler) List(c *fiber.Ctx) error {
 	query := h.DB.Model(&models.Prospect{})
 
 	query, needsCompanyJoin, sortField := applyLeadLikeFilters(query, c, "prospects", "converted_lead_id")
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "prospects"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
@@ -149,6 +154,7 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&prospect).Error; err != nil {
 		return utils.Internal(c, "Failed to create prospect")
 	}
+	webhooks.Emit(h.DB, models.EventProspectCreated, prospect)
 	return utils.Created(c, prospect)
 }
 
@@ -255,6 +261,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update prospect")
 	}
+	webhooks.Emit(h.DB, models.EventProspectUpdated, prospect)
 	return utils.OK(c, prospect)
 }
 
@@ -333,6 +340,7 @@ func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 	if rebalanced {
 		c.Set(LaneRebalancedHeader, "true")
 	}
+	webhooks.Emit(h.DB, models.EventProspectUpdated, prospect)
 	return utils.OK(c, prospect)
 }
 
@@ -517,6 +525,8 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			Name: prospect.Name, CompanyID: &company.ID, Email: prospect.Email, Phone: prospect.Phone,
 			Source: models.LeadSource(prospect.Source), Status: models.LeadStatusNew, AssignedTo: req.Lead.AssignedTo,
 			ProspectID: &prospect.ID,
+			// The person's marketing consent follows them to the Lead.
+			ConsentFields: prospect.ConsentFields,
 			// Carried over as-is, same reasoning as Source above — this
 			// Convert takes no per-call Deal-style payload for these (unlike
 			// Lead→Deal's Convert, which lets the frontend form override
@@ -562,5 +572,8 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to convert prospect")
 	}
 
+	payload := fiber.Map{"prospect_id": prospect.ID, "lead": lead, "company": company, "contact": contact}
+	webhooks.Emit(h.DB, models.EventProspectConverted, payload)
+	webhooks.Emit(h.DB, models.EventLeadCreated, lead)
 	return utils.OK(c, fiber.Map{"lead": lead, "company": company, "contact": contact})
 }

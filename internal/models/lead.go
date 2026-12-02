@@ -40,6 +40,7 @@ const (
 // Delete/bulk-archive is recoverable via trash/restore instead of permanent.
 type Lead struct {
 	AuditedModel
+	ConsentFields
 	Name string `gorm:"not null" json:"name"`
 	// CompanyID is a real FK to Company, as on Deal/Contact, but nullable:
 	// a Lead can exist before a company is picked. See

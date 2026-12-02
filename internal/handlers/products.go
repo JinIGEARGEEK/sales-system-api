@@ -35,12 +35,16 @@ func NewProductHandler(db *gorm.DB) *ProductHandler {
 func (h *ProductHandler) List(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
 	query := applyProductFilters(h.DB.Model(&models.Product{}), c)
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "products"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
 
 	var products []models.Product
-	query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "name": true}, "-created_at")
+	query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "updated_at": true, "name": true}, "-created_at")
 	if err := query.Limit(perPage).Offset(offset).Find(&products).Error; err != nil {
 		return utils.Internal(c, "Failed to list products")
 	}

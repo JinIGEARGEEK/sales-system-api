@@ -52,6 +52,9 @@ var tables = []string{
 	// leftover row would collide with a later test's reused key ID.
 	"idempotency_keys",
 	"open_api_request_logs",
+	"external_refs",
+	"webhook_deliveries",
+	"webhook_subscriptions",
 	"attachments",
 	"audit_log_entries",
 	// notification_rules.name is uniqueIndex'd, so a test's rule would

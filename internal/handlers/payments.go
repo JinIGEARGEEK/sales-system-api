@@ -16,6 +16,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type PaymentHandler struct {
@@ -295,6 +296,7 @@ func (h *PaymentHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to create payment")
 	}
+	webhooks.Emit(h.DB, models.EventPaymentCreated, payment)
 	return utils.Created(c, payment)
 }
 
@@ -362,6 +364,7 @@ func (h *PaymentHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update payment")
 	}
+	webhooks.Emit(h.DB, models.EventPaymentUpdated, payment)
 	return utils.OK(c, payment)
 }
 
@@ -394,5 +397,6 @@ func (h *PaymentHandler) Delete(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to delete payment")
 	}
+	webhooks.Emit(h.DB, models.EventPaymentDeleted, payment)
 	return utils.NoContent(c)
 }

@@ -24,7 +24,7 @@ import (
 //
 // Excludes GET rather than allowlisting {POST, PUT} (as this used to, before
 // Project/Product's Open API Update added PATCH to the mix): every /open/*
-// route is one of GET/POST/PUT/PATCH, so "not GET" is the correct, and only,
+// route is one of GET/POST/PUT/PATCH/DELETE, so "not GET" is the correct, and only,
 // generalization that doesn't need a third method name added by hand the
 // next time a new resource picks yet another write verb — POST/PUT/PATCH all
 // mutate and all deserve an audit-log entry.
@@ -75,6 +75,20 @@ func LogOpenAPIWrites(db *gorm.DB) fiber.Handler {
 
 func openAPIResourceType(path string) string {
 	switch {
+	// Checked first: these paths can contain another resource's name
+	// (/campaigns/:id/tasks, /external-refs naming any resource).
+	case strings.Contains(path, "/external-refs"):
+		return "external_ref"
+	case strings.Contains(path, "/campaigns"):
+		return "campaign"
+	case strings.Contains(path, "/customer-products"):
+		return "customer_product"
+	case strings.Contains(path, "/tasks"):
+		return "task"
+	case strings.Contains(path, "/activities"):
+		return "activity"
+	case strings.Contains(path, "/deals"):
+		return "deal"
 	case strings.Contains(path, "/companies"):
 		return "company"
 	case strings.Contains(path, "/contacts"):
