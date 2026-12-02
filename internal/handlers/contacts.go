@@ -163,6 +163,10 @@ func (h *ContactHandler) Create(c *fiber.Ctx) error {
 	if err := validateContactCompany(c, h.DB, form.CompanyID); err != nil {
 		return nil
 	}
+	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityContact, nil, true)
+	if err != nil {
+		return nil
+	}
 	if err := rejectDuplicate(c, h.DB, &models.Contact{}, "contact", form.Email, form.Phone); err != nil {
 		return nil
 	}
@@ -171,7 +175,7 @@ func (h *ContactHandler) Create(c *fiber.Ctx) error {
 	contact := models.Contact{
 		CompanyID: form.CompanyID, Name: form.Name, Email: form.Email, Phone: form.Phone,
 		RoleTitle: form.RoleTitle, Tags: pq.StringArray(normalizeTags(form.Tags)),
-		Status: status, IsPrimary: form.IsPrimary,
+		Status: status, IsPrimary: form.IsPrimary, CustomFields: customFields,
 	}
 	if contact.Status == "" {
 		contact.Status = models.StatusActive
@@ -248,9 +252,16 @@ func (h *ContactHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
+	// Omitted custom_fields keeps the stored values (custom_field_values.go).
+	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityContact, contact.CustomFields, false)
+	if err != nil {
+		return nil
+	}
+
 	if form.CompanyID != 0 {
 		contact.CompanyID = form.CompanyID
 	}
+	contact.CustomFields = customFields
 	contact.Name, contact.Email, contact.Phone, contact.RoleTitle = form.Name, form.Email, form.Phone, form.RoleTitle
 	contact.Tags = pq.StringArray(normalizeTags(form.Tags))
 	if status != "" {

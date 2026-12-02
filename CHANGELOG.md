@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Custom fields on Deals, Companies and Contacts (FR-CRM-081)
+
+- **Added:** `models.CustomFieldDefinition` (`custom_field_definitions`; entity `deal`/`company`/`contact`, key, label, type `text`/`long_text`/`number`/`date`/`select`/`checkbox`, options, required, sort_order, is_active) with `GET /admin/custom-fields` (every role; `?entity=`, `?active=true`) and Admin-only `POST`, `PATCH /:id`, `DELETE /:id` (deactivates). Entity, key and type are fixed after create (`422 immutable`).
+- **Added:** `custom_fields` (jsonb, `NOT NULL DEFAULT '{}'`, always an object in responses) on Deals, Companies and Contacts, validated on `POST`/`PUT` against the definitions with 422 `fields["custom_fields.<key>"]` (`unknown_field`, `invalid`, `too_long`, `not_an_option`, `inactive_field`, `required`). Lead Convert takes an optional `deal.custom_fields`.
+- **PUT semantics:** an omitted `custom_fields` keeps the stored values (no validation); a present one merges by key (`null`/`""` clears a key). Required definitions are enforced on create and on a `PUT` that sends `custom_fields`, never for Open API keys or Lead Convert. Unchanged stored values are never re-validated, so a removed option or deactivated field doesn't block a save.
+- **Changed:** Company/Contact merge fills custom values the target lacks from the sources (`filled` lists `custom_fields.<key>`); Deal/Company/Contact CSV exports append a column per active definition.
+- Spec §8.8 "Custom fields". Tests: `tests/custom_fields_test.go` (definition CRUD/roles, create validation, PUT keep/merge, Kanban stage move, new required field on an existing record, deactivated definitions and removed options, Company/Contact, merge, export, Open API, Lead Convert).
+- Known: `TestDashboardCloseDateFigures_ApplyDashboardFilters` fails on `main` too on 2026-12-02 (date-dependent, unrelated).
+
 ## Unreleased — Open API review follow-ups
 
 - **Added:** finished webhook deliveries (delivered or failed) are deleted after 30 days, checked hourly by the delivery worker (`webhooks.Prune`); pending ones are kept. Tested by `TestWebhooks_PruneKeepsPendingAndRecent`.

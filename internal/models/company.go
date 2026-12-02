@@ -37,6 +37,8 @@ type Company struct {
 	// domain-based dedupe is an indexed lookup instead of an in-memory scan of
 	// every company with a website. Empty when Website has no discernible host.
 	Domain string `gorm:"index" json:"-"`
+	// CustomFields — Admin-defined custom field values; see Deal.CustomFields.
+	CustomFields CustomFieldValues `gorm:"type:jsonb;not null;default:'{}'" json:"custom_fields"`
 }
 
 func (Company) TableName() string { return "companies" }

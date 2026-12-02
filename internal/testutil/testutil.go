@@ -96,6 +96,9 @@ var tables = []string{
 	// uniqueIndex'd on snapshot_date — one test's snapshot for today would
 	// otherwise make every later test's pass skip the day.
 	"forecast_snapshots",
+	// (entity, key) is uniqueIndex'd, and a test's required definition
+	// would make every later test's Deal/Company/Contact create 422.
+	"custom_field_definitions",
 }
 
 var (

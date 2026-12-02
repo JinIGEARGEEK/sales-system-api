@@ -406,6 +406,192 @@
                 }
             }
         },
+        "/admin/custom-fields": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every custom field definition (active and inactive), ordered by entity, sort_order, id. ?entity=deal|company|contact narrows to one record type; ?active=true to active ones. Open to every authenticated role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "List custom field definitions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "deal, company or contact",
+                        "name": "entity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "true: only active definitions",
+                        "name": "active",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition"
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown entity",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. entity (deal/company/contact), key (^[a-z][a-z0-9_]{0,49}$, unique per entity), label (max 100), type (text, long_text, number, date, select, checkbox) are required; a select needs at least one option (unique, max 100 chars each); a checkbox can't be required.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "Create a custom field definition",
+                "parameters": [
+                    {
+                        "description": "Definition",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.customFieldForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error, or key already used on this entity (fields.key [\\\"duplicate\\\"])",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/custom-fields/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Sets is_active false: records keep their stored values (still returned in custom_fields), but forms stop offering the field and writes reject a changed value for it. Re-activate with PATCH is_active true.",
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "Deactivate a custom field definition",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Definition ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Custom field not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Full update of label, options, required, sort_order and (when sent) is_active. entity/key/type can't change (422 fields.\u003cname\u003e [\"immutable\"] when sent with a different value). Removing a select option or making a field required doesn't touch stored values; they're checked the next time a record's custom_fields are sent with a changed value (an unchanged stored value is accepted as is).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/custom-fields"
+                ],
+                "summary": "Update a custom field definition",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Definition ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Definition",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.customFieldForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition"
+                        }
+                    },
+                    "404": {
+                        "description": "Custom field not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/admin/industries": {
             "get": {
                 "security": [
@@ -6145,7 +6331,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.",
+                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14280,6 +14466,14 @@
                 "created_by": {
                     "type": "integer"
                 },
+                "custom_fields": {
+                    "description": "CustomFields — Admin-defined custom field values; see Deal.CustomFields.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
+                },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
                 },
@@ -14382,6 +14576,14 @@
                 },
                 "created_by": {
                     "type": "integer"
+                },
+                "custom_fields": {
+                    "description": "CustomFields — Admin-defined custom field values; see Deal.CustomFields.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
                 },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
@@ -14493,6 +14695,97 @@
                 "ContractStatusExpired"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "entity": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "description": "Key is the record's custom_fields map key: lowercase letters, digits\nand underscores, starting with a letter, unique per Entity.",
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "options": {
+                    "description": "Options are a select field's choices, in display order (empty for\nevery other type).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldType"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity": {
+            "type": "string",
+            "enum": [
+                "deal",
+                "company",
+                "contact"
+            ],
+            "x-enum-varnames": [
+                "CustomFieldEntityDeal",
+                "CustomFieldEntityCompany",
+                "CustomFieldEntityContact"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldType": {
+            "type": "string",
+            "enum": [
+                "text",
+                "long_text",
+                "number",
+                "date",
+                "select",
+                "checkbox"
+            ],
+            "x-enum-varnames": [
+                "CustomFieldTypeText",
+                "CustomFieldTypeLongText",
+                "CustomFieldTypeNumber",
+                "CustomFieldTypeDate",
+                "CustomFieldTypeSelect",
+                "CustomFieldTypeCheckbox"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues": {
+            "type": "object",
+            "additionalProperties": true
+        },
         "github_com_igeargeek_sales-system-api_internal_models.CustomerProduct": {
             "type": "object",
             "properties": {
@@ -14593,6 +14886,14 @@
                 },
                 "created_by": {
                     "type": "integer"
+                },
+                "custom_fields": {
+                    "description": "CustomFields holds Admin-defined custom field values (FR-CRM-081,\ncustom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id\nkeeps it when the body omits custom_fields (handlers.resolveCustomFields).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
                 },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"
@@ -16568,6 +16869,38 @@
                 }
             }
         },
+        "internal_handlers.customFieldForm": {
+            "type": "object",
+            "properties": {
+                "entity": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldType"
+                }
+            }
+        },
         "internal_handlers.customerProductForm": {
             "type": "object",
             "properties": {
@@ -16705,6 +17038,14 @@
                 },
                 "created_by": {
                     "type": "integer"
+                },
+                "custom_fields": {
+                    "description": "CustomFields holds Admin-defined custom field values (FR-CRM-081,\ncustom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id\nkeeps it when the body omits custom_fields (handlers.resolveCustomFields).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
+                        }
+                    ]
                 },
                 "deleted_at": {
                     "$ref": "#/definitions/gorm.DeletedAt"

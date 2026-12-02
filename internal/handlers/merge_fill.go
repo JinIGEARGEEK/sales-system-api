@@ -14,7 +14,9 @@ import (
 // value among the sources, in source_ids order. Tags are the union, through
 // normalizeTags (lowercased, trimmed, deduped). Fields that identify the
 // record are never overwritten: a source with a different non-empty value is
-// reported as a conflict instead.
+// reported as a conflict instead. Custom field values (FR-CRM-081) follow the
+// plain-field rule key by key: a key the target lacks takes the first
+// source's value ("custom_fields.<key>" in filled).
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
@@ -157,6 +159,7 @@ func fillCompanyFields(target *models.Company, sources []*models.Company) (fille
 	}
 
 	mergeSourceTags(&target.Tags, sources, func(c *models.Company) pq.StringArray { return c.Tags }, &filled)
+	fillCustomFields(&target.CustomFields, sourceValues(sources, func(c *models.Company) models.CustomFieldValues { return c.CustomFields }), &filled)
 	return filled, conflicts
 }
 
@@ -192,5 +195,6 @@ func fillContactFields(target *models.Contact, sources []*models.Contact) (fille
 	}
 
 	mergeSourceTags(&target.Tags, sources, func(c *models.Contact) pq.StringArray { return c.Tags }, &filled)
+	fillCustomFields(&target.CustomFields, sourceValues(sources, func(c *models.Contact) models.CustomFieldValues { return c.CustomFields }), &filled)
 	return filled, conflicts
 }
