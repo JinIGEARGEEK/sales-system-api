@@ -6773,6 +6773,142 @@
                 }
             }
         },
+        "/notifications": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's own notifications (task_due, task_overdue, mention), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "List my in-app notifications",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Only unread notifications",
+                        "name": "unread",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Rows per page (default 20, max 200)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated notification list (data, page, per_page, total)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/read-all": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Mark all my notifications read",
+                "responses": {
+                    "200": {
+                        "description": "data.updated",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/unread-count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Count my unread notifications",
+                "responses": {
+                    "200": {
+                        "description": "data.count",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/{id}/read": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Mark one of my notifications read",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Notification ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.notificationRow"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found, or another user's notification",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/open/activities": {
             "get": {
                 "security": [
@@ -14210,6 +14346,13 @@
                 "id": {
                     "type": "integer"
                 },
+                "mentioned_user_ids": {
+                    "description": "MentionedUserIDs — the teammates this note @mentions (FR-CRM-034),\nas accepted by ActivityHandler.Create (handlers/mentions.go): each was\nnotified in-app. The note itself keeps the readable \"@First Last\".",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "notes": {
                     "type": "string"
                 },
@@ -15586,6 +15729,19 @@
                 "NotificationEntityContractExpiry"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.NotificationKind": {
+            "type": "string",
+            "enum": [
+                "task_due",
+                "task_overdue",
+                "mention"
+            ],
+            "x-enum-varnames": [
+                "NotificationKindTaskDue",
+                "NotificationKindTaskOverdue",
+                "NotificationKindMention"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole": {
             "type": "string",
             "enum": [
@@ -16474,7 +16630,11 @@
                     "type": "integer"
                 },
                 "notified_at": {
-                    "description": "NotifiedAt is set once the due-date reminder email has been sent for this\ntask, so the background checker doesn't re-send it on every tick.",
+                    "description": "NotifiedAt is set once the due-date reminder (in-app notification, plus\nan email when SMTP is configured) has gone out for this task, so the\nbackground checker doesn't re-send it on every tick. Cleared when the\ndue date changes (TaskHandler.Update), so a snoozed task reminds again.",
+                    "type": "string"
+                },
+                "overdue_notified_at": {
+                    "description": "OverdueNotifiedAt is the same claim for the one \"still open a day after\nits due date\" in-app reminder (models.NotificationKindTaskOverdue).",
                     "type": "string"
                 },
                 "priority": {
@@ -17762,6 +17922,74 @@
                     }
                 },
                 "target": {}
+            }
+        },
+        "internal_handlers.notificationRow": {
+            "type": "object",
+            "properties": {
+                "activity_id": {
+                    "type": "integer"
+                },
+                "actor_id": {
+                    "description": "ActorID — who caused it: the mentioning user. Nil for task reminders.",
+                    "type": "integer"
+                },
+                "actor_name": {
+                    "description": "ActorName — the mentioning user's \"First Last\"; \"\" for task reminders.",
+                    "type": "string"
+                },
+                "body": {
+                    "description": "Body — the start of the Activity notes for a mention; \"\" otherwise.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationKind"
+                },
+                "read_at": {
+                    "type": "string"
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_name": {
+                    "type": "string"
+                },
+                "related_type": {
+                    "description": "RelatedType/RelatedID/RelatedName — the Deal/Contact/Company/\nProspect/Lead the source Task or Activity belongs to.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                        }
+                    ]
+                },
+                "task_id": {
+                    "type": "integer"
+                },
+                "task_status": {
+                    "description": "TaskStatus/DueDate — the Task's current state, for task_* rows.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus"
+                        }
+                    ]
+                },
+                "title": {
+                    "description": "Title — the Task title or the Activity subject at the time of the\nalert, so the list reads the way it did when it fired.",
+                    "type": "string"
+                },
+                "user_id": {
+                    "description": "(user_id, read_at) serves both the list (newest first per user) and\nthe unread count (read_at IS NULL per user).",
+                    "type": "integer"
+                }
             }
         },
         "internal_handlers.notificationRuleForm": {
