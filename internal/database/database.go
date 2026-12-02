@@ -173,6 +173,9 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.APIKey{},
 		&models.IdempotencyKey{},
 		&models.OpenAPIRequestLog{},
+		&models.ExternalRef{},
+		&models.WebhookSubscription{},
+		&models.WebhookDelivery{},
 	); err != nil {
 		return err
 	}

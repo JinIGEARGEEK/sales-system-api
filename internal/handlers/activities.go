@@ -44,6 +44,10 @@ func (h *ActivityHandler) List(c *fiber.Ctx) error {
 	}
 
 	query := applyActivityFilters(h.DB.Model(&models.Activity{}), c, relatedType, relatedID)
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "activities"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)

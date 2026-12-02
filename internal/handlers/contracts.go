@@ -12,6 +12,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type ContractHandler struct {
@@ -179,6 +180,7 @@ func (h *ContractHandler) saveContract(c *fiber.Ctx, contract *models.Contract, 
 	if err != nil {
 		return respondLifecycleErr(c, err, "Contract not found", "Failed to update contract")
 	}
+	webhooks.Emit(h.DB, models.EventContractUpdated, contract)
 	return utils.OK(c, contract)
 }
 
@@ -224,6 +226,7 @@ func (h *ContractHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&contract).Error; err != nil {
 		return utils.Internal(c, "Failed to create contract")
 	}
+	webhooks.Emit(h.DB, models.EventContractCreated, contract)
 	return utils.Created(c, contract)
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 // companyWithActivity embeds Company plus the last_activity_at computed by
@@ -408,6 +409,7 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 		}
 		return utils.Internal(c, "Failed to create company")
 	}
+	webhooks.Emit(h.DB, models.EventCompanyCreated, company)
 	return utils.Created(c, company)
 }
 
@@ -485,6 +487,7 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	if err := scoring.RefreshCompany(h.DB, company.ID, time.Now()); err != nil {
 		log.Printf("companies: rescore leads of company %d: %v", company.ID, err)
 	}
+	webhooks.Emit(h.DB, models.EventCompanyUpdated, company)
 	return utils.OK(c, company)
 }
 

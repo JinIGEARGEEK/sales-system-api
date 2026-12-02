@@ -9,6 +9,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type ProjectHandler struct {
@@ -75,12 +76,16 @@ type projectWithCompany struct {
 func (h *ProjectHandler) List(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
 	query := applyProjectFilters(h.DB.Model(&models.Project{}), c)
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "projects"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
 
 	var projects []models.Project
-	query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "name": true, "target_end_date": true}, "-created_at")
+	query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "updated_at": true, "name": true, "target_end_date": true}, "-created_at")
 	if err := query.Limit(perPage).Offset(offset).Find(&projects).Error; err != nil {
 		return utils.Internal(c, "Failed to list projects")
 	}
@@ -177,6 +182,7 @@ func (h *ProjectHandler) saveNewProject(c *fiber.Ctx, project models.Project) er
 	if err := h.DB.Create(&project).Error; err != nil {
 		return utils.Internal(c, "Failed to create project")
 	}
+	webhooks.Emit(h.DB, models.EventProjectCreated, project)
 	return utils.Created(c, project)
 }
 
@@ -316,5 +322,6 @@ func (h *ProjectHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update project")
 	}
+	webhooks.Emit(h.DB, models.EventProjectUpdated, project)
 	return utils.OK(c, project)
 }

@@ -77,6 +77,12 @@ type Config struct {
 	// while the users table is empty; the Admin still has to change it at
 	// first login.
 	AdminInitialPassword string
+
+	// WebhookAllowPrivate lets outbound webhooks reach loopback/private
+	// addresses and plain-http URLs (WEBHOOK_ALLOW_PRIVATE_URLS). Defaults to
+	// true only when APP_ENV=development, so a local receiver works there
+	// while a production subscription can't be aimed at internal services.
+	WebhookAllowPrivate bool
 }
 
 // Connection-pool defaults, used when the DB_* pool vars are unset.
@@ -89,6 +95,12 @@ const (
 
 func Load() *Config {
 	_ = godotenv.Load()
+
+	appEnv := getEnv("APP_ENV", "development")
+	webhookAllowPrivateDefault := "false"
+	if appEnv == "development" {
+		webhookAllowPrivateDefault = "true"
+	}
 
 	return &Config{
 		AppEnv:      getEnv("APP_ENV", "development"),
@@ -127,6 +139,8 @@ func Load() *Config {
 		TrustedProxies: loadTrustedProxies(),
 
 		AdminInitialPassword: getEnv("ADMIN_INITIAL_PASSWORD", ""),
+
+		WebhookAllowPrivate: getEnv("WEBHOOK_ALLOW_PRIVATE_URLS", webhookAllowPrivateDefault) == "true",
 	}
 }
 

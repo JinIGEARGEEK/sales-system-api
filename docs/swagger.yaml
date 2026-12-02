@@ -1,5 +1,47 @@
 basePath: /api/v1
 definitions:
+  github_com_igeargeek_sales-system-api_internal_models.APIKey:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      key_prefix:
+        description: |-
+          KeyPrefix is the raw key's first utils.APIKeyPrefixLen chars (the
+          "sk_live_" marker plus a few bytes of the secret) — stored only so an
+          Admin can tell keys apart in the list UI without the full secret ever
+          touching the DB.
+        type: string
+      last_used_at:
+        type: string
+      name:
+        type: string
+      owner_user_id:
+        type: integer
+      revoked_at:
+        description: |-
+          RevokedAt/RevokedBy record a soft revoke (IsActive=false) — kept
+          instead of deleting the row so a revoked key's audit trail (who made
+          it, when, who killed it) survives for the Admin API-key list.
+        type: string
+      revoked_by:
+        type: integer
+      scopes:
+        description: |-
+          Scopes limits what this key may do on /open/* (see APIScope*). The
+          owner's role still applies on top: a scope never grants more than the
+          owner could do in the staff app. NULL (every key issued before scopes
+          existed) means LegacyAPIKeyScopes, so those keys keep exactly the
+          access they had and gain nothing new.
+        items:
+          type: string
+        type: array
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.ActiveArchivedStatus:
     enum:
     - active
@@ -8,6 +50,32 @@ definitions:
     x-enum-varnames:
     - StatusActive
     - StatusArchived
+  github_com_igeargeek_sales-system-api_internal_models.Activity:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      id:
+        type: integer
+      notes:
+        type: string
+      related_id:
+        type: integer
+      related_type:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
+        description: |-
+          Composite index on (related_type, related_id) — every List query filters
+          on both together (see ActivityHandler.List), so this is far more
+          effective than two separate single-column indexes bitmap-AND'd together.
+      subject:
+        type: string
+      type:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityType'
+      updated_at:
+        type: string
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType:
     enum:
     - contact
@@ -22,6 +90,18 @@ definitions:
     - RelatedTypeDeal
     - RelatedTypeProspect
     - RelatedTypeLead
+  github_com_igeargeek_sales-system-api_internal_models.ActivityType:
+    enum:
+    - call
+    - email
+    - meeting
+    - note
+    type: string
+    x-enum-varnames:
+    - ActivityTypeCall
+    - ActivityTypeEmail
+    - ActivityTypeMeeting
+    - ActivityTypeNote
   github_com_igeargeek_sales-system-api_internal_models.AppSettings:
     properties:
       annual_revenue_goal:
@@ -194,6 +274,31 @@ definitions:
     x-enum-varnames:
     - BusinessUnitProject
     - BusinessUnitProduct
+  github_com_igeargeek_sales-system-api_internal_models.Campaign:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      id:
+        type: integer
+      name:
+        type: string
+      type:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CampaignType'
+      updated_at:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.CampaignType:
+    enum:
+    - win_back
+    - upsell
+    - new_channel
+    type: string
+    x-enum-varnames:
+    - CampaignTypeWinBack
+    - CampaignTypeUpsell
+    - CampaignTypeNewChannel
   github_com_igeargeek_sales-system-api_internal_models.Company:
     properties:
       address:
@@ -268,6 +373,10 @@ definitions:
     properties:
       company_id:
         type: integer
+      consent_source:
+        type: string
+      consent_updated_at:
+        type: string
       created_at:
         type: string
       created_by:
@@ -287,6 +396,8 @@ definitions:
           layer (ContactHandler.Create/Update), not a DB constraint, since GORM has
           no native "unique where true" partial index helper.
         type: boolean
+      marketing_consent:
+        type: boolean
       name:
         type: string
       phone:
@@ -305,6 +416,11 @@ definitions:
         items:
           type: string
         type: array
+      unsubscribed_at:
+        description: |-
+          UnsubscribedAt is set when consent is withdrawn and cleared when it's
+          given again.
+        type: string
       updated_at:
         type: string
       updated_by:
@@ -543,6 +659,26 @@ definitions:
     - DealStatusOpen
     - DealStatusWon
     - DealStatusLost
+  github_com_igeargeek_sales-system-api_internal_models.ExternalRef:
+    properties:
+      api_key_id:
+        description: APIKeyID is the key that last wrote the mapping.
+        type: integer
+      created_at:
+        type: string
+      external_id:
+        type: string
+      id:
+        type: integer
+      resource_id:
+        type: integer
+      resource_type:
+        type: string
+      system:
+        type: string
+      updated_at:
+        type: string
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.ForecastCategory:
     enum:
     - Commit
@@ -620,6 +756,10 @@ definitions:
           a Lead can exist before a company is picked. See
           database.backfillLeadCompanyIDs for rows migrated from free text.
         type: integer
+      consent_source:
+        type: string
+      consent_updated_at:
+        type: string
       converted_deal_id:
         description: |-
           ConvertedDealID is set once this Lead has been converted into a Deal
@@ -648,6 +788,8 @@ definitions:
         type: string
       location:
         type: string
+      marketing_consent:
+        type: boolean
       marketing_score:
         type: integer
       name:
@@ -728,6 +870,11 @@ definitions:
         items:
           type: string
         type: array
+      unsubscribed_at:
+        description: |-
+          UnsubscribedAt is set when consent is withdrawn and cleared when it's
+          given again.
+        type: string
       updated_at:
         type: string
       updated_by:
@@ -1197,6 +1344,10 @@ definitions:
         type: string
       company_id:
         type: integer
+      consent_source:
+        type: string
+      consent_updated_at:
+        type: string
       converted_lead_id:
         description: |-
           ConvertedLeadID is set once this Prospect has been converted into a Lead
@@ -1215,6 +1366,8 @@ definitions:
         type: string
       id:
         type: integer
+      marketing_consent:
+        type: boolean
       name:
         type: string
       notes:
@@ -1243,6 +1396,11 @@ definitions:
         items:
           type: string
         type: array
+      unsubscribed_at:
+        description: |-
+          UnsubscribedAt is set when consent is withdrawn and cleared when it's
+          given again.
+        type: string
       updated_at:
         type: string
       updated_by:
@@ -1588,6 +1746,89 @@ definitions:
     x-enum-varnames:
     - TagStatusActive
     - TagStatusInactive
+  github_com_igeargeek_sales-system-api_internal_models.Task:
+    properties:
+      assigned_to:
+        description: |-
+          AssignedTo is a TaskHandler.List filter column — indexed for the same
+          reason Deal.AssignedTo/Lead.AssignedTo are.
+        type: integer
+      campaign_id:
+        description: |-
+          CampaignID links a task to the Campaign it was bulk-created for (see
+          CampaignHandler.BulkCreateTasks) — nullable, since most tasks aren't
+          created as part of a campaign.
+        type: integer
+      created_at:
+        type: string
+      description:
+        description: |-
+          Description is a free-text elaboration on Title, optional — kept as a
+          separate field rather than folded into Title so the task list can show
+          a short name with the fuller detail available on demand.
+        type: string
+      due_date:
+        type: string
+      id:
+        type: integer
+      notified_at:
+        description: |-
+          NotifiedAt is set once the due-date reminder email has been sent for this
+          task, so the background checker doesn't re-send it on every tick.
+        type: string
+      priority:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority'
+        description: |-
+          Priority is a plain triage label (Low/Medium/High) — display-only, no
+          automated behavior (unlike Status), same spirit as Deal.LostReason.
+      related_id:
+        type: integer
+      related_type:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskRelatedType'
+        description: |-
+          Composite index on (related_type, related_id) — every List query filters
+          on both together (see TaskHandler.List), same reasoning as Activity's.
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus'
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.TaskPriority:
+    enum:
+    - low
+    - medium
+    - high
+    type: string
+    x-enum-varnames:
+    - TaskPriorityLow
+    - TaskPriorityMedium
+    - TaskPriorityHigh
+  github_com_igeargeek_sales-system-api_internal_models.TaskRelatedType:
+    enum:
+    - contact
+    - company
+    - deal
+    - prospect
+    - lead
+    type: string
+    x-enum-varnames:
+    - RelatedTypeContact
+    - RelatedTypeCompany
+    - RelatedTypeDeal
+    - RelatedTypeProspect
+    - RelatedTypeLead
+  github_com_igeargeek_sales-system-api_internal_models.TaskStatus:
+    enum:
+    - pending
+    - done
+    type: string
+    x-enum-varnames:
+    - TaskStatusPending
+    - TaskStatusDone
   github_com_igeargeek_sales-system-api_internal_models.User:
     properties:
       accepted_consent_id:
@@ -1629,6 +1870,30 @@ definitions:
       updated_by:
         type: integer
     type: object
+  github_com_igeargeek_sales-system-api_internal_models.WebhookSubscription:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      events:
+        description: |-
+          Events is the event names this subscription receives (WebhookEvents),
+          or ["*"] for all of them.
+        items:
+          type: string
+        type: array
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        type: string
+      updated_at:
+        type: string
+      url:
+        type: string
+    type: object
   github_com_igeargeek_sales-system-api_internal_utils.InstallmentStatus:
     properties:
       covered:
@@ -1664,6 +1929,24 @@ definitions:
         type: string
       owner_user_id:
         type: integer
+      preset:
+        description: |-
+          Preset expands to models.APIKeyScopePresets[preset]; Scopes are added
+          to it. Neither given: the key gets models.LegacyAPIKeyScopes.
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_handlers.apiKeyScopesForm:
+    properties:
+      preset:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
     type: object
   internal_handlers.bulkArchiveResult:
     properties:
@@ -1769,6 +2052,18 @@ definitions:
       tax_id:
         type: string
       website:
+        type: string
+    type: object
+  internal_handlers.consentForm:
+    properties:
+      marketing_consent:
+        description: 'MarketingConsent is required: true = opted in, false = opted
+          out.'
+        type: boolean
+      source:
+        description: |-
+          Source says where it was recorded, e.g. "newsletter_form",
+          "unsubscribe_link" (max 100 chars).
         type: string
     type: object
   internal_handlers.contactForm:
@@ -2083,6 +2378,17 @@ definitions:
       stage:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStage'
     type: object
+  internal_handlers.externalRefForm:
+    properties:
+      external_id:
+        type: string
+      resource_id:
+        type: integer
+      resource_type:
+        type: string
+      system:
+        type: string
+    type: object
   internal_handlers.forecastAccuracyQuarter:
     properties:
       accuracy_ratio:
@@ -2320,8 +2626,29 @@ definitions:
       threshold_days:
         type: integer
     type: object
+  internal_handlers.openMe:
+    properties:
+      api_key_id:
+        type: integer
+      key_prefix:
+        type: string
+      name:
+        type: string
+      owner_role:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Role'
+      owner_user_id:
+        type: integer
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
   internal_handlers.openOptions:
     properties:
+      campaign_types:
+        items:
+          type: string
+        type: array
       industries:
         items:
           type: string
@@ -2330,11 +2657,51 @@ definitions:
         items:
           type: string
         type: array
+      lead_event_types:
+        items:
+          type: string
+        type: array
+      lead_sources:
+        description: |-
+          Pipeline/marketing values, so an integration can check a Lead source,
+          Prospect stage or Deal stage without a staff login.
+        items:
+          type: string
+        type: array
+      pipeline_stages:
+        items:
+          type: string
+        type: array
+      product_categories:
+        items:
+          type: string
+        type: array
+      project_statuses:
+        description: Fixed enums (not admin-configurable).
+        items:
+          type: string
+        type: array
+      prospect_sources:
+        items:
+          type: string
+        type: array
+      prospect_stages:
+        items:
+          type: string
+        type: array
       revenue_sizes:
         items:
           type: string
         type: array
       sizes:
+        items:
+          type: string
+        type: array
+      tags:
+        items:
+          type: string
+        type: array
+      task_priorities:
         items:
           type: string
         type: array
@@ -2966,6 +3333,19 @@ definitions:
       updated_by:
         type: integer
     type: object
+  internal_handlers.webhookForm:
+    properties:
+      events:
+        items:
+          type: string
+        type: array
+      is_active:
+        type: boolean
+      name:
+        type: string
+      url:
+        type: string
+    type: object
 info:
   contact: {}
   description: |-
@@ -3003,8 +3383,10 @@ paths:
       - application/json
       description: Creates a new open-API key acting as owner_user_id (must be an
         active existing User — the key inherits that user's role and attributes created_by/updated_by
-        to them on every /open/* write). Returns the raw key in the "key" field —
-        shown exactly once; only its hash is ever persisted.
+        to them on every /open/* write). preset (expense, marketing, operations, legacy)
+        and/or scopes choose what the key may call; with neither, it gets the legacy
+        scope set. Returns the raw key in the "key" field — shown exactly once; only
+        its hash is ever persisted.
       parameters:
       - description: API key fields
         in: body
@@ -3021,7 +3403,13 @@ paths:
             additionalProperties: true
             type: object
         "400":
-          description: Invalid body, missing fields, or unknown/inactive owner_user_id
+          description: Invalid body
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Missing fields, unknown/inactive owner_user_id, or an unknown
+            preset/scope
           schema:
             additionalProperties: true
             type: object
@@ -3082,6 +3470,61 @@ paths:
       security:
       - BearerAuth: []
       summary: Revoke an API key (Admin only)
+      tags:
+      - admin
+  /admin/api-keys/{id}/scopes:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the key's scope list with preset (if given) plus scopes.
+        Takes effect on this instance at once and on others within the 30s key cache.
+      parameters:
+      - description: API key ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: preset and/or scopes
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.apiKeyScopesForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.APIKey'
+        "404":
+          description: API key not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Unknown preset or scope
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Replace an API key's scopes (Admin only)
+      tags:
+      - admin
+  /admin/api-keys/scopes:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: scopes, presets
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List grantable API key scopes and presets (Admin only)
       tags:
       - admin
   /admin/company-sizes:
@@ -4213,6 +4656,245 @@ paths:
       summary: Update app settings
       tags:
       - admin/settings
+  /admin/webhooks:
+    get:
+      description: Secrets are never returned here, only at create/rotate.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.WebhookSubscription'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List webhook subscriptions (Admin only)
+      tags:
+      - admin
+    post:
+      consumes:
+      - application/json
+      description: Registers url to receive events (names from GET /admin/webhooks/events,
+        or "*" for all). url must be https outside development. Returns the signing
+        secret in "secret" — shown only here and on rotate.
+      parameters:
+      - description: name, url, events
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.webhookForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: webhook, secret
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Missing name, bad url, or unknown event
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a webhook subscription (Admin only)
+      tags:
+      - admin
+  /admin/webhooks/{id}:
+    delete:
+      description: Removes the subscription and its delivery history.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Webhook not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a webhook subscription (Admin only)
+      tags:
+      - admin
+    patch:
+      consumes:
+      - application/json
+      description: 'Partial: only name, url, events and is_active that are sent change.'
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.webhookForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.WebhookSubscription'
+        "404":
+          description: Webhook not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Bad url or unknown event
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Change a webhook subscription (Admin only)
+      tags:
+      - admin
+  /admin/webhooks/{id}/deliveries:
+    get:
+      description: Newest first, filterable by status (pending, delivered, failed)
+        and event.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: pending, delivered or failed
+        in: query
+        name: status
+        type: string
+      - description: Event name
+        in: query
+        name: event
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated delivery list
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Webhook not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a webhook's deliveries (Admin only)
+      tags:
+      - admin
+  /admin/webhooks/{id}/deliveries/{deliveryId}/redeliver:
+    post:
+      description: Puts a delivery (typically a failed one) back in the queue with
+        a fresh set of attempts.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Delivery ID
+        in: path
+        name: deliveryId
+        required: true
+        type: integer
+      responses:
+        "202":
+          description: Accepted
+        "404":
+          description: Delivery not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Retry a webhook delivery now (Admin only)
+      tags:
+      - admin
+  /admin/webhooks/{id}/rotate-secret:
+    post:
+      description: Issues a new secret, used for every delivery from now on (including
+        retries of earlier events). Returned once.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: webhook, secret
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Webhook not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Rotate a webhook's signing secret (Admin only)
+      tags:
+      - admin
+  /admin/webhooks/{id}/test:
+    post:
+      description: Queues a webhook.ping delivery to this subscription, whatever its
+        event list. Delivered within a few seconds; check GET /admin/webhooks/:id/deliveries.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "202":
+          description: Accepted
+        "404":
+          description: Webhook not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Send a test event (Admin only)
+      tags:
+      - admin
+  /admin/webhooks/events:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              type: string
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List webhook event names (Admin only)
+      tags:
+      - admin
   /attachments:
     get:
       description: 'Returns one record''s attachments. related_type and related_id
@@ -6600,7 +7282,8 @@ paths:
         name: search
         type: string
       - description: Sort field, prefix with - for descending (created_at, name, position,
-          company_name, score; e.g. -score for highest score first)
+          company_name, score, status; e.g. -score for highest score first, status
+          for New → Contacted → Qualified → Disqualified, newest first in each)
         in: query
         name: sort
         type: string
@@ -7248,6 +7931,793 @@ paths:
       summary: List deleted leads (Admin/Sales Manager only)
       tags:
       - leads
+  /open/activities:
+    get:
+      description: Needs the activities:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: Related type
+        in: query
+        name: related_type
+        type: string
+      - description: Related record ID
+        in: query
+        name: related_id
+        type: integer
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Activity list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List activities (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: 'Body: type, subject, notes, related_type, related_id. Shows on
+        the record''s timeline in the CRM. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Activity'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Log an activity (Open API)
+      tags:
+      - open
+  /open/attachments:
+    get:
+      description: Needs the attachments:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Related type
+        in: query
+        name: related_type
+        required: true
+        type: string
+      - description: Related record ID
+        in: query
+        name: related_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Attachment'
+            type: array
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List a record's attachments (Open API)
+      tags:
+      - open
+  /open/campaigns:
+    get:
+      description: Needs the campaigns:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Campaign list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List campaigns (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: 'Body: {"name": "...", "type": "win_back|upsell|new_channel"}.
+        Needs the campaigns:write scope. See docs/OPEN_API_GUIDE.md.'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Campaign'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a campaign (Open API)
+      tags:
+      - open
+  /open/campaigns/{id}/progress:
+    get:
+      description: Needs the campaigns:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Task counts
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a campaign's progress (Open API)
+      tags:
+      - open
+  /open/campaigns/{id}/tasks:
+    post:
+      consumes:
+      - application/json
+      description: One Task per target (company, lead or contact). Needs the campaigns:write
+        and tasks:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created tasks
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a campaign's tasks (Open API)
+      tags:
+      - open
+  /open/companies:
+    get:
+      description: Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: Name, website or tax ID
+        in: query
+        name: search
+        type: string
+      - description: active/archived
+        in: query
+        name: status
+        type: string
+      - description: Tag
+        in: query
+        name: tag
+        type: string
+      - description: Exact tax ID
+        in: query
+        name: tax_id
+        type: string
+      - description: Exact branch code
+        in: query
+        name: branch_code
+        type: string
+      - description: Sort field (created_at, updated_at, name, industry), prefix -
+          for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Company list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List companies (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: Deduped by website domain and tax ID + branch (409). Send Idempotency-Key
+        to retry safely. Needs the companies:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.companyForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a company (Open API)
+      tags:
+      - open
+  /open/companies/{companyId}/products:
+    get:
+      description: 'CustomerProduct links: which catalog products the company has
+        and their status. Needs the customer_products:read scope. See docs/OPEN_API_GUIDE.md.'
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomerProduct'
+            type: array
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List a company's products (Open API)
+      tags:
+      - open
+  /open/companies/{id}:
+    get:
+      description: Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a company (Open API)
+      tags:
+      - open
+    put:
+      consumes:
+      - application/json
+      description: Full replace; omitted fields are cleared except status, branch_code
+        and postal_code. Needs the companies:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.companyForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Replace a company (Open API)
+      tags:
+      - open
+  /open/contacts:
+    get:
+      description: Needs the contacts:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: true, false or unknown
+        in: query
+        name: marketing_consent
+        type: string
+      - description: Company ID
+        in: query
+        name: company_id
+        type: integer
+      - description: Name or email
+        in: query
+        name: search
+        type: string
+      - description: Sort field (created_at, updated_at, name, email, company_name),
+          prefix - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Contact list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List contacts (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: Needs the contacts:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Skip the email/phone duplicate check
+        in: query
+        name: allow_duplicate
+        type: boolean
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contactForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a contact (Open API)
+      tags:
+      - open
+  /open/contacts/{id}:
+    get:
+      description: Needs the contacts:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a contact (Open API)
+      tags:
+      - open
+    put:
+      consumes:
+      - application/json
+      description: Full replace; marketing consent is kept (use /consent). Needs the
+        contacts:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contactForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Replace a contact (Open API)
+      tags:
+      - open
+  /open/contacts/{id}/consent:
+    put:
+      consumes:
+      - application/json
+      description: Sets marketing_consent (true/false), consent_updated_at (now),
+        consent_source and unsubscribed_at (now when false, cleared when true). Not
+        subject to Lead/Prospect ownership. Needs contacts:write.
+      parameters:
+      - description: Contact ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Consent
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.consentForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact'
+        "404":
+          description: Contact not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: marketing_consent missing, or source too long
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Record a Contact's marketing consent (Open API)
+      tags:
+      - open
+  /open/customer-products/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: 'Same body as PATCH /customer-products/{id}: status and dates of
+        a product the company has. Needs the customer_products:write scope. See docs/OPEN_API_GUIDE.md.'
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomerProduct'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Update a company's product link (Open API)
+      tags:
+      - open
+  /open/deals:
+    get:
+      description: Read-only. Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: Stage
+        in: query
+        name: stage
+        type: string
+      - description: open, won or lost
+        in: query
+        name: status
+        type: string
+      - description: Company ID
+        in: query
+        name: company_id
+        type: integer
+      - description: User ID or unassigned
+        in: query
+        name: assigned_to
+        type: string
+      - description: Title
+        in: query
+        name: search
+        type: string
+      - description: Sort field (created_at, updated_at, title, value, company_name),
+          prefix - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Deal list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List deals (Open API)
+      tags:
+      - open
+  /open/deals/{dealId}/contracts:
+    get:
+      description: Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: dealId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contract'
+            type: array
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List a deal's contracts (Open API)
+      tags:
+      - open
   /open/deals/{dealId}/payment-installments:
     get:
       description: Returns each planned installment with its derived paid/partial/overdue/upcoming
@@ -7287,12 +8757,569 @@ paths:
       summary: List a deal's payment installment schedule (Admin/Sales Rep/Sales Manager/Marketing)
       tags:
       - payment-installments
+  /open/deals/{dealId}/payments:
+    get:
+      description: Needs the payments:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: dealId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: payments, total_paid, total_wht, total_settled
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List a deal's payments (Open API)
+      tags:
+      - open
+  /open/deals/{dealId}/quotes:
+    get:
+      description: With line items, totals and effective status. Needs the deals:read
+        scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: dealId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Quote'
+            type: array
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List a deal's quotes (Open API)
+      tags:
+      - open
+  /open/deals/{id}:
+    get:
+      description: Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.dealDetail'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a deal (Open API)
+      tags:
+      - open
+  /open/external-refs:
+    get:
+      description: 'Filters: system, resource_type, resource_id, external_id (all
+        exact). Only mappings for resource types the key may read (its <resource>:read
+        scope) are returned. Typical use: ?system=expense&resource_type=deal&external_id=EXP-123
+        to find the CRM Deal, or ?system=expense&resource_type=deal&resource_id=19
+        for the other way round.'
+      parameters:
+      - description: Your system's name, e.g. expense
+        in: query
+        name: system
+        type: string
+      - description: company, contact, project, product, prospect, lead, deal, quote,
+          contract, payment, task, campaign
+        in: query
+        name: resource_type
+        type: string
+      - description: CRM record id
+        in: query
+        name: resource_id
+        type: integer
+      - description: Your system's id
+        in: query
+        name: external_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated mapping list
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks external_refs:read
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Look up external id mappings (Open API)
+      tags:
+      - open
+    put:
+      consumes:
+      - application/json
+      description: 'Sets the id that system uses for one CRM record. Keyed on (system,
+        resource_type, resource_id): sending a new external_id for the same record
+        replaces the old one. 409 if that external_id is already mapped to a different
+        record of the same type in the same system. The record must exist and the
+        key needs its <resource>:read scope.'
+      parameters:
+      - description: Mapping
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.externalRefForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ExternalRef'
+        "403":
+          description: Key lacks external_refs:write or the resource's read scope
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: The CRM record doesn't exist
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: external_id already maps to another record
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Missing/invalid system, resource_type, resource_id or external_id
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create or change an external id mapping (Open API)
+      tags:
+      - open
+  /open/external-refs/{id}:
+    delete:
+      description: Removes only the mapping row, never the CRM record.
+      parameters:
+      - description: Mapping id
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Mapping not found (or of a type the key can't read)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Remove an external id mapping (Open API)
+      tags:
+      - open
+  /open/leads:
+    get:
+      description: Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: true, false or unknown
+        in: query
+        name: marketing_consent
+        type: string
+      - description: Lead status
+        in: query
+        name: status
+        type: string
+      - description: Source
+        in: query
+        name: source
+        type: string
+      - description: User ID or unassigned
+        in: query
+        name: assigned_to
+        type: string
+      - description: Company ID
+        in: query
+        name: company_id
+        type: integer
+      - description: Name, email or company name
+        in: query
+        name: search
+        type: string
+      - description: Sort field (created_at, updated_at, name, status, score), prefix
+          - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Lead list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List leads (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Skip the email/phone duplicate check
+        in: query
+        name: allow_duplicate
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a lead (Open API)
+      tags:
+      - open
+  /open/leads/{id}:
+    get:
+      description: Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a lead (Open API)
+      tags:
+      - open
+    put:
+      consumes:
+      - application/json
+      description: Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Replace a lead (Open API)
+      tags:
+      - open
+  /open/leads/{id}/consent:
+    put:
+      consumes:
+      - application/json
+      description: Same as the Contact consent endpoint. Needs leads:write.
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Consent
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.consentForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: marketing_consent missing, or source too long
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Record a Lead's marketing consent (Open API)
+      tags:
+      - open
+  /open/leads/{id}/events:
+    post:
+      consumes:
+      - application/json
+      description: 'Body: {"type": "<event type>", "occurred_at": "<RFC 3339>", "note":
+        "..."}. Rescores the Lead. Needs the leads:write scope. See docs/OPEN_API_GUIDE.md.'
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadEvent'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Record a lead signal (Open API)
+      tags:
+      - open
+  /open/leads/{id}/score-breakdown:
+    get:
+      description: Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Score parts and matched criteria
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Explain a lead's score (Open API)
+      tags:
+      - open
+  /open/leads/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      description: 'Body: {"status": "<status>", "position": <optional int>}. Needs
+        the leads:write scope. See docs/OPEN_API_GUIDE.md.'
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Move a lead to another status (Open API)
+      tags:
+      - open
+  /open/leads/scoring-model:
+    get:
+      description: Needs the leads:read scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Weights, bands, recency tiers
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get the lead scoring model (Open API)
+      tags:
+      - open
+  /open/me:
+    get:
+      description: Returns the key's id, name, prefix, the staff user it acts as (and
+        that user's role), and its scopes — a quick way for an integration to check
+        its own access.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.openMe'
+      security:
+      - ApiKeyAuth: []
+      summary: Describe the calling API key (Open API)
+      tags:
+      - open
   /open/options:
     get:
-      description: 'Returns every currently active option value Company/Contact fields
-        validate against: industry (free text, shown here as a reference list rather
-        than an enforced one — any value is still accepted), size, revenue_size, role_title.
-        Lets an external integrator discover valid values without a staff login.'
+      description: 'Returns every currently active option value the Open API validates
+        against: industry (free text, shown here as a reference list rather than an
+        enforced one — any value is still accepted), size, revenue_size, role_title,
+        Lead/Prospect sources, Prospect and Deal pipeline stages (in board order),
+        product categories and active tags, plus the fixed project statuses, task
+        priorities, campaign types and lead event types. Lets an external integrator
+        discover valid values without a staff login.'
       produces:
       - application/json
       responses:
@@ -7305,7 +9332,214 @@ paths:
       summary: List valid option values (Open API)
       tags:
       - open
+  /open/products:
+    get:
+      description: Needs the products:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: Category
+        in: query
+        name: category
+        type: string
+      - description: Name
+        in: query
+        name: search
+        type: string
+      - description: Sort field (created_at, updated_at, name), prefix - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Product list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List products (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: Unlike the staff POST /products (Admin only), any owner role may
+        create here. Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.productForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Product'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a product (Open API)
+      tags:
+      - open
+  /open/products/{id}:
+    get:
+      description: Needs the products:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Product'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a product (Open API)
+      tags:
+      - open
+    patch:
+      consumes:
+      - application/json
+      description: Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.productForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Product'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Replace a product (Open API)
+      tags:
+      - open
   /open/projects:
+    get:
+      description: Needs the projects:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: Project status
+        in: query
+        name: status
+        type: string
+      - description: Company ID
+        in: query
+        name: company_id
+        type: integer
+      - description: Sort field (created_at, updated_at, name, target_end_date), prefix
+          - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Project list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List projects (Open API)
+      tags:
+      - open
     post:
       consumes:
       - application/json
@@ -7347,6 +9581,756 @@ paths:
       summary: Create a project (Open API)
       tags:
       - projects
+  /open/projects/{id}:
+    get:
+      description: Needs the projects:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Project'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a project (Open API)
+      tags:
+      - open
+    patch:
+      consumes:
+      - application/json
+      description: Partial update. A Production-owned key may change only status and
+        production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.projectForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Project'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Update a project (Open API)
+      tags:
+      - open
+  /open/prospects:
+    get:
+      description: Needs the prospects:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: true, false or unknown
+        in: query
+        name: marketing_consent
+        type: string
+      - description: Prospect stage
+        in: query
+        name: status
+        type: string
+      - description: Source
+        in: query
+        name: source
+        type: string
+      - description: User ID or unassigned
+        in: query
+        name: assigned_to
+        type: string
+      - description: Company ID
+        in: query
+        name: company_id
+        type: integer
+      - description: Name, email or company name
+        in: query
+        name: search
+        type: string
+      - description: Sort field (created_at, updated_at, name), prefix - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Prospect list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List prospects (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Skip the email/phone duplicate check
+        in: query
+        name: allow_duplicate
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a prospect (Open API)
+      tags:
+      - open
+  /open/prospects/{id}:
+    get:
+      description: Needs the prospects:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a prospect (Open API)
+      tags:
+      - open
+    put:
+      consumes:
+      - application/json
+      description: Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Replace a prospect (Open API)
+      tags:
+      - open
+  /open/prospects/{id}/consent:
+    put:
+      consumes:
+      - application/json
+      description: Same as the Contact consent endpoint. Carried over to the Lead
+        when the Prospect is converted. Needs prospects:write.
+      parameters:
+      - description: Prospect ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Consent
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.consentForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
+        "404":
+          description: Prospect not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: marketing_consent missing, or source too long
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Record a Prospect's marketing consent (Open API)
+      tags:
+      - open
+  /open/prospects/{id}/convert:
+    post:
+      consumes:
+      - application/json
+      description: Same body as the staff POST /prospects/{id}/convert. Marketing
+        consent is copied to the Lead. Needs the prospects:write and leads:write scope.
+        See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: lead, company, contact
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Convert a prospect to a lead (Open API)
+      tags:
+      - open
+  /open/prospects/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      description: 'Body: {"status": "<stage>", "position": <optional int>}. Converted
+        can''t be set here; use /convert. Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.'
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Move a prospect to another stage (Open API)
+      tags:
+      - open
+  /open/quotes/{id}:
+    get:
+      description: Needs the deals:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Quote with deal_title
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get a quote (Open API)
+      tags:
+      - open
+  /open/reports/lead-source-conversion:
+    get:
+      description: Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Lead source conversion report (Open API)
+      tags:
+      - open
+  /open/reports/outstanding-balance:
+    get:
+      description: Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Outstanding balance report (Open API)
+      tags:
+      - open
+  /open/reports/projects-at-risk:
+    get:
+      description: Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Projects at risk report (Open API)
+      tags:
+      - open
+  /open/reports/prospect-source-conversion:
+    get:
+      description: Needs the reports:read scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Prospect source conversion report (Open API)
+      tags:
+      - open
+  /open/reports/source-performance:
+    get:
+      description: Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Source performance report (Open API)
+      tags:
+      - open
+  /open/reports/stalled-deals:
+    get:
+      description: Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Stalled deals report (Open API)
+      tags:
+      - open
+  /open/reports/win-loss-reasons:
+    get:
+      description: Needs the reports:read (Admin/Sales Manager owner) scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report rows
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Win/loss reasons report (Open API)
+      tags:
+      - open
+  /open/tasks:
+    get:
+      description: Needs the tasks:read scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Only rows changed at or after this RFC 3339 time or YYYY-MM-DD
+          date
+        in: query
+        name: updated_since
+        type: string
+      - description: contact, company, deal, prospect or lead
+        in: query
+        name: related_type
+        type: string
+      - description: Related record ID
+        in: query
+        name: related_id
+        type: integer
+      - description: pending or done
+        in: query
+        name: status
+        type: string
+      - description: User ID
+        in: query
+        name: assigned_to
+        type: string
+      - description: Campaign ID
+        in: query
+        name: campaign_id
+        type: integer
+      - description: Due on/after
+        in: query
+        name: due_from
+        type: string
+      - description: Due before
+        in: query
+        name: due_before
+        type: string
+      - description: Sort field (created_at, updated_at, due_date, title), prefix
+          - for descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated Task list
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List tasks (Open API)
+      tags:
+      - open
+    post:
+      consumes:
+      - application/json
+      description: Needs the tasks:write scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a task (Open API)
+      tags:
+      - open
+  /open/tasks/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: title, description, due_date, priority, assigned_to (all sent).
+        Needs the tasks:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Update a task (Open API)
+      tags:
+      - open
+  /open/tasks/{id}/toggle:
+    patch:
+      consumes:
+      - application/json
+      description: Needs the tasks:write scope. See docs/OPEN_API_GUIDE.md.
+      parameters:
+      - description: Record ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Toggle a task done/pending (Open API)
+      tags:
+      - open
+  /open/users:
+    get:
+      description: id, name, email and role of every active user. Needs the users:read
+        scope. See docs/OPEN_API_GUIDE.md.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_handlers.teamMember'
+            type: array
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: List active staff (Open API)
+      tags:
+      - open
   /payment-installments/{id}:
     delete:
       description: Hard delete, with a payment_installment deleted audit entry holding

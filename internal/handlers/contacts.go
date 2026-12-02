@@ -8,6 +8,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type ContactHandler struct {
@@ -36,6 +37,10 @@ func NewContactHandler(db *gorm.DB) *ContactHandler {
 func (h *ContactHandler) List(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
 	query := applyContactFilters(h.DB.Model(&models.Contact{}), c)
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "contacts"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
@@ -44,7 +49,7 @@ func (h *ContactHandler) List(c *fiber.Ctx) error {
 	if joined, ok := utils.ApplyCompanyNameSort(query, "contacts", c.Query("sort")); ok {
 		query = joined
 	} else {
-		query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "name": true, "email": true}, "-created_at")
+		query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "updated_at": true, "name": true, "email": true}, "-created_at")
 	}
 	if err := query.Limit(perPage).Offset(offset).Find(&contacts).Error; err != nil {
 		return utils.Internal(c, "Failed to list contacts")
@@ -185,6 +190,7 @@ func (h *ContactHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to create contact")
 	}
+	webhooks.Emit(h.DB, models.EventContactCreated, contact)
 	return utils.Created(c, contact)
 }
 
@@ -266,6 +272,7 @@ func (h *ContactHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update contact")
 	}
+	webhooks.Emit(h.DB, models.EventContactUpdated, contact)
 	return utils.OK(c, contact)
 }
 

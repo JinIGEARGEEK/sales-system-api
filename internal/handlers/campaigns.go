@@ -9,6 +9,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type CampaignHandler struct {
@@ -23,6 +24,10 @@ func NewCampaignHandler(db *gorm.DB) *CampaignHandler {
 func (h *CampaignHandler) List(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
 	query := h.DB.Model(&models.Campaign{})
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "campaigns"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
@@ -57,6 +62,7 @@ func (h *CampaignHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&campaign).Error; err != nil {
 		return utils.Internal(c, "Failed to create campaign")
 	}
+	webhooks.Emit(h.DB, models.EventCampaignCreated, campaign)
 	return utils.Created(c, campaign)
 }
 

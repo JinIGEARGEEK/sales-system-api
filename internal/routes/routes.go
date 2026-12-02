@@ -83,6 +83,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	salesTargetH := handlers.NewSalesTargetHandler(db)
 	apiKeyH := handlers.NewAPIKeyHandler(db)
 	openOptionsH := handlers.NewOpenOptionsHandler(db)
+	consentH := handlers.NewConsentHandler(db)
+	externalRefH := handlers.NewExternalRefHandler(db)
+	webhookH := handlers.NewWebhookHandler(db, cfg.WebhookAllowPrivate)
 
 	// /swagger/index.html — browsable OpenAPI docs generated from handler
 	// annotations (see docs.JSON's own doc for the regen command). Currently
@@ -205,6 +208,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	open := api.Group("/open", middleware.RequireAPIKey(db), openLimiter, middleware.LogOpenAPIWrites(db))
 
 	open.Get("/options", openOptionsH.List)
+	open.Get("/me", openOptionsH.Me)
 
 	// Idempotency-Key support (middleware.RequireIdempotency) is only wired
 	// onto Create — the endpoint where a client retrying a timed-out call
@@ -218,18 +222,31 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// so an API key owned by a Production user gets the same 403s on
 	// Companies/Contacts/Leads/Prospects/Deals as the staff routes.
 	salesPipelineRoles := middleware.RequireRoles(models.SalesPipelineRoles...)
+	// managerRoles (Admin/Sales Manager) — also declared here for the Open
+	// API's /reports, which carry the staff reports' gate.
+	managerRoles := middleware.RequireRoles(models.RoleAdmin, models.RoleSalesManager)
+
+	// Every /open route below is gated twice: by the key's scopes
+	// (middleware.RequireScope, models.ValidAPIKeyScopes) and by its owner's
+	// role, the same gate the matching staff route has. A scope never grants
+	// what the owner's role couldn't do in the staff app.
+	scope := middleware.RequireScope
 
 	openCompanies := open.Group("/companies", salesPipelineRoles)
-	openCompanies.Get("/", companyH.List)
-	openCompanies.Post("/", idempotency, companyH.Create)
-	openCompanies.Get("/:id", companyH.Get)
-	openCompanies.Put("/:id", companyH.Update)
+	openCompanies.Get("/", scope(models.ScopeCompaniesRead), companyH.List)
+	openCompanies.Post("/", scope(models.ScopeCompaniesWrite), idempotency, companyH.Create)
+	openCompanies.Get("/:id", scope(models.ScopeCompaniesRead), companyH.Get)
+	openCompanies.Put("/:id", scope(models.ScopeCompaniesWrite), companyH.Update)
+	// The Company's products (CustomerProduct links) — what operations
+	// delivers and supports.
+	openCompanies.Get("/:companyId/products", scope(models.ScopeCustomerProductsRead), productH.ListForCompany)
 
 	openContacts := open.Group("/contacts", salesPipelineRoles)
-	openContacts.Get("/", contactH.List)
-	openContacts.Post("/", idempotency, contactH.Create)
-	openContacts.Get("/:id", contactH.Get)
-	openContacts.Put("/:id", contactH.Update)
+	openContacts.Get("/", scope(models.ScopeContactsRead), contactH.List)
+	openContacts.Post("/", scope(models.ScopeContactsWrite), idempotency, contactH.Create)
+	openContacts.Get("/:id", scope(models.ScopeContactsRead), contactH.Get)
+	openContacts.Put("/:id", scope(models.ScopeContactsWrite), contactH.Update)
+	openContacts.Put("/:id/consent", scope(models.ScopeContactsWrite), consentH.Contact)
 
 	// Projects — List/Update are the same handler methods the staff-facing
 	// /projects routes use; Create is a dedicated CreateOpen (company_id in
@@ -237,51 +254,107 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// nesting here). Update is PATCH, matching ProjectHandler.Update's own
 	// partial-update semantics (not a full-replace PUT like Company/Contact).
 	openProjects := open.Group("/projects")
-	openProjects.Get("/", projectH.List)
-	openProjects.Post("/", idempotency, projectH.CreateOpen)
-	openProjects.Get("/:id", projectH.Get)
-	openProjects.Patch("/:id", projectH.Update)
+	openProjects.Get("/", scope(models.ScopeProjectsRead), projectH.List)
+	openProjects.Post("/", scope(models.ScopeProjectsWrite), idempotency, projectH.CreateOpen)
+	openProjects.Get("/:id", scope(models.ScopeProjectsRead), projectH.Get)
+	openProjects.Patch("/:id", scope(models.ScopeProjectsWrite), projectH.Update)
 
 	// Products — List/Create/Update are already top-level (not
 	// company-nested), so these reuse the exact same ProductHandler methods
 	// the staff-facing /products routes use, same as Company/Contact above.
 	openProducts := open.Group("/products")
-	openProducts.Get("/", productH.List)
-	openProducts.Post("/", idempotency, productH.Create)
-	openProducts.Get("/:id", productH.Get)
-	openProducts.Patch("/:id", productH.Update)
+	openProducts.Get("/", scope(models.ScopeProductsRead), productH.List)
+	openProducts.Post("/", scope(models.ScopeProductsWrite), idempotency, productH.Create)
+	openProducts.Get("/:id", scope(models.ScopeProductsRead), productH.Get)
+	openProducts.Patch("/:id", scope(models.ScopeProductsWrite), productH.Update)
+
+	// Customer-Product link status (delivery/installation progress) — same
+	// salesPipelineRoles gate as the staff route.
+	open.Patch("/customer-products/:id", salesPipelineRoles, scope(models.ScopeCustomerProductsWrite), productH.UpdateCustomerProduct)
 
 	// Prospects — full List/Create/Get/Update already exist top-level;
 	// reused as-is (same CanWrite ownership rule the staff /prospects routes
 	// enforce, evaluated against the API key's owner_user_id/role).
 	openProspects := open.Group("/prospects", salesPipelineRoles)
-	openProspects.Get("/", prospectH.List)
-	openProspects.Post("/", idempotency, prospectH.Create)
-	openProspects.Get("/:id", prospectH.Get)
-	openProspects.Put("/:id", prospectH.Update)
+	openProspects.Get("/", scope(models.ScopeProspectsRead), prospectH.List)
+	openProspects.Post("/", scope(models.ScopeProspectsWrite), idempotency, prospectH.Create)
+	openProspects.Get("/:id", scope(models.ScopeProspectsRead), prospectH.Get)
+	openProspects.Put("/:id", scope(models.ScopeProspectsWrite), prospectH.Update)
+	openProspects.Patch("/:id/status", scope(models.ScopeProspectsWrite), prospectH.UpdateStatus)
+	// Convert creates a Lead (and possibly a Company/Contact), so it needs
+	// leads:write as well.
+	openProspects.Post("/:id/convert", scope(models.ScopeProspectsWrite), scope(models.ScopeLeadsWrite), idempotency, prospectH.Convert)
+	openProspects.Put("/:id/consent", scope(models.ScopeProspectsWrite), consentH.Prospect)
 
 	// Leads — same treatment as Prospects above.
 	openLeads := open.Group("/leads", salesPipelineRoles)
-	openLeads.Get("/", leadH.List)
-	openLeads.Post("/", idempotency, leadH.Create)
-	openLeads.Get("/:id", leadH.Get)
-	openLeads.Put("/:id", leadH.Update)
+	openLeads.Get("/", scope(models.ScopeLeadsRead), leadH.List)
+	openLeads.Post("/", scope(models.ScopeLeadsWrite), idempotency, leadH.Create)
+	// Static routes before "/:id".
+	openLeads.Get("/scoring-model", scope(models.ScopeLeadsRead), leadScoringModelH.Get)
+	openLeads.Get("/:id", scope(models.ScopeLeadsRead), leadH.Get)
+	openLeads.Put("/:id", scope(models.ScopeLeadsWrite), leadH.Update)
+	openLeads.Patch("/:id/status", scope(models.ScopeLeadsWrite), leadH.UpdateStatus)
+	openLeads.Get("/:id/score-breakdown", scope(models.ScopeLeadsRead), leadH.ScoreBreakdown)
+	openLeads.Put("/:id/consent", scope(models.ScopeLeadsWrite), consentH.Lead)
 	// A website/marketing tool records a Lead's signals (email opens, page
 	// visits, demo requests, ...) for lead scoring.
-	openLeads.Post("/:id/events", idempotency, leadEventH.CreateFromAPI)
+	openLeads.Post("/:id/events", scope(models.ScopeLeadsWrite), idempotency, leadEventH.CreateFromAPI)
 
-	// Deal payment schedules — read-only, the one Deal sub-resource exposed
-	// here, so an integration can follow a Project's deal_id to its planned
-	// installments and their derived paid/partial/overdue/upcoming status.
-	// Reuses PaymentInstallmentHandler.List as-is, so the staff route's
-	// access rules carry over unchanged: the same salesPipelineRoles gate the
-	// staff /deals group applies (Production keys 403), and
-	// dealForSubResource's CanWrite check — a key acting as anyone but an
-	// Admin/Sales Manager (a Sales Rep or Marketing user) only sees schedules
-	// on Deals assigned to that user (or unassigned), unlike Prospect/Lead
-	// reads above.
+	// Deals — read-only, with their quotes, contracts, payments and payment
+	// schedules: what the expense system books costs against and what
+	// operations kicks a project off from. Reuses the staff handlers as-is,
+	// so their access rules carry over: salesPipelineRoles (Production keys
+	// 403), and the payment schedule's dealForSubResource CanWrite check (a
+	// Sales Rep/Marketing key only sees schedules on its own or unassigned
+	// Deals).
 	openDeals := open.Group("/deals", salesPipelineRoles)
-	openDeals.Get("/:dealId/payment-installments", paymentInstallmentH.List)
+	openDeals.Get("/", scope(models.ScopeDealsRead), dealH.List)
+	openDeals.Get("/:id", scope(models.ScopeDealsRead), dealH.Get)
+	openDeals.Get("/:dealId/quotes", scope(models.ScopeDealsRead), quoteH.List)
+	openDeals.Get("/:dealId/contracts", scope(models.ScopeDealsRead), contractH.List)
+	openDeals.Get("/:dealId/payments", scope(models.ScopePaymentsRead), paymentH.List)
+	openDeals.Get("/:dealId/payment-installments", scope(models.ScopePaymentsRead, models.ScopePaymentSchedulesRead), paymentInstallmentH.List)
+	open.Get("/quotes/:id", salesPipelineRoles, scope(models.ScopeDealsRead), quoteH.Get)
+
+	// Campaigns, Tasks, Activities, Attachments — no role gate, like their
+	// staff routes; ownership is checked per record inside the handlers.
+	openCampaigns := open.Group("/campaigns")
+	openCampaigns.Get("/", scope(models.ScopeCampaignsRead), campaignH.List)
+	openCampaigns.Post("/", scope(models.ScopeCampaignsWrite), idempotency, campaignH.Create)
+	openCampaigns.Post("/:id/tasks", scope(models.ScopeCampaignsWrite), scope(models.ScopeTasksWrite), idempotency, campaignH.BulkCreateTasks)
+	openCampaigns.Get("/:id/progress", scope(models.ScopeCampaignsRead), campaignH.Progress)
+
+	openTasks := open.Group("/tasks")
+	openTasks.Get("/", scope(models.ScopeTasksRead), taskH.List)
+	openTasks.Post("/", scope(models.ScopeTasksWrite), idempotency, taskH.Create)
+	openTasks.Patch("/:id/toggle", scope(models.ScopeTasksWrite), taskH.Toggle)
+	openTasks.Patch("/:id", scope(models.ScopeTasksWrite), taskH.Update)
+
+	openActivities := open.Group("/activities")
+	openActivities.Get("/", scope(models.ScopeActivitiesRead), activityH.List)
+	openActivities.Post("/", scope(models.ScopeActivitiesWrite), idempotency, activityH.Create)
+
+	open.Get("/attachments", scope(models.ScopeAttachmentsRead), attachmentH.List)
+
+	// Active staff (id, name, email, role) for mapping people across systems.
+	open.Get("/users", scope(models.ScopeUsersRead), userH.TeamMembers)
+
+	// Reports — the staff reports' own role gates (managerRoles, or
+	// salesPipelineRoles for Prospect-source conversion) plus reports:read.
+	openReports := open.Group("/reports", scope(models.ScopeReportsRead))
+	openReports.Get("/outstanding-balance", managerRoles, reportH.OutstandingBalance)
+	openReports.Get("/lead-source-conversion", managerRoles, reportH.LeadSourceConversion)
+	openReports.Get("/source-performance", managerRoles, reportH.SourcePerformance)
+	openReports.Get("/projects-at-risk", managerRoles, reportH.ProjectsAtRisk)
+	openReports.Get("/stalled-deals", managerRoles, reportH.StalledDeals)
+	openReports.Get("/win-loss-reasons", managerRoles, reportH.WinLossReasons)
+	openReports.Get("/prospect-source-conversion", salesPipelineRoles, reportH.ProspectSourceConversion)
+
+	// External id mappings — each integration's own ids for CRM records.
+	open.Get("/external-refs", scope(models.ScopeExternalRefsRead), externalRefH.List)
+	open.Put("/external-refs", scope(models.ScopeExternalRefsWrite), externalRefH.Upsert)
+	open.Delete("/external-refs/:id", scope(models.ScopeExternalRefsWrite), externalRefH.Delete)
 
 	authed := api.Group("", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db))
 
@@ -294,7 +367,6 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// bulk actions, Trash/Restore, exports, Company/Contact delete and merge,
 	// Deal reassign, tag writes and the /reports group.
 	adminOnly := middleware.RequireRoles(models.RoleAdmin)
-	managerRoles := middleware.RequireRoles(models.RoleAdmin, models.RoleSalesManager)
 
 	// Users — Admin only, except /team-members.
 	users := authed.Group("/users", adminOnly)
@@ -677,8 +749,24 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	apiKeys := authed.Group("/admin/api-keys", adminOnly)
 	apiKeys.Get("/", apiKeyH.List)
 	apiKeys.Post("/", apiKeyH.Create)
+	// Static before "/:id".
+	apiKeys.Get("/scopes", apiKeyH.Scopes)
 	apiKeys.Post("/:id/revoke", apiKeyH.Revoke)
+	apiKeys.Put("/:id/scopes", apiKeyH.UpdateScopes)
 	apiKeys.Get("/:id/logs", apiKeyH.Logs)
+
+	// Outbound webhooks — Admin-only, like API keys: tell the expense,
+	// marketing and operations systems about CRM changes as they happen.
+	webhookAdmin := authed.Group("/admin/webhooks", adminOnly)
+	webhookAdmin.Get("/", webhookH.List)
+	webhookAdmin.Post("/", webhookH.Create)
+	webhookAdmin.Get("/events", webhookH.Events)
+	webhookAdmin.Patch("/:id", webhookH.Update)
+	webhookAdmin.Delete("/:id", webhookH.Delete)
+	webhookAdmin.Post("/:id/rotate-secret", webhookH.RotateSecret)
+	webhookAdmin.Post("/:id/test", webhookH.Test)
+	webhookAdmin.Get("/:id/deliveries", webhookH.Deliveries)
+	webhookAdmin.Post("/:id/deliveries/:deliveryId/redeliver", webhookH.Redeliver)
 
 	// Dashboard
 	authed.Get("/dashboard/summary", dashboardH.Summary)

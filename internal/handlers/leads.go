@@ -13,6 +13,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 // validateExternalEmail rejects a syntactically invalid, non-empty email on
@@ -63,6 +64,10 @@ func (h *LeadHandler) List(c *fiber.Ctx) error {
 	query := h.DB.Model(&models.Lead{})
 
 	query, needsCompanyJoin, sortField := applyLeadLikeFilters(query, c, "leads", "converted_deal_id")
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "leads"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
@@ -287,6 +292,7 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to create lead")
 	}
 	h.rescoreCompanies(lead.ID, lead.CompanyID)
+	webhooks.Emit(h.DB, models.EventLeadCreated, lead)
 	return utils.Created(c, lead)
 }
 
@@ -535,6 +541,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if !utils.UintPtrEqual(oldCompanyID, lead.CompanyID) {
 		h.rescoreCompanies(lead.ID, oldCompanyID, lead.CompanyID)
 	}
+	webhooks.Emit(h.DB, models.EventLeadUpdated, lead)
 	return utils.OK(c, lead)
 }
 
@@ -614,6 +621,7 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	if rebalanced {
 		c.Set(LaneRebalancedHeader, "true")
 	}
+	webhooks.Emit(h.DB, models.EventLeadUpdated, lead)
 	return utils.OK(c, lead)
 }
 
@@ -874,5 +882,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to convert lead")
 	}
 
+	webhooks.Emit(h.DB, models.EventLeadConverted, fiber.Map{"lead_id": lead.ID, "deal": deal, "company": company, "contact": contact})
+	emitDealCreated(h.DB, deal)
 	return utils.OK(c, fiber.Map{"deal": deal, "company": company, "contact": contact})
 }

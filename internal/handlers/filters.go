@@ -125,6 +125,23 @@ func applyCompanyFilters(query *gorm.DB, c *fiber.Ctx) (*gorm.DB, error) {
 	return query, nil
 }
 
+// applyUpdatedSince narrows query to rows of table updated at or after
+// ?updated_since= (inclusive, RFC 3339 or YYYY-MM-DD, as Companies take it),
+// so a sync can pull only what changed since its last run. A bad value
+// writes the 422 and returns ok=false; no parameter is a no-op.
+func applyUpdatedSince(c *fiber.Ctx, query *gorm.DB, table string) (*gorm.DB, bool) {
+	v := c.Query("updated_since")
+	if v == "" {
+		return query, true
+	}
+	t, err := parseTimeBound(v)
+	if err != nil {
+		_ = updatedSinceInvalid(c)
+		return query, false
+	}
+	return query.Where(table+".updated_at >= ?", t), true
+}
+
 // applyContactFilters applies company_id/status/tag/search filters shared by
 // ContactHandler.List and ExportHandler.Contacts. Every column is qualified
 // with contacts.: sort=company_name joins companies (utils.
@@ -147,6 +164,21 @@ func applyContactFilters(query *gorm.DB, c *fiber.Ctx) *gorm.DB {
 	if v := c.Query("search"); v != "" {
 		like := utils.LikePattern(v)
 		query = query.Where("contacts.name ILIKE ? ESCAPE '\\' OR contacts.email ILIKE ? ESCAPE '\\'", like, like)
+	}
+	return consentFilter(query, c, "contacts")
+}
+
+// consentFilter applies ?marketing_consent=true|false|unknown (models.
+// ConsentFields): opted in, opted out, or never recorded. Anything else is
+// ignored, like the other boolean filters here.
+func consentFilter(query *gorm.DB, c *fiber.Ctx, table string) *gorm.DB {
+	switch c.Query("marketing_consent") {
+	case "true":
+		return query.Where(table + ".marketing_consent = true")
+	case "false":
+		return query.Where(table + ".marketing_consent = false")
+	case "unknown":
+		return query.Where(table + ".marketing_consent IS NULL")
 	}
 	return query
 }
@@ -359,6 +391,7 @@ func applyLeadLikeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConvertedC
 // filter — every other filter, for a per-status breakdown under the same
 // view (LeadHandler.StatusCounts).
 func applyLeadLikeScopeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConvertedColumn string) (*gorm.DB, bool, string) {
+	query = consentFilter(query, c, table)
 	if v := c.Query("source"); v != "" {
 		query = query.Where(table+".source = ?", v)
 	}
@@ -415,5 +448,5 @@ func applyLeadLikeSort(query *gorm.DB, c *fiber.Ctx, table string, needsCompanyJ
 		}
 		return query.Order("leads.score" + dir).Order("leads.last_engaged_at DESC NULLS LAST").Order("leads.id DESC")
 	}
-	return utils.ApplyTableSort(query, table, c.Query("sort"), map[string]bool{"created_at": true, "name": true, "position": true}, "-created_at")
+	return utils.ApplyTableSort(query, table, c.Query("sort"), map[string]bool{"created_at": true, "updated_at": true, "name": true, "position": true}, "-created_at")
 }

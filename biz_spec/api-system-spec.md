@@ -1141,40 +1141,95 @@ interface NotificationLogEntry {
 
 Rule owner (since 2026-09-27): a firing's Task and owner email go only to an **active** owner. A deactivated owner counts as no owner: with `owner_and_managers` the managers are still emailed and the firing is logged; with nobody at all to alert nothing is logged, so the rule fires for whoever the record is reassigned to.
 
-### 8.9 Open API (external integrations) — added 2026-09-11
+### 8.9 Open API (external integrations) — added 2026-09-11, widened 2026-12-02
 
-🟢 **Required now.** A separate, machine-to-machine credential (`X-API-Key`, not the staff Bearer-JWT flow §2) for external systems (marketing tools, another CRM, a data-sync job) that need to create/read/update `Company`/`Contact` without a staff login. Scope is deliberately narrow: Create/Read/Update only, and only these two resources — no Delete/Trash/Restore/bulk endpoints, and no other resource is exposed this way. **See [`docs/OPEN_API_GUIDE.md`](../docs/OPEN_API_GUIDE.md) for the integrator-facing user manual** (getting a key, request/response examples, error codes, curl walkthrough, the Update full-replace field gotchas) — this section stays the terse contract reference.
+🟢 **Required now.** A separate, machine-to-machine credential (`X-API-Key`, not the staff Bearer-JWT flow §2) for the systems this CRM feeds — the expense system, the marketing system and operations' project tracker (see [`docs/OPEN_API_USE_CASES.md`](../docs/OPEN_API_USE_CASES.md)). **[`docs/OPEN_API_GUIDE.md`](../docs/OPEN_API_GUIDE.md) is the integrator-facing manual**; this section stays the terse contract reference. There is still no Delete/Trash/Restore/bulk endpoint on any CRM record.
 
 ```ts
 interface APIKey {
   id: number
-  name: string             // free text, e.g. "Zapier — Marketing sync"
+  name: string             // free text, e.g. "Expense system"
   key_prefix: string       // first 14 chars of the raw key, for telling keys apart in the list UI
   owner_user_id: number    // an existing, active User this key acts AS
   is_active: boolean
   last_used_at: string | null
   revoked_at: string | null
   revoked_by: number | null
+  scopes: string[] | null  // null = the legacy set (keys issued before 2026-12-02)
   created_at: string
 }
 ```
 
-Every key **acts as** its `owner_user_id`: `RequireAPIKey` populates the exact same request context (`user_id`/`role`) a normal Bearer-JWT request from that staff member would, so `/open/*` calls attribute `created_by`/`updated_by` to a real User and would honor any future role gate the same way. There's no separate "service account" role — pick (or create) the staff User whose identity the integration should act under.
+**Two gates on every `/open` route.** (1) The key's **scopes** — `<resource>:read` for list/get, `<resource>:write` for create/update/status/convert (`403` "This API key lacks the … scope"). (2) The owner's **role**, the same gate the matching staff route has: a key acts as its `owner_user_id` (`RequireAPIKey` sets the same `user_id`/`role` a Bearer-JWT request would), so a scope never grants more than that user could do in the staff app (e.g. a Production-owned key still gets `403` on Companies/Contacts/Prospects/Leads/Deals, and `/open/reports/*` other than prospect-source conversion need an Admin/Sales Manager owner). One known exception: `POST /open/products` and `PATCH /open/products/:id` carry no role gate (staff catalog writes are Admin-only), so `products:write` is the only control there.
+
+Scopes: `companies`, `contacts`, `projects`, `products`, `prospects`, `leads`, `campaigns`, `tasks`, `activities`, `customer_products`, `external_refs` (each `:read`/`:write`); `deals:read` (deals, quotes, contracts), `payments:read` (payments and installments), `payment_schedules:read` (installments only), `attachments:read`, `users:read`, `reports:read`. **Legacy set** (`scopes: null`): companies/contacts/projects/products/prospects/leads read+write and `payment_schedules:read` — exactly the pre-scope Open API. **Presets** (`expense`, `marketing`, `operations`, `legacy`) expand to the lists in `models.APIKeyScopePresets`.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` / `POST` | `/admin/api-keys` | Admin | List every key's metadata (never the raw secret or its hash) / create one. `POST` body: `{ name, owner_user_id }`. The response's `data.key` is the **only time** the raw key is ever returned — only its sha256 hash is persisted, same principle as a password hash. |
-| `POST` | `/admin/api-keys/:id/revoke` | Admin | Deactivates a key immediately (`is_active: false`, `revoked_at`/`revoked_by` set) rather than deleting the row, preserving who created/revoked it. A revoked key is rejected by every `/open/*` call within 30s at the latest (`RequireAPIKey`'s cross-instance cache TTL). |
+| `GET` / `POST` | `/admin/api-keys` | Admin | List keys (never the secret or its hash) / create one. `POST` body: `{ name, owner_user_id, preset?, scopes? }` — `scopes` adds to `preset`; neither = legacy set. `422` for an unknown preset/scope. `data.key` is the **only time** the raw key is returned. |
+| `GET` | `/admin/api-keys/scopes` | Admin | `{ scopes, presets }` — what can be granted. |
+| `PUT` | `/admin/api-keys/:id/scopes` | Admin | Replace a key's scopes: `{ preset?, scopes? }`. Effective at once on this instance, within 30s elsewhere. |
+| `POST` | `/admin/api-keys/:id/revoke` | Admin | Deactivates a key (row kept). Rejected by every `/open/*` call within 30s at the latest. |
+| `GET` | `/admin/api-keys/:id/logs` | Admin | The key's `POST`/`PUT`/`PATCH`/`DELETE` history on `/open/*`. |
 
-| Method | Path | Auth | Description |
+| Method | Path | Scope | Description |
 |---|---|---|---|
-| `GET` / `POST` | `/open/companies` | `X-API-Key` | List / create a `Company` (§4) — identical validation and shape to the staff-facing `/companies` endpoint. |
-| `GET` / `PUT` | `/open/companies/:id` | `X-API-Key` | Read / update a `Company`. |
-| `GET` / `POST` | `/open/contacts` | `X-API-Key` | List / create a `Contact` (§5) — identical validation and shape to the staff-facing `/contacts` endpoint. |
-| `GET` / `PUT` | `/open/contacts/:id` | `X-API-Key` | Read / update a `Contact`. |
-| `GET` | `/open/deals/:dealId/payment-installments` | `X-API-Key` | **Added 2026-09-25.** Read-only `InstallmentStatus[]` for a Deal (§7.5a) — the same handler as the staff route, so the same rules apply: Admin/Sales Rep/Sales Manager/Marketing owners only (Production `403`), and `dealForSubResource`'s `CanWrite` check (a key owned by a Sales Rep or Marketing user only reads Deals assigned to that user, or unassigned — `403` otherwise; Admin/Sales Manager keys read every Deal). No other Deal route is exposed. |
+| `GET` | `/open/me` | — | The key's id, name, prefix, owner, owner role and scopes. |
+| `GET` | `/open/options` | — | Active option values: industries, company sizes, revenue sizes, job titles, Lead/Prospect sources, Prospect and Deal stages (board order), product categories, active tags; fixed project statuses, task priorities, campaign types, lead event types. |
+| `GET` / `POST`, `GET` / `PUT :id` | `/open/companies` | companies | As staff `/companies` (§4). |
+| `GET` | `/open/companies/:companyId/products` | customer_products:read | The Company's CustomerProduct links (§8.2). |
+| `PATCH` | `/open/customer-products/:id` | customer_products:write | As staff `PATCH /customer-products/:id`. |
+| `GET` / `POST`, `GET` / `PUT :id` | `/open/contacts` | contacts | As staff `/contacts` (§5). |
+| `PUT` | `/open/contacts/:id/consent` | contacts:write | Marketing consent (below). |
+| `GET` / `POST`, `GET` / `PATCH :id` | `/open/projects` | projects | As staff `/projects` (§8.3); create takes `company_id` in the body. |
+| `GET` / `POST`, `GET` / `PATCH :id` | `/open/products` | products | As staff `/products` (§8.2). |
+| `GET` / `POST`, `GET` / `PUT :id` | `/open/prospects` | prospects | As staff `/prospects`. |
+| `PATCH` | `/open/prospects/:id/status` | prospects:write | As staff. |
+| `POST` | `/open/prospects/:id/convert` | prospects:write + leads:write | As staff; consent is copied to the Lead. |
+| `PUT` | `/open/prospects/:id/consent` | prospects:write | Marketing consent. |
+| `GET` / `POST`, `GET` / `PUT :id` | `/open/leads` | leads | As staff `/leads` (§3). |
+| `GET` | `/open/leads/scoring-model`, `/open/leads/:id/score-breakdown` | leads:read | As staff. |
+| `PATCH` | `/open/leads/:id/status` | leads:write | As staff. |
+| `POST` | `/open/leads/:id/events` | leads:write | Record a scoring signal (§8.8). |
+| `PUT` | `/open/leads/:id/consent` | leads:write | Marketing consent. |
+| `GET` | `/open/deals`, `/open/deals/:id` | deals:read | Read-only, as staff `/deals` (§7). |
+| `GET` | `/open/deals/:dealId/quotes`, `/open/deals/:dealId/contracts`, `/open/quotes/:id` | deals:read | As staff. |
+| `GET` | `/open/deals/:dealId/payments` | payments:read | As staff (§7.5). |
+| `GET` | `/open/deals/:dealId/payment-installments` | payments:read or payment_schedules:read | As staff (§7.5a), including its `CanWrite` scoping for Sales Rep/Marketing owners. |
+| `GET` / `POST` | `/open/campaigns` | campaigns | List / create. |
+| `POST` | `/open/campaigns/:id/tasks` | campaigns:write + tasks:write | One Task per target. |
+| `GET` | `/open/campaigns/:id/progress` | campaigns:read | As staff. |
+| `GET` / `POST` | `/open/tasks` | tasks | As staff `/tasks`. |
+| `PATCH` | `/open/tasks/:id`, `/open/tasks/:id/toggle` | tasks:write | As staff. |
+| `GET` / `POST` | `/open/activities` | activities | As staff `/activities`. |
+| `GET` | `/open/attachments` | attachments:read | As staff (requires `related_type` + `related_id`). |
+| `GET` | `/open/users` | users:read | Active staff: id, name, email, role. |
+| `GET` | `/open/reports/{outstanding-balance, lead-source-conversion, source-performance, projects-at-risk, stalled-deals, win-loss-reasons}` | reports:read | As staff `/reports/*` (§8.4); Admin/Sales Manager owner only. |
+| `GET` | `/open/reports/prospect-source-conversion` | reports:read | Any sales-pipeline owner. |
+| `GET` / `PUT` | `/open/external-refs` | external_refs | External id mappings (below). |
+| `DELETE` | `/open/external-refs/:id` | external_refs:write | Removes the mapping only. |
 
-Rate-limited per key (not per source IP, unlike the login endpoint's limiter — many integration calls legitimately share one egress IP): 300 requests/minute, `429 TOO_MANY_REQUESTS` past that.
+**`updated_since`.** Every `/open` list of Companies, Contacts, Projects, Products, Prospects, Leads, Deals, Campaigns, Tasks and Activities takes `?updated_since=` (inclusive, RFC 3339 or `YYYY-MM-DD`; `422` otherwise), and each of those except Campaigns and Activities also sorts by `updated_at`.
+
+**External refs** (`models.ExternalRef`): `{ id, system, resource_type, resource_id, external_id, api_key_id, created_at, updated_at }`. `system` is the caller's own name (`^[a-z0-9][a-z0-9_-]{0,39}$`, lowercased); `resource_type` one of company, contact, project, product, prospect, lead, deal, quote, contract, payment, task, campaign. `PUT` upserts on `(system, resource_type, resource_id)`; `409` if `external_id` already maps to another record of that type in that system; `404` if the record doesn't exist; `403` without the record type's `:read` scope. `GET` filters on all four fields and only returns types the key can read.
+
+**Marketing consent** (on Contact, Prospect, Lead): `marketing_consent: boolean | null` (null = never recorded), `consent_updated_at`, `consent_source`, `unsubscribed_at`. Set only through `PUT …/:id/consent` with `{ marketing_consent: boolean, source?: string (≤100) }` — `unsubscribed_at` is set when false and cleared when true; the records' own `PUT` keeps the stored values. Not subject to the Lead/Prospect `CanWrite` ownership rule (an opt-out must be recordable whoever owns the record). Lists filter with `?marketing_consent=true|false|unknown`.
+
+**Outbound webhooks** (Admin, staff JWT):
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` / `POST` | `/admin/webhooks` | List / create `{ name, url, events[] }` (`events` from `GET /admin/webhooks/events`, or `["*"]`). `url` must be https unless `WEBHOOK_ALLOW_PRIVATE_URLS=true` (default only in development). The response's `secret` is shown only here and on rotate. |
+| `GET` | `/admin/webhooks/events` | Event names. |
+| `PATCH` / `DELETE` | `/admin/webhooks/:id` | Partial update (name, url, events, is_active) / delete with its delivery history. |
+| `POST` | `/admin/webhooks/:id/rotate-secret` | New secret, returned once. |
+| `POST` | `/admin/webhooks/:id/test` | Queue a `webhook.ping` (`202`). |
+| `GET` | `/admin/webhooks/:id/deliveries` | Paginated; `?status=pending\|delivered\|failed`, `?event=`. |
+| `POST` | `/admin/webhooks/:id/deliveries/:deliveryId/redeliver` | Re-queue with fresh attempts (`202`). |
+
+Events: `company.created/updated`, `contact.created/updated`, `prospect.created/updated/converted`, `lead.created/updated/converted`, `deal.created/updated/stage_changed/won/lost`, `contract.created/updated`, `payment.created/updated/deleted`, `project.created/updated`, `task.created/updated/completed`, `campaign.created`, `webhook.ping` — fired by staff and Open API writes alike. Delivery: `POST` of `{ id, event, occurred_at, data }` with headers `X-Webhook-Id` (same for every subscription's copy of one event), `X-Webhook-Event`, `X-Webhook-Timestamp` (unix seconds) and `X-Webhook-Signature: sha256=<hex HMAC-SHA256(secret, timestamp + "." + body)>`. A 2xx within 10s is success; otherwise retried after 1m, 5m, 15m, 1h, 3h, 6h, 12h, 24h, then `failed`. Redirects aren't followed; outside development, URLs resolving to loopback/private/link-local/CGNAT addresses are refused at connect time. Deliveries are queued in `webhook_deliveries` and sent by `notifier.StartWebhookDelivery` every 5s (safe on several replicas: `FOR UPDATE SKIP LOCKED`).
+
+Rate-limited per key: 300 requests/minute, `429 TOO_MANY_REQUESTS` past that.
 
 ---
 

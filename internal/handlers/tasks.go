@@ -10,6 +10,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
+	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
 type TaskHandler struct {
@@ -31,12 +32,16 @@ func (h *TaskHandler) List(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.ValidationError(c, "due_from/due_before must be an RFC 3339 timestamp or YYYY-MM-DD date", map[string][]string{"due_date": {"invalid"}})
 	}
+	var ok bool
+	if query, ok = applyUpdatedSince(c, query, "tasks"); !ok {
+		return nil
+	}
 
 	var total int64
 	query.Count(&total)
 
 	var tasks []models.Task
-	query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "due_date": true, "title": true}, "-created_at")
+	query = utils.ApplySort(query, c.Query("sort"), map[string]bool{"created_at": true, "updated_at": true, "due_date": true, "title": true}, "-created_at")
 	if err := query.Limit(perPage).Offset(offset).Find(&tasks).Error; err != nil {
 		return utils.Internal(c, "Failed to list tasks")
 	}
@@ -88,6 +93,7 @@ func (h *TaskHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&task).Error; err != nil {
 		return utils.Internal(c, "Failed to create task")
 	}
+	webhooks.Emit(h.DB, models.EventTaskCreated, task)
 	return utils.Created(c, task)
 }
 
@@ -138,6 +144,7 @@ func (h *TaskHandler) Update(c *fiber.Ctx) error {
 	if err := h.DB.Save(&task).Error; err != nil {
 		return utils.Internal(c, "Failed to update task")
 	}
+	webhooks.Emit(h.DB, models.EventTaskUpdated, task)
 	return utils.OK(c, task)
 }
 
@@ -158,6 +165,10 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 	}
 	if err := h.DB.Save(&task).Error; err != nil {
 		return utils.Internal(c, "Failed to toggle task")
+	}
+	webhooks.Emit(h.DB, models.EventTaskUpdated, task)
+	if task.Status == models.TaskStatusDone {
+		webhooks.Emit(h.DB, models.EventTaskCompleted, task)
 	}
 	return utils.OK(c, task)
 }

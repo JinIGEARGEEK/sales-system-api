@@ -130,6 +130,8 @@ func main() {
 	notifier.StartWeeklyDigest(ctx, db, cfg)
 	// Lead score refresh — Recency decays daily; see internal/notifier/lead_scores.go.
 	notifier.StartLeadScoreRefresh(ctx, db)
+	// Outbound webhooks — see internal/webhooks and internal/notifier/webhooks.go.
+	notifier.StartWebhookDelivery(ctx, db, cfg)
 
 	listenErr := make(chan error, 1)
 	go func() { listenErr <- app.Listen(":" + cfg.Port) }()

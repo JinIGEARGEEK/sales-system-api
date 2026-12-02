@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -31,6 +32,7 @@ type apiKeyState struct {
 	ownerUserID uint
 	ownerRole   models.Role
 	valid       bool // key active AND owner active
+	scopes      map[string]bool
 	expiresAt   time.Time
 }
 
@@ -111,9 +113,10 @@ func RequireAPIKey(db *gorm.DB) fiber.Handler {
 				IsActive    bool
 				OwnerActive bool
 				OwnerRole   models.Role
+				Scopes      pq.StringArray `gorm:"type:text[]"`
 			}
 			err := db.Table("api_keys").
-				Select("api_keys.id, api_keys.owner_user_id, api_keys.is_active, users.is_active as owner_active, users.role as owner_role").
+				Select("api_keys.id, api_keys.owner_user_id, api_keys.is_active, api_keys.scopes, users.is_active as owner_active, users.role as owner_role").
 				Joins("JOIN users ON users.id = api_keys.owner_user_id").
 				Where("api_keys.key_hash = ?", hash).
 				Take(&row).Error
@@ -125,6 +128,7 @@ func RequireAPIKey(db *gorm.DB) fiber.Handler {
 				ownerUserID: row.OwnerUserID,
 				ownerRole:   row.OwnerRole,
 				valid:       row.IsActive && row.OwnerActive,
+				scopes:      scopeSet(models.APIKey{Scopes: row.Scopes}.EffectiveScopes()),
 			}
 			apiKeyCacheSet(hash, state)
 
@@ -150,6 +154,48 @@ func RequireAPIKey(db *gorm.DB) fiber.Handler {
 		c.Locals(LocalUserID, state.ownerUserID)
 		c.Locals(LocalRole, state.ownerRole)
 		c.Locals(LocalAPIKeyID, state.keyID)
+		c.Locals(localAPIKeyScopes, state.scopes)
 		return c.Next()
+	}
+}
+
+const localAPIKeyScopes = "api_key_scopes"
+
+func scopeSet(scopes []string) map[string]bool {
+	set := make(map[string]bool, len(scopes))
+	for _, s := range scopes {
+		set[s] = true
+	}
+	return set
+}
+
+// HasScope reports whether the request's API key holds scope. A request that
+// didn't come through RequireAPIKey (a staff JWT request) has no scopes and
+// gets false; scope checks are only wired on the /open group.
+func HasScope(c *fiber.Ctx, scope string) bool {
+	set, _ := c.Locals(localAPIKeyScopes).(map[string]bool)
+	return set[scope]
+}
+
+// CurrentAPIKeyScopes lists the request's API-key scopes, sorted.
+func CurrentAPIKeyScopes(c *fiber.Ctx) []string {
+	set, _ := c.Locals(localAPIKeyScopes).(map[string]bool)
+	out := make([]string, 0, len(set))
+	for s := range set {
+		out = append(out, s)
+	}
+	return models.NormalizeScopes(out)
+}
+
+// RequireScope 403s an /open request whose key holds none of scopes. Runs
+// after RequireAPIKey and alongside (not instead of) the owner's role gate.
+func RequireScope(scopes ...string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		for _, s := range scopes {
+			if HasScope(c, s) {
+				return c.Next()
+			}
+		}
+		return utils.Forbidden(c, "This API key lacks the "+scopes[0]+" scope")
 	}
 }
