@@ -539,8 +539,11 @@ interface Activity {
   related_id: number
   created_by: string
   created_at: string
+  mentioned_user_ids: number[] | null   // added 2026-12-02 (FR-CRM-034) — teammates the notes @mention, each notified in-app (§7.8)
 }
 ```
+
+**@mentions (added 2026-12-02, `FR-CRM-034`).** The note keeps plain readable text — `@First Last`, the teammate's `name` exactly as `GET /team-members` gives it — and `POST /activities` takes the picked users' ids alongside it as `mentioned_user_ids: number[]` (optional). An id counts only if its user is active, isn't the author, and `@<their name>` (case-insensitive, no word-boundary check so Thai text that runs straight on still matches) is still in `notes`; others are dropped silently (no `422` — a teammate deactivated mid-typing shouldn't block the save), duplicates collapse, at most 50 are looked up. Each one kept gets a `mention` notification (§7.8) in the same transaction as the activity, and the activity's `mentioned_user_ids` records exactly those. Why ids + text rather than a `@[Name](user:ID)` token: the ids say who without parsing names that repeat or contain spaces, while the notes stay readable everywhere they already go (CSV, Open API, webhooks, older clients). `POST /open/activities` accepts the same field.
 
 | Method | Path | Status | Description |
 |---|---|---|---|
@@ -725,6 +728,8 @@ interface Task {
   status: TaskStatus
   assigned_to: number | null
   campaign_id: number | null   // added — optional link to a Campaign (§7.7); null for ordinary, ungrouped Tasks
+  notified_at: string | null           // when the due reminder went out (read-only; cleared by a due_date change)
+  overdue_notified_at: string | null   // added 2026-12-02 — when the one overdue reminder went out (read-only)
   created_at: string
 }
 ```
@@ -738,7 +743,7 @@ interface Task {
 | `PATCH` | `/tasks/bulk-mark-done` | 🟢 | Body: `{ ids: number[] }`. `FR-CRM-032`'s bulk mark-done on the all-tasks page. Unlike Deal/Lead bulk endpoints (Admin/Sales-Manager only), this is open to every authenticated role — ownership is enforced per row (the same `assigned_to`-or-unassigned rule `PATCH /tasks/:id/toggle` uses), since a Sales Rep bulk-clearing their own backlog is the primary use case. A forbidden row rolls back the whole call — no partial apply. |
 | `PATCH` | `/tasks/bulk-reassign` | 🟢 | Body: `{ ids: number[], assigned_to: number \| null }`. Same per-row ownership rule as above, checked against both the new assignee (once, up front) and each task's current assignee (per row) — a Sales Rep may bulk-reassign their own tasks to themselves/unassigned, not to a different rep. A non-null `assigned_to` must pass the same active sales-role check as Create (`422` on `assigned_to`). |
 | `DELETE` | `/tasks/:id` | 🟢 | Hard delete (Tasks have no Trash). Same ownership rule as toggle (`403`). |
-| — | *(reminder notifications)* | 🔜 | `FR-CRM-032`'s "notification on due" — no delivery mechanism (email/push) exists in the frontend; needs a scheduled job + `/6` integrations, out of scope for this v1 endpoint list. |
+| — | *(reminder notifications)* | 🟢 | `FR-CRM-032`'s "notification on due" — **in-app since 2026-12-02** (§7.8). The 15-minute notifier pass (`internal/notifier/task_reminders.go`) claims each pending task once its `due_date` passes (conditional `UPDATE` of `notified_at`, at most once across instances) and, in the same transaction, writes a `task_due` notification for its active assignee; an email follows only when SMTP is configured. A task still pending 24 h after its due date gets one `task_overdue` notification, claimed the same way on the new `overdue_notified_at`. A workflow rule's alert Task (§8.8) gets its `task_due` notification when the rule creates it. `PATCH /tasks/:id` with a different `due_date` (a snooze) clears both stamps, so the reminders fire again for the new date. Tasks already past due when the column was added were stamped at migration, so no backlog fires. |
 
 **Task owners are sales-role users.** Production can't be given a Task: §1.7 limits it to Project `status`/`production_reference`, the frontend shows Production no Task lists, and moving a user to Production already hands their pending Tasks to a `reassign_to` user (§2 `PUT /users/:id`). So task `assigned_to` uses the same `validateAssignee` rule as Deals/Leads/Prospects rather than a looser "any active user" check. `FOCUSABLE_ROLES` in the frontend is the Admin's view-as switcher, not a list of task owners. Existing Tasks already owned by a Production or inactive user are left alone; they can still be edited and toggled.
 
@@ -773,6 +778,46 @@ interface CampaignProgress {
 | `GET` | `/campaigns/:id/progress` | 🟢 | Returns `CampaignProgress`. `converted` reuses the same `has_won_deal` EXISTS-subquery shape `GET /companies`'s `has_won_deal` filter uses (`applyCompanyFilters`, see the Companies section above), scoped to `deals.created_at >= campaign.created_at` — one EXISTS clause per `related_type` (Company Tasks match `deals.company_id` directly; Lead/Contact Tasks match through their own `company_id`), counted as one `DISTINCT` over `related_type || ':' || related_id` since Postgres has no native multi-column `COUNT(DISTINCT a, b)`. |
 
 Not role-gated (`/campaigns` group), same as `/tasks` above and for the same reason — ownership is enforced per-assignee inside `BulkCreateTasks` rather than restricting who may launch a campaign, since this is meant to be self-serve for both Sales and Marketing.
+
+### 7.8 In-app notifications (`FR-CRM-032`, `FR-CRM-034`) — added 2026-12-02
+
+The company runs without SMTP, so anything alert-like reaches people in the app. A `Notification` (`internal/models/notification.go`, table `notifications`) is one alert for **one recipient**, with its own read state — the top-bar bell. It complements, not replaces, the workflow-rule `NotificationLog` (§8.8, the dashboard's Recent Alerts), which records that a rule fired for an entity and has no recipient.
+
+```ts
+type NotificationKind = 'task_due' | 'task_overdue' | 'mention'
+
+interface Notification {
+  id: number
+  user_id: number              // the recipient (always the caller)
+  kind: NotificationKind
+  task_id: number | null       // task_due / task_overdue
+  activity_id: number | null   // mention
+  actor_id: number | null      // the mentioning user; null for task reminders
+  title: string                // Task title / Activity subject when it fired
+  body: string                 // mention: the first 140 characters of the notes; '' otherwise
+  read_at: string | null
+  created_at: string
+  // Resolved when listing, from the Task/Activity as it is now (so a merge
+  // that re-points it is followed):
+  related_type: ActivityRelatedType | ''   // the CRM record to open
+  related_id: number                       // 0 if the source has no record
+  related_name: string                     // Deal title / Contact, Company, Prospect, Lead name
+  actor_name: string                       // "First Last"; '' for task reminders
+  task_status?: TaskStatus                 // task_* only
+  due_date?: string                        // task_* only — the task's current due date
+}
+```
+
+Who gets what: `task_due` — a pending Task's active assignee when its `due_date` passes, or when a workflow rule creates an alert Task for them (§7.6 reminder row); `task_overdue` — the same assignee once more if the Task is still pending 24 h after its due date; `mention` — each teammate a new Activity's notes @mention (§7.2). A notification whose Task or Activity has been deleted is no longer listed or counted.
+
+| Method | Path | Status | Description |
+|---|---|---|---|
+| `GET` | `/notifications` | 🟢 | The caller's notifications, newest first, paginated (§1.4 envelope). `unread=true` narrows to unread. Any authenticated role. |
+| `GET` | `/notifications/unread-count` | 🟢 | `{ data: { count } }` — the bell's badge, cheap enough to poll (the frontend polls every 60 s while the tab is visible). |
+| `PATCH` | `/notifications/:id/read` | 🟢 | Marks one read and returns it (row shape above). Idempotent — an already-read one keeps its first `read_at`. Another user's id (or an unknown one) is a `404`. |
+| `PATCH` | `/notifications/read-all` | 🟢 | Marks all the caller's unread notifications read — `{ data: { updated } }`. |
+
+Not on the Open API (`/open`): notifications belong to a person, not an integration.
 
 ---
 

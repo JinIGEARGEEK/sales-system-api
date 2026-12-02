@@ -79,6 +79,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadEventH := handlers.NewLeadEventHandler(db)
 	notificationRuleH := handlers.NewNotificationRuleHandler(db)
 	notificationLogH := handlers.NewNotificationLogHandler(db)
+	notificationH := handlers.NewNotificationHandler(db)
 	settingsH := handlers.NewSettingsHandler(db, cfg)
 	salesTargetH := handlers.NewSalesTargetHandler(db)
 	apiKeyH := handlers.NewAPIKeyHandler(db)
@@ -717,6 +718,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Recent rule firings, in-app — any authenticated role; per-row CanWrite
 	// scoping happens inside the handler, not via adminOnly/RequireRoles.
 	authed.Get("/notification-log", notificationLogH.List)
+
+	// The caller's own in-app notifications (top-bar bell): task due/overdue
+	// reminders and @mentions — any authenticated role, every route acts on
+	// the caller's rows only. read-all before /:id/read so it isn't an id.
+	notifications := authed.Group("/notifications")
+	notifications.Get("/", notificationH.List)
+	notifications.Get("/unread-count", notificationH.UnreadCount)
+	notifications.Patch("/read-all", notificationH.MarkAllRead)
+	notifications.Patch("/:id/read", notificationH.MarkRead)
 
 	// App settings (e.g. quarterly sales quota) — Admin-only to configure,
 	// FR-CRM-058. Get is opened to salesPipelineRoles (not adminOnly) so a

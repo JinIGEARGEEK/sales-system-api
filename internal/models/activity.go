@@ -1,5 +1,7 @@
 package models
 
+import "github.com/lib/pq"
+
 type ActivityType string
 
 const (
@@ -66,6 +68,10 @@ type Activity struct {
 	RelatedID   uint                `gorm:"index:idx_activities_related,priority:2" json:"related_id"`
 	CreatedByID uint                `json:"-"`
 	CreatedBy   string              `gorm:"-" json:"created_by"`
+	// MentionedUserIDs — the teammates this note @mentions (FR-CRM-034),
+	// as accepted by ActivityHandler.Create (handlers/mentions.go): each was
+	// notified in-app. The note itself keeps the readable "@First Last".
+	MentionedUserIDs pq.Int64Array `gorm:"type:bigint[]" json:"mentioned_user_ids"`
 }
 
 func (Activity) TableName() string { return "activities" }

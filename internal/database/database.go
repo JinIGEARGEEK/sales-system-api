@@ -130,6 +130,10 @@ func AutoMigrate(db *gorm.DB) error {
 	// Ready" was stored only as classification "sql" (the score could never
 	// produce "sql" then). Checked before AutoMigrate adds the column.
 	backfillSalesReady := db.Migrator().HasTable(&models.Lead{}) && !db.Migrator().HasColumn(&models.Lead{}, "sales_ready")
+	// One-time: Task.OverdueNotifiedAt arrived with in-app notifications
+	// (2026-12-02). Tasks already past due then are stamped as reminded, so
+	// the first notifier pass doesn't drop the whole backlog on everyone.
+	backfillOverdueNotified := db.Migrator().HasTable(&models.Task{}) && !db.Migrator().HasColumn(&models.Task{}, "overdue_notified_at")
 
 	if err := db.AutoMigrate(
 		&models.User{},
@@ -164,6 +168,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.LeadEvent{},
 		&models.NotificationRule{},
 		&models.NotificationLog{},
+		&models.Notification{},
 		&models.AppSettings{},
 		&models.SalesTarget{},
 		&models.DocumentSequence{},
@@ -182,6 +187,11 @@ func AutoMigrate(db *gorm.DB) error {
 	if backfillSalesReady {
 		if err := db.Exec("UPDATE leads SET sales_ready = true WHERE classification = 'sql'").Error; err != nil {
 			return fmt.Errorf("backfill leads.sales_ready: %w", err)
+		}
+	}
+	if backfillOverdueNotified {
+		if err := db.Exec("UPDATE tasks SET overdue_notified_at = now() WHERE status = 'pending' AND due_date <= now()").Error; err != nil {
+			return fmt.Errorf("backfill tasks.overdue_notified_at: %w", err)
 		}
 	}
 
