@@ -181,6 +181,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.ExternalRef{},
 		&models.WebhookSubscription{},
 		&models.WebhookDelivery{},
+		&models.CustomFieldDefinition{},
 	); err != nil {
 		return err
 	}

@@ -315,6 +315,10 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityDeal, nil, true)
+	if err != nil {
+		return nil
+	}
 
 	deal := models.Deal{
 		CompanyID: form.CompanyID, ContactID: form.ContactID, Title: form.Title, Value: form.Value,
@@ -323,6 +327,7 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
 		Probability: form.Probability, LostReason: form.LostReason,
 		ForecastCategory: form.ForecastCategory,
+		CustomFields:     customFields,
 	}
 	// The default stage is never Won/Lost, matching an empty stage's flags.
 	if deal.Stage == "" {
@@ -461,6 +466,11 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	if err := validateStageAndChannel(c, h.DB, form, to, form.Channel != deal.Channel); err != nil {
 		return nil
 	}
+	// Omitted custom_fields keeps the stored values (custom_field_values.go).
+	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityDeal, deal.CustomFields, false)
+	if err != nil {
+		return nil
+	}
 	unwinReason, forcedUnwin, err := guardLeavingWon(c, h.DB, &deal, status == models.DealStatusWon)
 	if err != nil {
 		return nil
@@ -484,6 +494,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	deal.BusinessUnit, deal.BusinessUnitItem = form.BusinessUnit, form.BusinessUnitItem
 	deal.Probability, deal.LostReason = form.Probability, form.LostReason
 	deal.ForecastCategory = form.ForecastCategory
+	deal.CustomFields = customFields
 	if clearLostReason {
 		deal.LostReason = nil
 	}

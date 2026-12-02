@@ -313,6 +313,10 @@ definitions:
         type: string
       created_by:
         type: integer
+      custom_fields:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues'
+        description: CustomFields — Admin-defined custom field values; see Deal.CustomFields.
       deleted_at:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
@@ -381,6 +385,10 @@ definitions:
         type: string
       created_by:
         type: integer
+      custom_fields:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues'
+        description: CustomFields — Admin-defined custom field values; see Deal.CustomFields.
       deleted_at:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
@@ -474,6 +482,76 @@ definitions:
     - ContractStatusSent
     - ContractStatusSigned
     - ContractStatusExpired
+  github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      entity:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity'
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      key:
+        description: |-
+          Key is the record's custom_fields map key: lowercase letters, digits
+          and underscores, starting with a letter, unique per Entity.
+        type: string
+      label:
+        type: string
+      options:
+        description: |-
+          Options are a select field's choices, in display order (empty for
+          every other type).
+        items:
+          type: string
+        type: array
+      required:
+        type: boolean
+      sort_order:
+        type: integer
+      type:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldType'
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity:
+    enum:
+    - deal
+    - company
+    - contact
+    type: string
+    x-enum-varnames:
+    - CustomFieldEntityDeal
+    - CustomFieldEntityCompany
+    - CustomFieldEntityContact
+  github_com_igeargeek_sales-system-api_internal_models.CustomFieldType:
+    enum:
+    - text
+    - long_text
+    - number
+    - date
+    - select
+    - checkbox
+    type: string
+    x-enum-varnames:
+    - CustomFieldTypeText
+    - CustomFieldTypeLongText
+    - CustomFieldTypeNumber
+    - CustomFieldTypeDate
+    - CustomFieldTypeSelect
+    - CustomFieldTypeCheckbox
+  github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues:
+    additionalProperties: true
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.CustomerProduct:
     properties:
       billing_cycle:
@@ -549,6 +627,13 @@ definitions:
         type: string
       created_by:
         type: integer
+      custom_fields:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues'
+        description: |-
+          CustomFields holds Admin-defined custom field values (FR-CRM-081,
+          custom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id
+          keeps it when the body omits custom_fields (handlers.resolveCustomFields).
       deleted_at:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
@@ -2114,6 +2199,27 @@ definitions:
       deal:
         $ref: '#/definitions/internal_handlers.dealFields'
     type: object
+  internal_handlers.customFieldForm:
+    properties:
+      entity:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldEntity'
+      is_active:
+        type: boolean
+      key:
+        type: string
+      label:
+        type: string
+      options:
+        items:
+          type: string
+        type: array
+      required:
+        type: boolean
+      sort_order:
+        type: integer
+      type:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldType'
+    type: object
   internal_handlers.customerProductForm:
     properties:
       billing_cycle:
@@ -2211,6 +2317,13 @@ definitions:
         type: string
       created_by:
         type: integer
+      custom_fields:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues'
+        description: |-
+          CustomFields holds Admin-defined custom field values (FR-CRM-081,
+          custom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id
+          keeps it when the body omits custom_fields (handlers.resolveCustomFields).
       deleted_at:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
@@ -3626,6 +3739,138 @@ paths:
       summary: Update a company size
       tags:
       - admin/company-sizes
+  /admin/custom-fields:
+    get:
+      description: Every custom field definition (active and inactive), ordered by
+        entity, sort_order, id. ?entity=deal|company|contact narrows to one record
+        type; ?active=true to active ones. Open to every authenticated role.
+      parameters:
+      - description: deal, company or contact
+        in: query
+        name: entity
+        type: string
+      - description: 'true: only active definitions'
+        in: query
+        name: active
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition'
+            type: array
+        "422":
+          description: Unknown entity
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List custom field definitions
+      tags:
+      - admin/custom-fields
+    post:
+      consumes:
+      - application/json
+      description: Admin-only. entity (deal/company/contact), key (^[a-z][a-z0-9_]{0,49}$,
+        unique per entity), label (max 100), type (text, long_text, number, date,
+        select, checkbox) are required; a select needs at least one option (unique,
+        max 100 chars each); a checkbox can't be required.
+      parameters:
+      - description: Definition
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.customFieldForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition'
+        "422":
+          description: Validation error, or key already used on this entity (fields.key
+            [\"duplicate\"])
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a custom field definition
+      tags:
+      - admin/custom-fields
+  /admin/custom-fields/{id}:
+    delete:
+      description: 'Admin-only. Sets is_active false: records keep their stored values
+        (still returned in custom_fields), but forms stop offering the field and writes
+        reject a changed value for it. Re-activate with PATCH is_active true.'
+      parameters:
+      - description: Definition ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Custom field not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Deactivate a custom field definition
+      tags:
+      - admin/custom-fields
+    patch:
+      consumes:
+      - application/json
+      description: Admin-only. Full update of label, options, required, sort_order
+        and (when sent) is_active. entity/key/type can't change (422 fields.<name>
+        ["immutable"] when sent with a different value). Removing a select option
+        or making a field required doesn't touch stored values; they're checked the
+        next time a record's custom_fields are sent with a changed value (an unchanged
+        stored value is accepted as is).
+      parameters:
+      - description: Definition ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Definition
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.customFieldForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldDefinition'
+        "404":
+          description: Custom field not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a custom field definition
+      tags:
+      - admin/custom-fields
   /admin/industries:
     get:
       description: Returns every configured Company industry (active + inactive),
@@ -7482,15 +7727,17 @@ paths:
       description: 'Admin/Sales Rep/Sales Manager, and only if the caller owns the
         lead or has manager-level write access. Converts a Lead into a Deal, reusing
         or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md
-        §3. The new deal gets Deal Create''s validation: value >= 0, a valid expected_close_date,
-        an active stage/channel, a valid business_unit, lost_reason on a Lost stage,
-        the signed-contract gate on a Won stage, and status following the stage''s
-        Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit
-        company_id/contact_id must exist, and the contact must belong to that company.
-        Without contact_id, a Contact in the company with the same email (case-insensitive)
-        is reused. A created Company is named company_name, else the Lead''s soft-deleted
-        Company''s name, else the Lead''s name. Fails if the lead was already converted,
-        including by a concurrent request.'
+        §3. deal.custom_fields (optional) is type-checked like Deal Create''s, but
+        required custom fields aren''t enforced here. The new deal gets Deal Create''s
+        validation: value >= 0, a valid expected_close_date, an active stage/channel,
+        a valid business_unit, lost_reason on a Lost stage, the signed-contract gate
+        on a Won stage, and status following the stage''s Won/Lost flags. A Sales
+        Rep cannot assign the deal to another rep. An explicit company_id/contact_id
+        must exist, and the contact must belong to that company. Without contact_id,
+        a Contact in the company with the same email (case-insensitive) is reused.
+        A created Company is named company_name, else the Lead''s soft-deleted Company''s
+        name, else the Lead''s name. Fails if the lead was already converted, including
+        by a concurrent request.'
       parameters:
       - description: Lead ID
         in: path

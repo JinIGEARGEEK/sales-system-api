@@ -1082,6 +1082,43 @@ interface OptionRow {              // LeadSourceOption / IndustryOption / Compan
 | `GET` / `POST` | `/admin/prospect-stages` | List / create a `ProspectStage` for `Prospect.status` (§3a) — replaces the previously hardcoded `ProspectStatus` *working*-stage enum (`New/Engaging/Nurturing/Disqualified`) as the source of truth. `"Converted"` is deliberately **not** a row here — it's the system-set terminal status `POST /prospects/:id/convert` alone sets (see the `ProspectStatus` note above), so Create/Update reject a client-supplied `name: "Converted"` with `422`. No `is_won_stage`/`is_lost_stage` equivalent — Prospect stages are a straight funnel sequence, not a win/loss outcome — but `is_disqualified_stage` mirrors that pattern for the one stage that does gate behavior (the frontend's "Convert to Lead" action visibility/status badge color, and — added same day — `checkProspectStaleRule`'s FR-CRM-107 exclusion), so renaming "Disqualified" doesn't silently break any of the three. Added 2026-09-09. **Updated 2026-09-24:** optional `stale_days` (1–365, or `null` for the default 14) — how long a record may sit in this stage before the Overview Pipeline flags it stale; not used on won/lost/disqualified stages. Unlike the stage's other fields, an update that omits `stale_days` leaves the saved value alone (older clients can't wipe it); only an explicit `null` resets it. **Updated 2026-09-24:** a rename repoints Prospects' `status`/`previous_stage` in the same transaction (see pipeline stages). |
 | `PATCH` / `DELETE` | `/admin/prospect-stages/:id` | Update (including `is_active`/`sort_order`/`is_disqualified_stage`) / soft-delete (`is_active: false`, not a hard row delete — existing Prospects may still reference the name). Same reserved-name rejection as Create. **Fixed 2026-09-10**: setting `is_disqualified_stage` now clears that flag from every other row (one transaction alongside the save), same fix and reasoning as `is_won_stage`/`is_lost_stage` above — `checkProspectStaleRule` resolves "the" disqualified stage with a single lookup. |
 
+**Custom fields** (`FR-CRM-081`, added 2026-12-02; code: `internal/handlers/custom_fields.go`, `custom_field_values.go`, `internal/models/custom_field.go`). Admin-defined extra fields on Deals, Companies and Contacts. Labels are a single string (the app stores no bilingual config labels elsewhere either).
+
+```ts
+interface CustomFieldDefinition {
+  id: number
+  entity: 'deal' | 'company' | 'contact'      // fixed after create
+  key: string                                 // ^[a-z][a-z0-9_]{0,49}$, unique per entity, fixed after create
+  label: string                               // max 100
+  type: 'text' | 'long_text' | 'number' | 'date' | 'select' | 'checkbox'   // fixed after create
+  options: string[] | null                    // select only: ≥1, unique (case-insensitive), max 100 chars each
+  required: boolean                           // not allowed on a checkbox
+  sort_order: number
+  is_active: boolean
+  created_at: string
+}
+```
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/admin/custom-fields` | Every definition (active and inactive), ordered by entity, `sort_order`, id. `?entity=deal\|company\|contact` (422 otherwise), `?active=true`. Open to every authenticated role — forms and detail pages render them. |
+| `POST` | `/admin/custom-fields` | Admin only. 422 `fields.<name>`: `required`/`invalid`/`too_long`; `key` `duplicate` when the entity already has it (inactive definitions included). |
+| `PATCH` | `/admin/custom-fields/:id` | Admin only. Full update of `label`, `options`, `required`, `sort_order`, and `is_active` when sent. Sending a different `entity`/`key`/`type` is 422 `immutable`. Removing an option or making a field required doesn't rewrite stored values. |
+| `DELETE` | `/admin/custom-fields/:id` | Admin only. Deactivates (`is_active: false`); stored values stay on the records and keep appearing in their `custom_fields`. |
+
+**Values** live on each record as `custom_fields` (jsonb, never null — always an object in responses, `{}` when empty), keyed by `key`: `text`/`long_text` (max 500/5000 chars, trimmed)/`date` (`YYYY-MM-DD`)/`select` (one of `options`) as strings, `number` as a JSON number (a numeric string is accepted and stored as a number), `checkbox` as a boolean. Returned by every Deal/Company/Contact single-record and list response (staff and Open API), webhook payloads and Trash.
+
+Writes (`POST`/`PUT` `/deals`, `/companies`, `/contacts`, staff and Open API):
+
+- **`PUT` with `custom_fields` omitted keeps every stored value** and runs no custom-field validation. The records' PUTs are otherwise full replacements (§7.1, frontend `biz_spec/design-system.md` §8); this key is the exception, so a client that doesn't know about custom fields (an older form, the Kanban's full PUT, an integration) never wipes them. `PATCH /deals/:id/stage` doesn't touch them either.
+- **`custom_fields` present is a merge by key:** each sent key replaces that value, `null` or `""` clears it, keys not sent keep their stored value. `custom_fields: null` changes nothing (but still runs the required check below).
+- Validation (422, `error.fields["custom_fields.<key>"]`): `unknown_field` (no definition), `invalid` (wrong type / bad date / not an object → `fields.custom_fields`), `too_long`, `not_an_option`, `inactive_field` (a *changed* value for a deactivated definition), `required` (an active required definition with no value after the merge). A sent value equal to the stored one is accepted as is, so a removed select option or a deactivated field never blocks saving a record that still holds it.
+- `POST` treats an omitted `custom_fields` as `{}` and enforces required definitions. The required check runs on a `PUT` only when `custom_fields` is sent, so a newly required field doesn't block saves until the record's form is saved with its custom fields.
+- Open API (API key) writes are type-checked but **never** required-checked: an integration can't know which fields an Admin has since made required. Same for Lead Convert's optional `deal.custom_fields` (the board's drag-to-convert has no form for them).
+- Records written without going through these handlers (import, Lead/Prospect conversion's Company/Contact, seeds) start with `{}`.
+
+Merge (`POST /companies|contacts/:id/merge`): a key the target lacks takes the first source's value (in `source_ids` order), reported as `custom_fields.<key>` in `filled`. CSV exports (`/deals|companies|contacts/export`) append one column per *active* definition (header = label, in `sort_order`; numbers as plain decimals, checkboxes `Yes`/`No`); values of deactivated definitions aren't exported. Not yet: custom-field filters/sort on the lists, and CSV import of custom values.
+
 **Lead scoring** (`FR-CRM-006`/`007`; reworked 2026-12-01 into a weighted, normalized B2B model; code: `internal/scoring`, frontend guide: `pages/crm/lead-scoring.vue`):
 
 ```

@@ -192,6 +192,10 @@ type Deal struct {
 	// full-row Save of a stale Deal must never overwrite it, so only the sync
 	// code's own UPDATE statements change it.
 	ValueQuoteID *uint `gorm:"index;<-:create" json:"value_quote_id"`
+	// CustomFields holds Admin-defined custom field values (FR-CRM-081,
+	// custom_field.go), keyed by CustomFieldDefinition.Key. PUT /deals/:id
+	// keeps it when the body omits custom_fields (handlers.resolveCustomFields).
+	CustomFields CustomFieldValues `gorm:"type:jsonb;not null;default:'{}'" json:"custom_fields"`
 }
 
 func (Deal) TableName() string { return "deals" }

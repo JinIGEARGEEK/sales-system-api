@@ -192,14 +192,15 @@ func (h *ExportHandler) Companies(c *fiber.Ctx) error {
 	}
 	query = query.Order("companies.created_at DESC, companies.id DESC")
 
-	header := []string{"Name", "Industry", "Size", "Website", "Tags", "Status", "Legal Name", "Address", "Tax ID", "Branch Code", "Postal Code", "Notes", "Created Date"}
+	custom := activeCustomFieldColumns(h.DB, models.CustomFieldEntityCompany)
+	header := append([]string{"Name", "Industry", "Size", "Website", "Tags", "Status", "Legal Name", "Address", "Tax ID", "Branch Code", "Postal Code", "Notes", "Created Date"}, customFieldHeaders(custom)...)
 	return exportStream(c, query, "companies.csv", header, func(w *csv.Writer, batch []models.Company) error {
 		for _, co := range batch {
-			if err := writeCSVRow(w, []string{
+			if err := writeCSVRow(w, append([]string{
 				co.Name, co.Industry, co.Size, co.Website, joinTags(co.Tags), string(co.Status),
 				utils.DerefString(co.LegalName), utils.DerefString(co.Address), utils.DerefString(co.TaxID), utils.DerefString(co.BranchCode), utils.DerefString(co.PostalCode), co.Notes,
 				co.CreatedAt.Format("2006-01-02"),
-			}); err != nil {
+			}, customFieldCells(custom, co.CustomFields)...)); err != nil {
 				return err
 			}
 		}
@@ -219,14 +220,15 @@ func (h *ExportHandler) Companies(c *fiber.Ctx) error {
 func (h *ExportHandler) Contacts(c *fiber.Ctx) error {
 	query := applyContactFilters(h.DB.Model(&models.Contact{}), c).Order("contacts.created_at DESC, contacts.id DESC")
 
-	header := []string{"Name", "Company", "Email", "Phone", "Role/Title", "Tags", "Status", "Created Date"}
+	custom := activeCustomFieldColumns(h.DB, models.CustomFieldEntityContact)
+	header := append([]string{"Name", "Company", "Email", "Phone", "Role/Title", "Tags", "Status", "Created Date"}, customFieldHeaders(custom)...)
 	return exportStream(c, query, "contacts.csv", header, func(w *csv.Writer, batch []models.Contact) error {
 		companyNameByID := h.companyNamesFor(uniqueUintsFrom(batch, func(ct models.Contact) uint { return ct.CompanyID }))
 		for _, ct := range batch {
-			if err := writeCSVRow(w, []string{
+			if err := writeCSVRow(w, append([]string{
 				ct.Name, companyNameByID[ct.CompanyID], ct.Email, ct.Phone, ct.RoleTitle,
 				joinTags(ct.Tags), string(ct.Status), ct.CreatedAt.Format("2006-01-02"),
-			}); err != nil {
+			}, customFieldCells(custom, ct.CustomFields)...)); err != nil {
 				return err
 			}
 		}
@@ -246,10 +248,11 @@ func (h *ExportHandler) Contacts(c *fiber.Ctx) error {
 func (h *ExportHandler) Deals(c *fiber.Ctx) error {
 	query := applyDealFilters(h.DB.Model(&models.Deal{}), c).Order("deals.created_at DESC, deals.id DESC")
 
-	header := []string{
+	custom := activeCustomFieldColumns(h.DB, models.CustomFieldEntityDeal)
+	header := append([]string{
 		"Title", "Company", "Value", "Stage", "Status", "Expected Close Date",
 		"Assigned To", "Channel", "Business Unit", "Business Unit Item", "Tags", "Created Date",
-	}
+	}, customFieldHeaders(custom)...)
 	return exportStream(c, query, "deals.csv", header, func(w *csv.Writer, batch []models.Deal) error {
 		companyNameByID := h.companyNamesFor(uniqueUintsFrom(batch, func(d models.Deal) uint { return d.CompanyID }))
 		userNameByID := h.userNamesFor(uniquePtrUintsFrom(batch, func(d models.Deal) *uint { return d.AssignedTo }))
@@ -263,12 +266,12 @@ func (h *ExportHandler) Deals(c *fiber.Ctx) error {
 			if d.BusinessUnit != nil {
 				businessUnit = string(*d.BusinessUnit)
 			}
-			if err := writeCSVRow(w, []string{
+			if err := writeCSVRow(w, append([]string{
 				d.Title, companyNameByID[d.CompanyID], strconv.FormatFloat(d.Value, 'f', 2, 64),
 				string(d.Stage), string(d.Status), utils.DerefString(d.ExpectedCloseDate),
 				assignedName, string(d.Channel), businessUnit, utils.DerefString(d.BusinessUnitItem),
 				joinTags(d.Tags), d.CreatedAt.Format("2006-01-02"),
-			}); err != nil {
+			}, customFieldCells(custom, d.CustomFields)...)); err != nil {
 				return err
 			}
 		}

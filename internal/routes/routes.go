@@ -66,6 +66,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	pipelineOverviewH := handlers.NewPipelineOverviewHandler(db)
 	attachmentH := handlers.NewAttachmentHandler(db, storage)
 	pipelineStageH := handlers.NewPipelineStageHandler(db)
+	customFieldH := handlers.NewCustomFieldHandler(db)
 	leadSourceH := handlers.NewLeadSourceHandler(db)
 	prospectSourceH := handlers.NewProspectSourceHandler(db)
 	prospectStageH := handlers.NewProspectStageHandler(db)
@@ -698,6 +699,14 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	productCategories.Post("/", productCategoryOptionH.Create)
 	productCategories.Patch("/:id", productCategoryOptionH.Update)
 	productCategories.Delete("/:id", productCategoryOptionH.Delete)
+
+	// Custom field definitions for Deals/Companies/Contacts (FR-CRM-081):
+	// List open to every role (forms render them), writes Admin only.
+	authed.Get("/admin/custom-fields", customFieldH.List)
+	customFields := authed.Group("/admin/custom-fields", adminOnly)
+	customFields.Post("/", customFieldH.Create)
+	customFields.Patch("/:id", customFieldH.Update)
+	customFields.Delete("/:id", customFieldH.Delete)
 
 	// Lead scoring criteria — Admin-only config, FR-CRM-006.
 	leadScoringCriteria := authed.Group("/admin/lead-scoring-criteria", adminOnly)

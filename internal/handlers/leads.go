@@ -753,7 +753,7 @@ type convertRequest struct {
 
 // Convert godoc
 // @Summary Convert a lead to a deal (Sales pipeline roles)
-// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.
+// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -801,6 +801,10 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	customFields, err := convertDealCustomFields(c, h.DB)
+	if err != nil {
+		return nil
+	}
 
 	var company models.Company
 	var contact models.Contact
@@ -836,7 +840,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 			Status: status, ExpectedCloseDate: form.ExpectedCloseDate,
 			AssignedTo: form.AssignedTo, Channel: form.Channel,
 			BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
-			LeadID: &lead.ID,
+			LeadID: &lead.ID, CustomFields: customFields,
 		}
 		if deal.Title == "" {
 			deal.Title = lead.Name
