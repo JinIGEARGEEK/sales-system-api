@@ -106,6 +106,30 @@ definitions:
     properties:
       annual_revenue_goal:
         type: integer
+      company_address:
+        description: CompanyAddress is the full registered address, postal code included.
+        type: string
+      company_branch_code:
+        type: string
+      company_email:
+        type: string
+      company_name:
+        description: |-
+          CompanyName is the registered name as it should print (usually Thai,
+          e.g. "บริษัท ตัวอย่าง จำกัด"); CompanyNameEn an optional English line
+          under it.
+        type: string
+      company_name_en:
+        type: string
+      company_phone:
+        type: string
+      company_tax_id:
+        description: |-
+          CompanyTaxID is stored normalized (utils.NormalizeTaxID);
+          CompanyBranchCode is five digits ("00000" = head office) or blank.
+        type: string
+      company_website:
+        type: string
       id:
         type: integer
       last_weekly_digest_at:
@@ -166,6 +190,11 @@ definitions:
         type: integer
       quarterly_sales_target:
         type: integer
+      quote_terms:
+        description: |-
+          QuoteTerms are standard terms & conditions printed on every Quote PDF
+          below the quote's own Notes (which stay per-quote).
+        type: string
       require_signed_contract_before_won:
         description: |-
           RequireSignedContractBeforeWon — FR-CRM-045: "configurable, not
@@ -3134,10 +3163,28 @@ definitions:
     properties:
       annual_revenue_goal:
         type: integer
+      company_address:
+        type: string
+      company_branch_code:
+        type: string
+      company_email:
+        type: string
+      company_name:
+        type: string
+      company_name_en:
+        type: string
+      company_phone:
+        type: string
+      company_tax_id:
+        type: string
+      company_website:
+        type: string
       lead_scoring_mql_threshold:
         type: integer
       quarterly_sales_target:
         type: integer
+      quote_terms:
+        type: string
       require_signed_contract_before_won:
         type: boolean
       weekly_digest_enabled:
@@ -4628,8 +4675,11 @@ paths:
       - application/json
       description: Admin-only. quarterly_sales_target and annual_revenue_goal are
         required on every PATCH (this is a singleton row, not a per-field partial-update
-        resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won
-        and weekly_digest_enabled are optional and left unchanged if omitted.
+        resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won,
+        weekly_digest_enabled and the Quote PDF letterhead fields (company_name, company_name_en,
+        company_address, company_tax_id, company_branch_code — 5 digits, company_phone,
+        company_email, company_website, quote_terms; "" clears one) are optional and
+        left unchanged if omitted.
       parameters:
       - description: Settings fields
         in: body
@@ -11607,11 +11657,15 @@ paths:
       - quotes
   /quotes/{id}/export-pdf:
     get:
-      description: Renders the quote's line items as a PDF — document number, scope
-        of work, line items table (with per-item discount and tax/WHT totals), Deal/Company/Contact
-        header, validity date, status, and notes (never internal_notes). Read-only,
-        same access level as List (no CanWrite ownership check). FR-CRM-042, api-system-spec.md
-        §7.4.
+      description: 'Renders the customer-facing quotation PDF (utils.RenderQuotePDF):
+        our letterhead from the AppSettings company profile, document number/date/validity/credit/reference,
+        a status stamp unless Sent, customer block (Company legal name, address, tax
+        ID + branch, Contact) and Deal/salesperson, scope of work, line items (with
+        per-item discount), totals exactly as ComputeQuoteTotals (discount, VAT, WHT,
+        grand total) with the grand total in Thai words, notes (never internal_notes),
+        the company''s standard quote terms, and signature blocks. Thai renders via
+        the embedded Sarabun font. Read-only, same access level as List (no CanWrite
+        ownership check). FR-CRM-042, api-system-spec.md §7.4.'
       parameters:
       - description: Quote ID
         in: path

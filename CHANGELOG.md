@@ -4,6 +4,12 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Quote PDF company template (FR-CRM-042)
+
+- **Changed:** `GET /quotes/:id/export-pdf` renders a bilingual Thai/English company quotation (`utils.RenderQuotePDF`): letterhead, number/date/validity panel, status stamp unless Sent, customer and sales-contact panels, a paginated line-item table, totals taken only from `ComputeQuoteTotals` (`utils.QuoteSummaryRows`), the grand total in Thai words, notes, standard terms and signature blocks. Same path, content type and file name. Tested by `TestRenderQuotePDF`, `TestQuoteSummaryRows_MatchComputeQuoteTotals`, `TestQuoteExportPDF`.
+- **Added:** company letterhead fields on the settings row (`company_name`, `company_name_en`, `company_address`, `company_tax_id`, `company_branch_code`, `company_phone`, `company_email`, `company_website`, `quote_terms`), optional on `PATCH /admin/settings` (kept when omitted; branch code 5 digits, email format and lengths checked). New columns default to `''`. Tested by `TestSettingsUpdate_CompanyProfile`.
+- **Added:** `utils.BahtText` (amount in Thai words, matching Excel's BAHTTEXT), `utils.WrapText` (wraps Thai between character clusters) and `utils.ThaiText`, which places stacked Thai marks (ที่, ปี่, น้ำ) from Sarabun's GPOS anchors, since fpdf does no shaping. The Contract PDF still uses plain fpdf cells, so stacked tone marks there can still overlap their vowel.
+
 ## Unreleased — Open API review follow-ups
 
 - **Added:** finished webhook deliveries (delivered or failed) are deleted after 30 days, checked hourly by the delivery worker (`webhooks.Prune`); pending ones are kept. Tested by `TestWebhooks_PruneKeepsPendingAndRecent`.

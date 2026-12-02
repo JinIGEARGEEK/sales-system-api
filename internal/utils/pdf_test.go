@@ -50,7 +50,7 @@ func TestNewPDF_RendersThai(t *testing.T) {
 	pdf.MultiCell(0, 5, "ขอบเขตงาน: พัฒนาระบบ CRM — Phase 1", "", "L", false)
 	pdf.SetFont(PDFFont, "I", 10)
 	pdf.Cell(0, 6, "italic maps to regular")
-	RenderQuoteItemsTable(pdf, []models.QuoteItem{{Description: "ค่าบริการรายปี", Qty: 1, Price: 12000}})
+	RenderLineItemsTable(pdf, []models.QuoteItem{{Description: "ค่าบริการรายปี", Qty: 1, Price: 12000}})
 
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {
