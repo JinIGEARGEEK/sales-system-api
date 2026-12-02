@@ -169,7 +169,8 @@ type ruleFiring struct {
 //
 // The Task is due today (end of day, server-local) and is stamped
 // NotifiedAt so task_reminders.go doesn't send a second "task due" email
-// for an alert the rule email already covered.
+// for an alert the rule email already covered; its in-app task_due
+// Notification is written here instead, in the same transaction.
 func fireRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, f ruleFiring, now time.Time) {
 	owner := activeOwner(db, f.OwnerID)
 	emails := recipientEmails(db, owner, rule.RecipientRole)
@@ -212,7 +213,14 @@ func fireRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, f r
 		if task.Title == "" {
 			task.Title = f.Subject
 		}
-		return tx.Create(&task).Error
+		if err := tx.Create(&task).Error; err != nil {
+			return err
+		}
+		// The owner hears about the new alert Task in-app right away (the
+		// bell), standing in for the due reminder NotifiedAt suppresses.
+		return tx.Create(&models.Notification{
+			UserID: *assignee, Kind: models.NotificationKindTaskDue, TaskID: &task.ID, Title: task.Title,
+		}).Error
 	})
 	if err != nil {
 		log.Printf("notifier: failed to record rule %d firing for entity %d: %v", rule.ID, f.EntityID, err)

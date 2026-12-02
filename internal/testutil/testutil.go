@@ -57,6 +57,9 @@ var tables = []string{
 	"webhook_subscriptions",
 	"attachments",
 	"audit_log_entries",
+	// Per-user alerts point at tasks/activities by id, which restart with
+	// those tables — a leftover row would attach to a later test's record.
+	"notifications",
 	// notification_rules.name is uniqueIndex'd, so a test's rule would
 	// collide with the next run's.
 	"notification_logs",

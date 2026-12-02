@@ -106,9 +106,14 @@ type activityForm struct {
 	// "mark as contacted on <past date>" from the Company page). Left nil,
 	// GORM's default CreatedAt convention stamps the current time as usual.
 	CreatedAt *time.Time `json:"created_at"`
+	// MentionedUserIDs — teammates the note @mentions (FR-CRM-034); see
+	// mentions.go for the format and which ids count.
+	MentionedUserIDs []uint `json:"mentioned_user_ids"`
 }
 
 // Create — POST /activities. Sets CreatedByID from the caller — FR-CRM-031.
+// mentioned_user_ids @mention teammates in the notes, each notified in-app
+// (FR-CRM-034, mentions.go).
 func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 	var form activityForm
 	if err := c.BodyParser(&form); err != nil {
@@ -134,7 +139,21 @@ func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 	if form.CreatedAt != nil {
 		activity.CreatedAt = *form.CreatedAt
 	}
-	if err := h.DB.Create(&activity).Error; err != nil {
+	mentioned, err := resolveMentions(h.DB, form.Notes, form.MentionedUserIDs, actorID)
+	if err != nil {
+		return utils.Internal(c, "Failed to create activity")
+	}
+	for _, u := range mentioned {
+		activity.MentionedUserIDs = append(activity.MentionedUserIDs, int64(u.ID))
+	}
+	// The activity and its mention notifications land together: a mentioned
+	// teammate is never told about a note that failed to save.
+	if err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&activity).Error; err != nil {
+			return err
+		}
+		return notifyMentions(tx, activity, mentioned, actorID)
+	}); err != nil {
 		return utils.Internal(c, "Failed to create activity")
 	}
 	rescoreLeadFor(h.DB, activity)

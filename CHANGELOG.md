@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — In-app notifications (task due/overdue, @mentions)
+
+- **Added:** `models.Notification` (`notifications` table) — a per-user in-app alert with `kind` `task_due` / `task_overdue` / `mention`, a `task_id` or `activity_id` source, `actor_id`, `title`, `body`, `read_at` (spec §7.8).
+- **Added:** `GET /notifications` (caller's own, newest first, paginated, `?unread=true`), `GET /notifications/unread-count`, `PATCH /notifications/:id/read` (`404` for another user's), `PATCH /notifications/read-all`. Any authenticated role. Rows carry the record to open (`related_type`/`related_id`/`related_name`), resolved from the Task/Activity at list time; a deleted source hides its notification.
+- **Changed:** the 15-minute task reminder pass now writes a `task_due` notification for the active assignee in the same transaction as its `notified_at` claim (still at most once); the email still follows only when SMTP is configured. New one-time `task_overdue` notification for a task still pending 24 h after its due date, claimed on the new `tasks.overdue_notified_at` (tasks already overdue at migration are stamped, so no backlog fires). A workflow rule's alert Task also notifies its owner in-app when created.
+- **Changed:** `PATCH /tasks/:id` with a different `due_date` clears `notified_at`/`overdue_notified_at`, so a snoozed task reminds again.
+- **Added:** `POST /activities` (and `/open/activities`) take `mentioned_user_ids`; each id whose user is active, isn't the author and is still written as `@First Last` in `notes` gets a `mention` notification, in the same transaction as the activity. `Activity.mentioned_user_ids` (`bigint[]`) records them. Unknown/stale ids are dropped, not a `422`.
+- Tests: `internal/notifier/in_app_notifications_test.go`, `tests/notifications_test.go`.
+
 ## Unreleased — Open API review follow-ups
 
 - **Added:** finished webhook deliveries (delivered or failed) are deleted after 30 days, checked hourly by the delivery worker (`webhooks.Prune`); pending ones are kept. Tested by `TestWebhooks_PruneKeepsPendingAndRecent`.

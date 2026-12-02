@@ -1,0 +1,50 @@
+package models
+
+import "time"
+
+// NotificationKind — what an in-app Notification is about (api-system-spec.md §7.8).
+type NotificationKind string
+
+const (
+	// NotificationKindTaskDue — a pending Task the recipient is assigned to
+	// reached its due date (internal/notifier/task_reminders.go), or a
+	// workflow rule just created a Task for them, due today.
+	NotificationKindTaskDue NotificationKind = "task_due"
+	// NotificationKindTaskOverdue — the same Task is still pending a day
+	// after its due date (one reminder per due date, never repeated).
+	NotificationKindTaskOverdue NotificationKind = "task_overdue"
+	// NotificationKindMention — someone @mentioned the recipient in an
+	// Activity's notes (POST /activities with mentioned_user_ids).
+	NotificationKindMention NotificationKind = "mention"
+)
+
+// Notification is one in-app alert for one user — the bell in the top bar.
+// Unlike NotificationLog (which records that a workflow rule fired for an
+// entity, with no recipient), each row here belongs to exactly one
+// recipient and carries its own read state.
+//
+// Exactly one of TaskID/ActivityID is set: the record the alert is about.
+// The CRM record to open (related_type/related_id) and its display name are
+// resolved from that source when listing, not copied here, so a Company/
+// Contact merge that re-points the Task or Activity is followed, and a
+// deleted source simply hides the notification (see liveNotifications).
+type Notification struct {
+	ID uint `gorm:"primaryKey" json:"id"`
+	// (user_id, read_at) serves both the list (newest first per user) and
+	// the unread count (read_at IS NULL per user).
+	UserID     uint             `gorm:"not null;index:idx_notifications_user_read,priority:1" json:"user_id"`
+	Kind       NotificationKind `gorm:"type:varchar(32);not null" json:"kind"`
+	TaskID     *uint            `gorm:"index" json:"task_id"`
+	ActivityID *uint            `gorm:"index" json:"activity_id"`
+	// ActorID — who caused it: the mentioning user. Nil for task reminders.
+	ActorID *uint `json:"actor_id"`
+	// Title — the Task title or the Activity subject at the time of the
+	// alert, so the list reads the way it did when it fired.
+	Title string `json:"title"`
+	// Body — the start of the Activity notes for a mention; "" otherwise.
+	Body      string     `json:"body"`
+	ReadAt    *time.Time `gorm:"index:idx_notifications_user_read,priority:2" json:"read_at"`
+	CreatedAt time.Time  `gorm:"index" json:"created_at"`
+}
+
+func (Notification) TableName() string { return "notifications" }
