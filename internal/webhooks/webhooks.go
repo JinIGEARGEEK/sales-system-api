@@ -225,6 +225,19 @@ func send(client *http.Client, sub *models.WebhookSubscription, d *models.Webhoo
 	return resp.StatusCode, nil
 }
 
+// Retention is how long finished (delivered or failed) deliveries are kept
+// for the Admin delivery history before Prune removes them.
+const Retention = 30 * 24 * time.Hour
+
+// Prune deletes finished deliveries last touched before now-Retention and
+// returns how many it removed. Pending ones are never pruned.
+func Prune(db *gorm.DB, now time.Time) (int64, error) {
+	res := db.Where("status IN ? AND updated_at < ?",
+		[]models.WebhookDeliveryStatus{models.WebhookDeliveryDelivered, models.WebhookDeliveryFailed},
+		now.Add(-Retention)).Delete(&models.WebhookDelivery{})
+	return res.RowsAffected, res.Error
+}
+
 var errPrivateAddress = errors.New("webhook URL resolves to a private or loopback address")
 
 func newClient(opts Options) *http.Client {

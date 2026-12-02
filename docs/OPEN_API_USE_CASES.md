@@ -2,6 +2,8 @@
 
 How to connect the three systems this CRM feeds: the **expense system**, the **marketing system** and the **operations team's project management system**. For each one: what to set up, which endpoints and webhooks it uses, and the flows step by step.
 
+The CRM calls Prospects **Potential Customers**; the API keeps the `prospect` names (`/open/prospects`, `prospects:write`, `prospect.converted`), so the steps below use those.
+
 The reference for every endpoint (fields, errors, limits) is [`OPEN_API_GUIDE.md`](OPEN_API_GUIDE.md); section numbers below (§…) point there.
 
 ---
@@ -102,7 +104,7 @@ Page through both, refresh anything mapped, and save this run's start time.
 
 ## 2. Marketing system
 
-The marketing system captures and nurtures people before they are sales-ready, then hands them to Sales and learns which channels produce revenue.
+The marketing system captures and nurtures people as Potential Customers (Prospects) before they are sales-ready, then hands them to Sales and learns which channels produce revenue.
 
 **Key:** preset `marketing` — read/write Companies, Contacts, Prospects, Leads, Campaigns; read Products, users, reports; external refs.
 **Owner:** a Marketing account. It can create Prospects and Leads and edit those assigned to it or unassigned. Use a Sales Manager account instead if the marketing system needs the Lead-source and source-performance reports (Marketing can only read Prospect-source conversion).
@@ -149,9 +151,9 @@ Idempotency-Key: <your event id>
 
 The Lead is rescored at once. Read the result with `GET /open/leads/:id` (`score`, `score_band`) or `GET /open/leads/:id/score-breakdown`. Event types are in `lead_event_types` in `/open/options`.
 
-### 2.4 Nurture and hand over
+### 2.4 Nurture Potential Customers and hand them to Sales
 
-1. Move the Prospect along as it engages: `PATCH /open/prospects/:id/status { "status": "Nurturing" }`.
+1. Move the Potential Customer along as it engages: `PATCH /open/prospects/:id/status { "status": "Nurturing" }`.
 2. When it qualifies, hand it to Sales:
 
    ```

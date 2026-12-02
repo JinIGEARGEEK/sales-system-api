@@ -61,18 +61,16 @@ type webhookForm struct {
 }
 
 func (h *WebhookHandler) validate(c *fiber.Ctx, form *webhookForm, partial bool) bool {
+	// partial (PATCH): an omitted field is left alone, so only fields that
+	// were sent are checked.
 	fields := map[string][]string{}
 	form.Name = strings.TrimSpace(form.Name)
 	form.URL = strings.TrimSpace(form.URL)
-	if !partial || form.Name != "" {
-		if form.Name == "" {
-			fields["name"] = []string{"required"}
-		}
+	if !partial && form.Name == "" {
+		fields["name"] = []string{"required"}
 	}
-	if !partial || form.URL != "" {
-		if err := webhooks.ValidateURL(form.URL, h.AllowHTTP); err != nil {
-			fields["url"] = []string{"invalid"}
-		}
+	if (!partial || form.URL != "") && webhooks.ValidateURL(form.URL, h.AllowHTTP) != nil {
+		fields["url"] = []string{"invalid"}
 	}
 	if !partial || form.Events != nil {
 		if len(form.Events) == 0 {
@@ -81,6 +79,7 @@ func (h *WebhookHandler) validate(c *fiber.Ctx, form *webhookForm, partial bool)
 		for _, e := range form.Events {
 			if !models.IsValidWebhookEvent(e) {
 				fields["events"] = []string{"invalid"}
+				break
 			}
 		}
 	}
@@ -117,7 +116,7 @@ func (h *WebhookHandler) Create(c *fiber.Ctx) error {
 	actor := middleware.CurrentUserID(c)
 	sub := models.WebhookSubscription{
 		Name: form.Name, URL: form.URL, Secret: secret,
-		Events: pq.StringArray(models.NormalizeScopes(form.Events)), IsActive: true, CreatedBy: &actor,
+		Events: pq.StringArray(models.SortedUnique(form.Events)), IsActive: true, CreatedBy: &actor,
 	}
 	if form.IsActive != nil {
 		sub.IsActive = *form.IsActive
@@ -160,7 +159,7 @@ func (h *WebhookHandler) Update(c *fiber.Ctx) error {
 		sub.URL = form.URL
 	}
 	if form.Events != nil {
-		sub.Events = pq.StringArray(models.NormalizeScopes(form.Events))
+		sub.Events = pq.StringArray(models.SortedUnique(form.Events))
 	}
 	if form.IsActive != nil {
 		sub.IsActive = *form.IsActive

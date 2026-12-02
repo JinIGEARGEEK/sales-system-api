@@ -270,14 +270,14 @@ func (OpenAPIDocs) ProductsUpdate() {}
 func (OpenAPIDocs) CustomerProductUpdate() {}
 
 // ProspectsList godoc
-// @Summary List prospects (Open API)
+// @Summary List potential customers (Open API)
 // @Description Needs the prospects:read scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Produce json
 // @Param updated_since query string false "Only rows changed at or after this RFC 3339 time or YYYY-MM-DD date"
 // @Param marketing_consent query string false "true, false or unknown"
-// @Param status query string false "Prospect stage"
+// @Param status query string false "Potential customer stage"
 // @Param source query string false "Source"
 // @Param assigned_to query string false "User ID or unassigned"
 // @Param company_id query int false "Company ID"
@@ -285,14 +285,14 @@ func (OpenAPIDocs) CustomerProductUpdate() {}
 // @Param sort query string false "Sort field (created_at, updated_at, name), prefix - for descending"
 // @Param page query int false "Page (default 1)"
 // @Param per_page query int false "Page size (default 20, max 100)"
-// @Success 200 {object} map[string]interface{} "Paginated Prospect list"
+// @Success 200 {object} map[string]interface{} "Paginated potential customer list"
 // @Failure 401 {object} map[string]interface{} "Missing or invalid X-API-Key"
 // @Failure 403 {object} map[string]interface{} "Key lacks the scope, or its owner's role can't do this"
 // @Router /open/prospects [get]
 func (OpenAPIDocs) ProspectsList() {}
 
 // ProspectsCreate godoc
-// @Summary Create a prospect (Open API)
+// @Summary Create a potential customer (Open API)
 // @Description Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
@@ -306,7 +306,7 @@ func (OpenAPIDocs) ProspectsList() {}
 func (OpenAPIDocs) ProspectsCreate() {}
 
 // ProspectsGet godoc
-// @Summary Get a prospect (Open API)
+// @Summary Get a potential customer (Open API)
 // @Description Needs the prospects:read scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
@@ -319,7 +319,7 @@ func (OpenAPIDocs) ProspectsCreate() {}
 func (OpenAPIDocs) ProspectsGet() {}
 
 // ProspectsUpdate godoc
-// @Summary Replace a prospect (Open API)
+// @Summary Replace a potential customer (Open API)
 // @Description Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
@@ -333,7 +333,7 @@ func (OpenAPIDocs) ProspectsGet() {}
 func (OpenAPIDocs) ProspectsUpdate() {}
 
 // ProspectsStatus godoc
-// @Summary Move a prospect to another stage (Open API)
+// @Summary Move a potential customer to another stage (Open API)
 // @Description Body: {"status": "<stage>", "position": <optional int>}. Converted can't be set here; use /convert. Needs the prospects:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
@@ -347,8 +347,8 @@ func (OpenAPIDocs) ProspectsUpdate() {}
 func (OpenAPIDocs) ProspectsStatus() {}
 
 // ProspectsConvert godoc
-// @Summary Convert a prospect to a lead (Open API)
-// @Description Same body as the staff POST /prospects/{id}/convert. Marketing consent is copied to the Lead. Needs the prospects:write and leads:write scope. See docs/OPEN_API_GUIDE.md.
+// @Summary Convert a potential customer to a lead (Open API)
+// @Description Same body as the staff POST /prospects/{id}/convert. The potential customer's marketing consent is copied to the Lead. Needs the prospects:write and leads:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json
@@ -810,7 +810,7 @@ func (OpenAPIDocs) ReportStalled() {}
 func (OpenAPIDocs) ReportWinLoss() {}
 
 // ReportProspectSource godoc
-// @Summary Prospect source conversion report (Open API)
+// @Summary Potential customer source conversion report (Open API)
 // @Description Needs the reports:read scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
