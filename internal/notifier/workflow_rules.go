@@ -508,12 +508,12 @@ func checkProspectStaleRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 
 		fireRule(db, cfg, rule, ruleFiring{
 			EntityID: prospect.ID, Context: context, OwnerID: prospect.AssignedTo,
-			Subject: fmt.Sprintf("Prospect stale: %s", prospect.Name),
+			Subject: fmt.Sprintf("Potential Customer stale: %s", prospect.Name),
 			Body: fmt.Sprintf(
-				"Reminder: the following prospect has had no updates in %d+ days.\n\nProspect: %s\nStatus: %s\n",
+				"Reminder: the following potential customer has had no updates in %d+ days.\n\nPotential Customer: %s\nStatus: %s\n",
 				rule.ThresholdDays, prospect.Name, prospect.Status,
 			),
-			TaskTitle:   fmt.Sprintf("Prospect stale %d days: %s", calendar.LocalDaysBetween(prospect.UpdatedAt, now), prospect.Name),
+			TaskTitle:   fmt.Sprintf("Potential Customer stale %d days: %s", calendar.LocalDaysBetween(prospect.UpdatedAt, now), prospect.Name),
 			RelatedType: models.RelatedTypeProspect, RelatedID: prospect.ID,
 		}, now)
 	}

@@ -212,7 +212,7 @@ func signed(n int64) string {
 	return fmt.Sprintf("%d", n)
 }
 
-// cohortLine reads e.g. "2 of 7 new Prospects became Leads (29%)"; verb is
+// cohortLine reads e.g. "2 of 7 new Potential Customers became Leads (29%)"; verb is
 // the rest of the sentence ("became Leads", "were Won").
 func cohortLine(c overview.Cohort, from, verb string) string {
 	if c.Cohort == 0 {
@@ -257,11 +257,13 @@ func renderDigest(ov overview.PipelineOverview, week overview.Window, names map[
 	line("Compared with the week before.")
 	line("")
 	line("SUMMARY")
-	line("  New Prospects   %d (%s)", s.NewProspects.Current, signed(s.NewProspects.Current-s.NewProspects.Previous))
-	line("  New Leads       %d (%s)%s", s.NewLeads.Current, signed(s.NewLeads.Current-s.NewLeads.Previous), cohortLine(s.Conversion.ProspectToLead, "Prospects", "became Leads"))
-	line("  New Deals       %d (%s)%s", s.NewDeals.Current, signed(s.NewDeals.Current-s.NewDeals.Previous), cohortLine(s.Conversion.LeadToDeal, "Leads", "became Deals"))
-	line("  Won             %d, %s (%s)%s", s.Won.Current, baht(s.Won.Value), signed(s.Won.Current-s.Won.Previous), cohortLine(s.Conversion.DealToWon, "Deals", "were Won"))
-	line("  Open pipeline   %s across %d deals, weighted %s", baht(s.OpenPipeline.Value), s.OpenPipeline.Count, baht(s.OpenPipeline.WeightedValue))
+	// Labels padded to one width so the figures line up.
+	label := func(name string) string { return fmt.Sprintf("  %-24s", name) }
+	line("%s%d (%s)", label("New Potential Customers"), s.NewProspects.Current, signed(s.NewProspects.Current-s.NewProspects.Previous))
+	line("%s%d (%s)%s", label("New Leads"), s.NewLeads.Current, signed(s.NewLeads.Current-s.NewLeads.Previous), cohortLine(s.Conversion.ProspectToLead, "Potential Customers", "became Leads"))
+	line("%s%d (%s)%s", label("New Deals"), s.NewDeals.Current, signed(s.NewDeals.Current-s.NewDeals.Previous), cohortLine(s.Conversion.LeadToDeal, "Leads", "became Deals"))
+	line("%s%d, %s (%s)%s", label("Won"), s.Won.Current, baht(s.Won.Value), signed(s.Won.Current-s.Won.Previous), cohortLine(s.Conversion.DealToWon, "Deals", "were Won"))
+	line("%s%s across %d deals, weighted %s", label("Open pipeline"), baht(s.OpenPipeline.Value), s.OpenPipeline.Count, baht(s.OpenPipeline.WeightedValue))
 	line("")
 
 	var stale, slipped, lost []digestRow

@@ -4,6 +4,16 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — "Potential Customers" wording
+
+The product now calls Prospects **Potential Customers**; the API's own user-facing text follows. API values, routes, fields and database names are unchanged (`/prospects`, `related_type: "prospect"`, `prospect_id`, …).
+
+- Stale reminder (workflow rule): task title "Potential Customer stale N days: …", email subject "Potential Customer stale: …" and body.
+- Weekly pipeline email: "New Potential Customers" and "… new Potential Customers became Leads"; the summary labels are padded to one width so the figures stay aligned (`TestRenderDigest_PotentialCustomersWording`).
+- Potential Customer source report CSV: column "Total Potential Customers".
+- Company activity entries: "Potential Customer status changed: A → B", "Potential Customer converted to Lead". Entries written before this keep their old text.
+- Error messages on the Potential Customer, stage and source endpoints (e.g. "Potential Customer not found", "Potential Customer has already been converted") and their Swagger docs.
+
 ## Unreleased — Weighted lead scoring (Fit / Behavior / Intent / Recency)
 
 - **Changed:** a Lead's `score` is now `Fit × 40% + Behavior × 35% + Intent × 15% + Recency × 10%` (weights configurable, sum 100), each part normalized to 0–100 first (`internal/scoring`): criteria points ÷ the part's full points (default 75/100/60). Per-occurrence engagement points decay (default −10% every 30 days). Recency is a step table (default within 1 day 100, 7 days 75, 30 days 50, 60 days 25, else 0). Existing Leads are rescored at boot, so scores and `mql`/`sql` classifications change.

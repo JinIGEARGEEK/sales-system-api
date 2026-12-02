@@ -3851,8 +3851,8 @@ paths:
       - admin/product-categories
   /admin/prospect-stages:
     get:
-      description: Returns every configured Prospect funnel stage (active + inactive),
-        ordered by sort_order.
+      description: Returns every configured Potential Customer funnel stage (active
+        + inactive), ordered by sort_order.
       produces:
       - application/json
       responses:
@@ -3864,7 +3864,7 @@ paths:
             type: array
       security:
       - BearerAuth: []
-      summary: List Prospect stages
+      summary: List Potential Customer stages
       tags:
       - admin/prospect-stages
     post:
@@ -3893,13 +3893,13 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Create a Prospect stage
+      summary: Create a Potential Customer stage
       tags:
       - admin/prospect-stages
   /admin/prospect-stages/{id}:
     delete:
-      description: 'Admin-only. Soft-delete (is_active: false) — existing Prospects
-        may still reference the name.'
+      description: 'Admin-only. Soft-delete (is_active: false) — existing Potential
+        Customers may still reference the name.'
       parameters:
       - description: Prospect stage ID
         in: path
@@ -3916,7 +3916,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Deactivate a Prospect stage
+      summary: Deactivate a Potential Customer stage
       tags:
       - admin/prospect-stages
     patch:
@@ -3950,7 +3950,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Update a Prospect stage
+      summary: Update a Potential Customer stage
       tags:
       - admin/prospect-stages
   /admin/revenue-sizes:
@@ -6600,7 +6600,8 @@ paths:
         name: search
         type: string
       - description: Sort field, prefix with - for descending (created_at, name, position,
-          company_name, score; e.g. -score for highest score first)
+          company_name, score, status; e.g. -score for highest score first, status
+          for New → Contacted → Qualified → Disqualified, newest first in each)
         in: query
         name: sort
         type: string
@@ -7883,10 +7884,10 @@ paths:
       - export
   /prospects:
     get:
-      description: 'Returns a paginated list of Prospects. Filters: status, source,
-        assigned_to ("unassigned" for unassigned), company_id (exact match), search
-        (name/email/company name), exclude_converted ("true" to hide already-converted
-        Prospects). Mirrors LeadHandler.List.'
+      description: 'Returns a paginated list of Potential Customers. Filters: status,
+        source, assigned_to ("unassigned" for unassigned), company_id (exact match),
+        search (name/email/company name), exclude_converted ("true" to hide already-converted
+        Potential Customers). Mirrors LeadHandler.List.'
       parameters:
       - description: Filter by status
         in: query
@@ -7926,18 +7927,19 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: List prospects (Admin/Marketing/Sales Manager/Sales Rep)
+      summary: List potential customers (Admin/Marketing/Sales Manager/Sales Rep)
       tags:
       - prospects
     post:
       consumes:
       - application/json
-      description: Creates a new Prospect. status defaults to "New" if omitted; status
-        "Converted" cannot be set directly (only via POST /prospects/:id/convert).
-        source must be an active Prospect source and status an active Prospect stage.
-        A Sales Rep may only assign to themselves; assigned_to must be an active user
-        in a sales role. A prospect whose email (case-insensitive) or phone (digits
-        only, +66 read as 0) matches an existing prospect is a 409 unless allow_duplicate=true.
+      description: Creates a new Potential Customer. status defaults to "New" if omitted;
+        status "Converted" cannot be set directly (only via POST /prospects/:id/convert).
+        source must be an active Potential Customer source and status an active Potential
+        Customer stage. A Sales Rep may only assign to themselves; assigned_to must
+        be an active user in a sales role. A potential customer whose email (case-insensitive)
+        or phone (digits only, +66 read as 0) matches an existing potential customer
+        is a 409 unless allow_duplicate=true.
       parameters:
       - description: Prospect fields
         in: body
@@ -7963,12 +7965,12 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Cannot assign a prospect to another team member
+          description: Cannot assign a potential customer to another team member
           schema:
             additionalProperties: true
             type: object
         "409":
-          description: Another prospect has the same email or phone (error.fields,
+          description: Another potential customer has the same email or phone (error.fields,
             error.duplicate_of)
           schema:
             additionalProperties: true
@@ -7980,13 +7982,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Create a prospect (Admin/Marketing/Sales Manager/Sales Rep)
+      summary: Create a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
       tags:
       - prospects
   /prospects/{id}:
     delete:
-      description: Soft-deletes a Prospect (AuditedModel) — recoverable via GET /prospects/trash
-        and POST /prospects/:id/restore. A Sales Rep may only delete their own prospects.
+      description: Soft-deletes a Potential Customer (AuditedModel) — recoverable
+        via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may
+        only delete their own potential customers.
       parameters:
       - description: Prospect ID
         in: path
@@ -7997,22 +8000,22 @@ paths:
         "204":
           description: No Content
         "403":
-          description: Not authorized to delete this prospect
+          description: Not authorized to delete this potential customer
           schema:
             additionalProperties: true
             type: object
         "404":
-          description: Prospect not found
+          description: Potential Customer not found
           schema:
             additionalProperties: true
             type: object
       security:
       - BearerAuth: []
-      summary: Delete a prospect (Admin/Marketing/Sales Manager/Sales Rep)
+      summary: Delete a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
       tags:
       - prospects
     get:
-      description: Returns a single Prospect by ID.
+      description: Returns a single Potential Customer by ID.
       parameters:
       - description: Prospect ID
         in: path
@@ -8027,23 +8030,25 @@ paths:
           schema:
             $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
         "404":
-          description: Prospect not found
+          description: Potential Customer not found
           schema:
             additionalProperties: true
             type: object
       security:
       - BearerAuth: []
-      summary: Get a prospect by ID (Admin/Marketing/Sales Manager/Sales Rep)
+      summary: Get a potential customer by ID (Admin/Marketing/Sales Manager/Sales
+        Rep)
       tags:
       - prospects
     put:
       consumes:
       - application/json
-      description: Updates a Prospect, including status transitions. status "Converted"
-        cannot be set directly (only via POST /prospects/:id/convert), except re-submitting
-        an already-Converted record's unchanged status. source must be an active Prospect
-        source and status an active Prospect stage; omitting status keeps the stored
-        one. A Sales Rep may only act on/assign to their own prospects.
+      description: Updates a Potential Customer, including status transitions. status
+        "Converted" cannot be set directly (only via POST /prospects/:id/convert),
+        except re-submitting an already-Converted record's unchanged status. source
+        must be an active Potential Customer source and status an active Potential
+        Customer stage; omitting status keeps the stored one. A Sales Rep may only
+        act on/assign to their own potential customers.
       parameters:
       - description: Prospect ID
         in: path
@@ -8069,12 +8074,12 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Not authorized to update this prospect
+          description: Not authorized to update this potential customer
           schema:
             additionalProperties: true
             type: object
         "404":
-          description: Prospect not found
+          description: Potential Customer not found
           schema:
             additionalProperties: true
             type: object
@@ -8085,24 +8090,25 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Update a prospect (Admin/Marketing/Sales Manager/Sales Rep)
+      summary: Update a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
       tags:
       - prospects
   /prospects/{id}/convert:
     post:
       consumes:
       - application/json
-      description: 'Converts a Prospect into a Lead (and a Company/Contact if not
-        supplied or not already linked) in one transaction: resolve-or-create Company,
-        resolve-or-create Contact, create the Lead with a back-reference to the source
-        Prospect, carry over Attachments, then mark the Prospect "Converted" and stamp
-        its converted_lead_id. Fails with 409 if already converted, including by a
-        concurrent request. An explicit company_id/contact_id must exist (404), and
-        the contact must belong to that company (422). Without contact_id, a Contact
-        in the company with the same email (case-insensitive) is reused. A created
-        Company is named company_name, else the Prospect''s soft-deleted Company''s
-        name, else the Prospect''s name. Source/tags are carried over as-is even if
-        they aren''t among the Lead''s own configured options.'
+      description: 'Converts a Potential Customer into a Lead (and a Company/Contact
+        if not supplied or not already linked) in one transaction: resolve-or-create
+        Company, resolve-or-create Contact, create the Lead with a back-reference
+        to the source Potential Customer, carry over Attachments, then mark the Potential
+        Customer "Converted" and stamp its converted_lead_id. Fails with 409 if already
+        converted, including by a concurrent request. An explicit company_id/contact_id
+        must exist (404), and the contact must belong to that company (422). Without
+        contact_id, a Contact in the company with the same email (case-insensitive)
+        is reused. A created Company is named company_name, else the Potential Customer''s
+        soft-deleted Company''s name, else the Potential Customer''s name. Source/tags
+        are carried over as-is even if they aren''t among the Lead''s own configured
+        options.'
       parameters:
       - description: Prospect ID
         in: path
@@ -8129,17 +8135,17 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Not authorized to convert this prospect
+          description: Not authorized to convert this potential customer
           schema:
             additionalProperties: true
             type: object
         "404":
-          description: Prospect, company or contact not found
+          description: Potential Customer, company or contact not found
           schema:
             additionalProperties: true
             type: object
         "409":
-          description: Prospect has already been converted
+          description: Potential Customer has already been converted
           schema:
             additionalProperties: true
             type: object
@@ -8150,13 +8156,13 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Convert a prospect into a lead (Admin/Marketing/Sales Manager/Sales
+      summary: Convert a potential customer into a lead (Admin/Marketing/Sales Manager/Sales
         Rep)
       tags:
       - prospects
   /prospects/{id}/restore:
     post:
-      description: Restores a soft-deleted Prospect.
+      description: Restores a soft-deleted Potential Customer.
       parameters:
       - description: Prospect ID
         in: path
@@ -8171,13 +8177,13 @@ paths:
           schema:
             $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
         "404":
-          description: Deleted prospect not found
+          description: Deleted potential customer not found
           schema:
             additionalProperties: true
             type: object
       security:
       - BearerAuth: []
-      summary: Restore a deleted prospect (Admin/Sales Manager)
+      summary: Restore a deleted potential customer (Admin/Sales Manager)
       tags:
       - prospects
   /prospects/{id}/status:
@@ -8220,12 +8226,12 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Not authorized to update this prospect
+          description: Not authorized to update this potential customer
           schema:
             additionalProperties: true
             type: object
         "404":
-          description: Prospect not found
+          description: Potential Customer not found
           schema:
             additionalProperties: true
             type: object
@@ -8236,7 +8242,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Move a prospect to a new status (Kanban drag-and-drop) (Admin/Marketing/Sales
+      summary: Move a potential customer to a new status (Kanban drag-and-drop) (Admin/Marketing/Sales
         Manager/Sales Rep)
       tags:
       - prospects
@@ -8244,8 +8250,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Soft-deletes a set of Prospects (same effect as Delete), in one
-        transaction.
+      description: Soft-deletes a set of Potential Customers (same effect as Delete),
+        in one transaction.
       parameters:
       - description: Prospect IDs
         in: body
@@ -8265,14 +8271,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Bulk archive prospects (Admin/Sales Manager)
+      summary: Bulk archive potential customers (Admin/Sales Manager)
       tags:
       - prospects
   /prospects/bulk-reassign:
     patch:
       consumes:
       - application/json
-      description: Reassigns a set of Prospects to a new owner in one transaction.
+      description: Reassigns a set of Potential Customers to a new owner in one transaction.
       parameters:
       - description: Prospect IDs and new assignee
         in: body
@@ -8292,14 +8298,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Bulk reassign prospects (Admin/Sales Manager)
+      summary: Bulk reassign potential customers (Admin/Sales Manager)
       tags:
       - prospects
   /prospects/bulk-tag:
     patch:
       consumes:
       - application/json
-      description: Adds or replaces tags on a set of Prospects in one transaction.
+      description: Adds or replaces tags on a set of Potential Customers in one transaction.
         mode "add" (default) merges tags, "set" replaces them.
       parameters:
       - description: Prospect IDs, tags, and mode
@@ -8320,12 +8326,12 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Bulk tag prospects (Admin/Sales Manager)
+      summary: Bulk tag potential customers (Admin/Sales Manager)
       tags:
       - prospects
   /prospects/trash:
     get:
-      description: Returns soft-deleted Prospects, paginated.
+      description: Returns soft-deleted Potential Customers, paginated.
       produces:
       - application/json
       responses:
@@ -8336,7 +8342,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: List deleted prospects (Admin/Sales Manager)
+      summary: List deleted potential customers (Admin/Sales Manager)
       tags:
       - prospects
   /quote-templates:
@@ -9032,7 +9038,7 @@ paths:
             additionalProperties: true
             type: object
         "500":
-          description: Failed to compute prospect source conversion
+          description: Failed to compute potential customer source conversion
           schema:
             additionalProperties: true
             type: object
@@ -9044,9 +9050,9 @@ paths:
       - reports
   /reports/prospect-source-conversion/export:
     get:
-      description: CSV download of the prospect source conversion report (see GET
-        /reports/prospect-source-conversion). Open to Admin, Marketing, Sales Manager,
-        and Sales Rep.
+      description: CSV download of the potential customer source conversion report
+        (see GET /reports/prospect-source-conversion). Open to Admin, Marketing, Sales
+        Manager, and Sales Rep.
       parameters:
       - description: Filter by assigned Sales Rep user ID
         in: query
@@ -9075,13 +9081,13 @@ paths:
             additionalProperties: true
             type: object
         "500":
-          description: Failed to export prospect source conversion
+          description: Failed to export potential customer source conversion
           schema:
             additionalProperties: true
             type: object
       security:
       - BearerAuth: []
-      summary: Export prospect source conversion report as CSV (Admin/Marketing/Sales
+      summary: Export potential customer source conversion report as CSV (Admin/Marketing/Sales
         Manager/Sales Rep)
       tags:
       - reports

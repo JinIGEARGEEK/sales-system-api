@@ -21,8 +21,8 @@ func NewProspectHandler(db *gorm.DB) *ProspectHandler {
 }
 
 // List godoc
-// @Summary List prospects (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Returns a paginated list of Prospects. Filters: status, source, assigned_to ("unassigned" for unassigned), company_id (exact match), search (name/email/company name), exclude_converted ("true" to hide already-converted Prospects). Mirrors LeadHandler.List.
+// @Summary List potential customers (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description Returns a paginated list of Potential Customers. Filters: status, source, assigned_to ("unassigned" for unassigned), company_id (exact match), search (name/email/company name), exclude_converted ("true" to hide already-converted Potential Customers). Mirrors LeadHandler.List.
 // @Tags prospects
 // @Security BearerAuth
 // @Produce json
@@ -47,7 +47,7 @@ func (h *ProspectHandler) List(c *fiber.Ctx) error {
 	var prospects []models.Prospect
 	query = applyLeadLikeSort(query, c, "prospects", needsCompanyJoin, sortField)
 	if err := query.Limit(perPage).Offset(offset).Find(&prospects).Error; err != nil {
-		return utils.Internal(c, "Failed to list prospects")
+		return utils.Internal(c, "Failed to list potential customers")
 	}
 	return utils.List(c, prospects, page, perPage, total)
 }
@@ -89,8 +89,8 @@ type prospectForm struct {
 }
 
 // Create godoc
-// @Summary Create a prospect (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Creates a new Prospect. status defaults to "New" if omitted; status "Converted" cannot be set directly (only via POST /prospects/:id/convert). source must be an active Prospect source and status an active Prospect stage. A Sales Rep may only assign to themselves; assigned_to must be an active user in a sales role. A prospect whose email (case-insensitive) or phone (digits only, +66 read as 0) matches an existing prospect is a 409 unless allow_duplicate=true.
+// @Summary Create a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description Creates a new Potential Customer. status defaults to "New" if omitted; status "Converted" cannot be set directly (only via POST /prospects/:id/convert). source must be an active Potential Customer source and status an active Potential Customer stage. A Sales Rep may only assign to themselves; assigned_to must be an active user in a sales role. A potential customer whose email (case-insensitive) or phone (digits only, +66 read as 0) matches an existing potential customer is a 409 unless allow_duplicate=true.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -99,8 +99,8 @@ type prospectForm struct {
 // @Param allow_duplicate query bool false "true creates the prospect even if another has the same email or phone"
 // @Success 201 {object} models.Prospect
 // @Failure 400 {object} map[string]interface{} "Validation error (name required, invalid source/status/business_unit/email)"
-// @Failure 403 {object} map[string]interface{} "Cannot assign a prospect to another team member"
-// @Failure 409 {object} map[string]interface{} "Another prospect has the same email or phone (error.fields, error.duplicate_of)"
+// @Failure 403 {object} map[string]interface{} "Cannot assign a potential customer to another team member"
+// @Failure 409 {object} map[string]interface{} "Another potential customer has the same email or phone (error.fields, error.duplicate_of)"
 // @Failure 422 {object} map[string]interface{} "assigned_to is not an active sales user"
 // @Router /prospects [post]
 func (h *ProspectHandler) Create(c *fiber.Ctx) error {
@@ -112,10 +112,10 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 		return utils.ValidationError(c, "name is required", map[string][]string{"name": {"required"}})
 	}
 	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a prospect to another team member")
+		return utils.Forbidden(c, "Cannot assign a potential customer to another team member")
 	}
 	if !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
-		return utils.ValidationError(c, "source is not a valid active prospect source", map[string][]string{"source": {"invalid"}})
+		return utils.ValidationError(c, "source is not a valid active potential customer source", map[string][]string{"source": {"invalid"}})
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
 		return nil
@@ -124,7 +124,7 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 		return nil
 	}
 	if !utils.IsActiveProspectStage(h.DB, string(form.Status)) {
-		return utils.ValidationError(c, "status is not a valid active prospect stage", map[string][]string{"status": {"invalid"}})
+		return utils.ValidationError(c, "status is not a valid active potential customer stage", map[string][]string{"status": {"invalid"}})
 	}
 	if !models.IsValidBusinessUnit(form.BusinessUnit) {
 		return utils.ValidationError(c, "business_unit must be Project or Product", map[string][]string{"business_unit": {"invalid"}})
@@ -147,32 +147,32 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	}
 	prospect.Position = prospectLanes.next(h.DB, prospect.Status)
 	if err := h.DB.Create(&prospect).Error; err != nil {
-		return utils.Internal(c, "Failed to create prospect")
+		return utils.Internal(c, "Failed to create potential customer")
 	}
 	return utils.Created(c, prospect)
 }
 
 // Get godoc
-// @Summary Get a prospect by ID (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Returns a single Prospect by ID.
+// @Summary Get a potential customer by ID (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description Returns a single Potential Customer by ID.
 // @Tags prospects
 // @Security BearerAuth
 // @Produce json
 // @Param id path int true "Prospect ID"
 // @Success 200 {object} models.Prospect
-// @Failure 404 {object} map[string]interface{} "Prospect not found"
+// @Failure 404 {object} map[string]interface{} "Potential Customer not found"
 // @Router /prospects/{id} [get]
 func (h *ProspectHandler) Get(c *fiber.Ctx) error {
 	var prospect models.Prospect
-	if err := utils.FindByID(c, h.DB, &prospect, "Prospect not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &prospect, "Potential Customer not found"); err != nil {
 		return nil
 	}
 	return utils.OK(c, prospect)
 }
 
 // Update godoc
-// @Summary Update a prospect (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Updates a Prospect, including status transitions. status "Converted" cannot be set directly (only via POST /prospects/:id/convert), except re-submitting an already-Converted record's unchanged status. source must be an active Prospect source and status an active Prospect stage; omitting status keeps the stored one. A Sales Rep may only act on/assign to their own prospects.
+// @Summary Update a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description Updates a Potential Customer, including status transitions. status "Converted" cannot be set directly (only via POST /prospects/:id/convert), except re-submitting an already-Converted record's unchanged status. source must be an active Potential Customer source and status an active Potential Customer stage; omitting status keeps the stored one. A Sales Rep may only act on/assign to their own potential customers.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -181,17 +181,17 @@ func (h *ProspectHandler) Get(c *fiber.Ctx) error {
 // @Param body body prospectForm true "Prospect fields"
 // @Success 200 {object} models.Prospect
 // @Failure 400 {object} map[string]interface{} "Validation error (invalid source/status/business_unit/email)"
-// @Failure 403 {object} map[string]interface{} "Not authorized to update this prospect"
-// @Failure 404 {object} map[string]interface{} "Prospect not found"
+// @Failure 403 {object} map[string]interface{} "Not authorized to update this potential customer"
+// @Failure 404 {object} map[string]interface{} "Potential Customer not found"
 // @Failure 422 {object} map[string]interface{} "A changed assigned_to is not an active sales user"
 // @Router /prospects/{id} [put]
 func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	var prospect models.Prospect
-	if err := utils.FindByID(c, h.DB, &prospect, "Prospect not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &prospect, "Potential Customer not found"); err != nil {
 		return nil
 	}
 	if !CanWrite(c, prospect.AssignedTo) {
-		return utils.Forbidden(c, "Not authorized to update this prospect")
+		return utils.Forbidden(c, "Not authorized to update this potential customer")
 	}
 
 	var form prospectForm
@@ -202,10 +202,10 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 		form.Status = prospect.Status // omitted keeps the stored status, not ""
 	}
 	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a prospect to another team member")
+		return utils.Forbidden(c, "Cannot assign a potential customer to another team member")
 	}
 	if !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
-		return utils.ValidationError(c, "source is not a valid active prospect source", map[string][]string{"source": {"invalid"}})
+		return utils.ValidationError(c, "source is not a valid active potential customer source", map[string][]string{"source": {"invalid"}})
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
 		return nil
@@ -214,7 +214,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 		return nil
 	}
 	if !utils.IsActiveProspectStage(h.DB, string(form.Status)) {
-		return utils.ValidationError(c, "status is not a valid active prospect stage", map[string][]string{"status": {"invalid"}})
+		return utils.ValidationError(c, "status is not a valid active potential customer stage", map[string][]string{"status": {"invalid"}})
 	}
 	if !models.IsValidBusinessUnit(form.BusinessUnit) {
 		return utils.ValidationError(c, "business_unit must be Project or Product", map[string][]string{"business_unit": {"invalid"}})
@@ -250,10 +250,10 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 		if err := tx.Save(&prospect).Error; err != nil {
 			return err
 		}
-		return utils.LogStatusChangeActivity(tx, "Prospect", oldStatus, prospect.Status, prospect.CompanyID, oldCompanyID, middleware.CurrentUserID(c))
+		return utils.LogStatusChangeActivity(tx, "Potential Customer", oldStatus, prospect.Status, prospect.CompanyID, oldCompanyID, middleware.CurrentUserID(c))
 	})
 	if err != nil {
-		return utils.Internal(c, "Failed to update prospect")
+		return utils.Internal(c, "Failed to update potential customer")
 	}
 	return utils.OK(c, prospect)
 }
@@ -268,7 +268,7 @@ type prospectStatusForm struct {
 }
 
 // UpdateStatus godoc
-// @Summary Move a prospect to a new status (Kanban drag-and-drop) (Admin/Marketing/Sales Manager/Sales Rep)
+// @Summary Move a potential customer to a new status (Kanban drag-and-drop) (Admin/Marketing/Sales Manager/Sales Rep)
 // @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /prospects/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. status "Converted" still cannot be set directly (only via POST /prospects/:id/convert). Mirrors DealHandler.UpdateStage/LeadHandler.UpdateStatus.
 // @Tags prospects
 // @Security BearerAuth
@@ -279,17 +279,17 @@ type prospectStatusForm struct {
 // @Success 200 {object} models.Prospect
 // @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
 // @Failure 400 {object} map[string]interface{} "status is required, or an attempted manual transition into Converted"
-// @Failure 403 {object} map[string]interface{} "Not authorized to update this prospect"
-// @Failure 404 {object} map[string]interface{} "Prospect not found"
+// @Failure 403 {object} map[string]interface{} "Not authorized to update this potential customer"
+// @Failure 404 {object} map[string]interface{} "Potential Customer not found"
 // @Failure 422 {object} map[string]interface{} "position out of range (±1e9)"
 // @Router /prospects/{id}/status [patch]
 func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 	var prospect models.Prospect
-	if err := utils.FindByID(c, h.DB, &prospect, "Prospect not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &prospect, "Potential Customer not found"); err != nil {
 		return nil
 	}
 	if !CanWrite(c, prospect.AssignedTo) {
-		return utils.Forbidden(c, "Not authorized to update this prospect")
+		return utils.Forbidden(c, "Not authorized to update this potential customer")
 	}
 
 	var form prospectStatusForm
@@ -303,7 +303,7 @@ func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 		return nil
 	}
 	if !utils.IsActiveProspectStage(h.DB, string(form.Status)) {
-		return utils.ValidationError(c, "status is not a valid active prospect stage", map[string][]string{"status": {"invalid"}})
+		return utils.ValidationError(c, "status is not a valid active potential customer stage", map[string][]string{"status": {"invalid"}})
 	}
 	if err := validateCardPosition(c, form.Position); err != nil {
 		return nil
@@ -325,10 +325,10 @@ func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 		if rebalanced, err = prospectLanes.rebalanceIfCrowded(tx, prospect.Status, prospect.ID, &prospect.Position); err != nil {
 			return err
 		}
-		return utils.LogStatusChangeActivity(tx, "Prospect", oldStatus, prospect.Status, prospect.CompanyID, prospect.CompanyID, middleware.CurrentUserID(c))
+		return utils.LogStatusChangeActivity(tx, "Potential Customer", oldStatus, prospect.Status, prospect.CompanyID, prospect.CompanyID, middleware.CurrentUserID(c))
 	})
 	if err != nil {
-		return utils.Internal(c, "Failed to update prospect status")
+		return utils.Internal(c, "Failed to update potential customer status")
 	}
 	if rebalanced {
 		c.Set(LaneRebalancedHeader, "true")
@@ -337,59 +337,59 @@ func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 }
 
 // Delete godoc
-// @Summary Delete a prospect (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Soft-deletes a Prospect (AuditedModel) — recoverable via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may only delete their own prospects.
+// @Summary Delete a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description Soft-deletes a Potential Customer (AuditedModel) — recoverable via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may only delete their own potential customers.
 // @Tags prospects
 // @Security BearerAuth
 // @Param id path int true "Prospect ID"
 // @Success 204 "No Content"
-// @Failure 403 {object} map[string]interface{} "Not authorized to delete this prospect"
-// @Failure 404 {object} map[string]interface{} "Prospect not found"
+// @Failure 403 {object} map[string]interface{} "Not authorized to delete this potential customer"
+// @Failure 404 {object} map[string]interface{} "Potential Customer not found"
 // @Router /prospects/{id} [delete]
 func (h *ProspectHandler) Delete(c *fiber.Ctx) error {
 	var prospect models.Prospect
-	if err := utils.FindByID(c, h.DB, &prospect, "Prospect not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &prospect, "Potential Customer not found"); err != nil {
 		return nil
 	}
 	if !CanWrite(c, prospect.AssignedTo) {
-		return utils.Forbidden(c, "Not authorized to delete this prospect")
+		return utils.Forbidden(c, "Not authorized to delete this potential customer")
 	}
 	actorID := middleware.CurrentUserID(c)
 	if err := utils.GenericSoftDelete(h.DB, &prospect, actorID); err != nil {
-		return utils.Internal(c, "Failed to delete prospect")
+		return utils.Internal(c, "Failed to delete potential customer")
 	}
 	return utils.NoContent(c)
 }
 
 // Trash godoc
-// @Summary List deleted prospects (Admin/Sales Manager)
-// @Description Returns soft-deleted Prospects, paginated.
+// @Summary List deleted potential customers (Admin/Sales Manager)
+// @Description Returns soft-deleted Potential Customers, paginated.
 // @Tags prospects
 // @Security BearerAuth
 // @Produce json
 // @Success 200 {object} map[string]interface{} "Paginated prospect list (data, page, per_page, total)"
 // @Router /prospects/trash [get]
 func (h *ProspectHandler) Trash(c *fiber.Ctx) error {
-	return utils.GenericTrash[models.Prospect](c, h.DB, "Failed to list deleted prospects")
+	return utils.GenericTrash[models.Prospect](c, h.DB, "Failed to list deleted potential customers")
 }
 
 // Restore godoc
-// @Summary Restore a deleted prospect (Admin/Sales Manager)
-// @Description Restores a soft-deleted Prospect.
+// @Summary Restore a deleted potential customer (Admin/Sales Manager)
+// @Description Restores a soft-deleted Potential Customer.
 // @Tags prospects
 // @Security BearerAuth
 // @Produce json
 // @Param id path int true "Prospect ID"
 // @Success 200 {object} models.Prospect
-// @Failure 404 {object} map[string]interface{} "Deleted prospect not found"
+// @Failure 404 {object} map[string]interface{} "Deleted potential customer not found"
 // @Router /prospects/{id}/restore [post]
 func (h *ProspectHandler) Restore(c *fiber.Ctx) error {
-	return utils.GenericRestore[models.Prospect](c, h.DB, "Deleted prospect not found", "Failed to restore prospect")
+	return utils.GenericRestore[models.Prospect](c, h.DB, "Deleted potential customer not found", "Failed to restore potential customer")
 }
 
 // BulkReassign godoc
-// @Summary Bulk reassign prospects (Admin/Sales Manager)
-// @Description Reassigns a set of Prospects to a new owner in one transaction.
+// @Summary Bulk reassign potential customers (Admin/Sales Manager)
+// @Description Reassigns a set of Potential Customers to a new owner in one transaction.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -405,8 +405,8 @@ func (h *ProspectHandler) BulkReassign(c *fiber.Ctx) error {
 }
 
 // BulkTag godoc
-// @Summary Bulk tag prospects (Admin/Sales Manager)
-// @Description Adds or replaces tags on a set of Prospects in one transaction. mode "add" (default) merges tags, "set" replaces them.
+// @Summary Bulk tag potential customers (Admin/Sales Manager)
+// @Description Adds or replaces tags on a set of Potential Customers in one transaction. mode "add" (default) merges tags, "set" replaces them.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -423,8 +423,8 @@ func (h *ProspectHandler) BulkTag(c *fiber.Ctx) error {
 }
 
 // BulkArchive godoc
-// @Summary Bulk archive prospects (Admin/Sales Manager)
-// @Description Soft-deletes a set of Prospects (same effect as Delete), in one transaction.
+// @Summary Bulk archive potential customers (Admin/Sales Manager)
+// @Description Soft-deletes a set of Potential Customers (same effect as Delete), in one transaction.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -448,8 +448,8 @@ type prospectConvertRequest struct {
 }
 
 // Convert godoc
-// @Summary Convert a prospect into a lead (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Converts a Prospect into a Lead (and a Company/Contact if not supplied or not already linked) in one transaction: resolve-or-create Company, resolve-or-create Contact, create the Lead with a back-reference to the source Prospect, carry over Attachments, then mark the Prospect "Converted" and stamp its converted_lead_id. Fails with 409 if already converted, including by a concurrent request. An explicit company_id/contact_id must exist (404), and the contact must belong to that company (422). Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Prospect's soft-deleted Company's name, else the Prospect's name. Source/tags are carried over as-is even if they aren't among the Lead's own configured options.
+// @Summary Convert a potential customer into a lead (Admin/Marketing/Sales Manager/Sales Rep)
+// @Description Converts a Potential Customer into a Lead (and a Company/Contact if not supplied or not already linked) in one transaction: resolve-or-create Company, resolve-or-create Contact, create the Lead with a back-reference to the source Potential Customer, carry over Attachments, then mark the Potential Customer "Converted" and stamp its converted_lead_id. Fails with 409 if already converted, including by a concurrent request. An explicit company_id/contact_id must exist (404), and the contact must belong to that company (422). Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Potential Customer's soft-deleted Company's name, else the Potential Customer's name. Source/tags are carried over as-is even if they aren't among the Lead's own configured options.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -458,23 +458,23 @@ type prospectConvertRequest struct {
 // @Param body body prospectConvertRequest true "Optional company_id/company_name/contact_id, and lead.assigned_to"
 // @Success 200 {object} map[string]interface{} "lead, company, contact"
 // @Failure 400 {object} map[string]interface{} "Invalid request body"
-// @Failure 403 {object} map[string]interface{} "Not authorized to convert this prospect"
-// @Failure 404 {object} map[string]interface{} "Prospect, company or contact not found"
-// @Failure 409 {object} map[string]interface{} "Prospect has already been converted"
+// @Failure 403 {object} map[string]interface{} "Not authorized to convert this potential customer"
+// @Failure 404 {object} map[string]interface{} "Potential Customer, company or contact not found"
+// @Failure 409 {object} map[string]interface{} "Potential Customer has already been converted"
 // @Failure 422 {object} map[string]interface{} "contact_id does not belong to the company"
 // @Router /prospects/{id}/convert [post]
 func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 	var prospect models.Prospect
-	if err := utils.FindByID(c, h.DB, &prospect, "Prospect not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &prospect, "Potential Customer not found"); err != nil {
 		return nil
 	}
 	if !CanWrite(c, prospect.AssignedTo) {
-		return utils.Forbidden(c, "Not authorized to convert this prospect")
+		return utils.Forbidden(c, "Not authorized to convert this potential customer")
 	}
 	// Fast path only — the authoritative check is the locked re-read inside
 	// the transaction below.
 	if prospect.ConvertedLeadID != nil {
-		return utils.Conflict(c, "Prospect has already been converted")
+		return utils.Conflict(c, "Potential Customer has already been converted")
 	}
 
 	var req prospectConvertRequest
@@ -553,13 +553,13 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 		if err := tx.Save(&prospect).Error; err != nil {
 			return err
 		}
-		return utils.LogCompanyActivity(tx, company.ID, "Prospect converted to Lead", middleware.CurrentUserID(c))
+		return utils.LogCompanyActivity(tx, company.ID, "Potential Customer converted to Lead", middleware.CurrentUserID(c))
 	})
 	if err != nil {
-		if writeConvertTxError(c, err, "Prospect has already been converted") {
+		if writeConvertTxError(c, err, "Potential Customer has already been converted") {
 			return nil
 		}
-		return utils.Internal(c, "Failed to convert prospect")
+		return utils.Internal(c, "Failed to convert potential customer")
 	}
 
 	return utils.OK(c, fiber.Map{"lead": lead, "company": company, "contact": contact})

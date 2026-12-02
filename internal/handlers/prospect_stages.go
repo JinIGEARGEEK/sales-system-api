@@ -25,8 +25,8 @@ func NewProspectStageHandler(db *gorm.DB) *ProspectStageHandler {
 }
 
 // List godoc
-// @Summary List Prospect stages
-// @Description Returns every configured Prospect funnel stage (active + inactive), ordered by sort_order.
+// @Summary List Potential Customer stages
+// @Description Returns every configured Potential Customer funnel stage (active + inactive), ordered by sort_order.
 // @Tags admin/prospect-stages
 // @Security BearerAuth
 // @Produce json
@@ -35,7 +35,7 @@ func NewProspectStageHandler(db *gorm.DB) *ProspectStageHandler {
 func (h *ProspectStageHandler) List(c *fiber.Ctx) error {
 	var stages []models.ProspectStage
 	if err := h.DB.Order("sort_order ASC, id ASC").Find(&stages).Error; err != nil {
-		return utils.Internal(c, "Failed to list prospect stages")
+		return utils.Internal(c, "Failed to list potential customer stages")
 	}
 	return utils.OK(c, stages)
 }
@@ -75,7 +75,7 @@ func clearOtherDisqualifiedStage(tx *gorm.DB, excludeID uint) error {
 }
 
 // Create godoc
-// @Summary Create a Prospect stage
+// @Summary Create a Potential Customer stage
 // @Description Admin-only. "Converted" is reserved and cannot be used as a stage name. Setting is_disqualified_stage clears that flag from every other stage.
 // @Tags admin/prospect-stages
 // @Security BearerAuth
@@ -130,7 +130,7 @@ func (h *ProspectStageHandler) Create(c *fiber.Ctx) error {
 }
 
 // Update godoc
-// @Summary Update a Prospect stage
+// @Summary Update a Potential Customer stage
 // @Description Admin-only. "Converted" is reserved and cannot be used as a stage name. Setting is_disqualified_stage clears that flag from every other stage.
 // @Tags admin/prospect-stages
 // @Security BearerAuth
@@ -143,7 +143,7 @@ func (h *ProspectStageHandler) Create(c *fiber.Ctx) error {
 // @Router /admin/prospect-stages/{id} [patch]
 func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 	var stage models.ProspectStage
-	if err := utils.FindByID(c, h.DB, &stage, "Prospect stage not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &stage, "Potential Customer stage not found"); err != nil {
 		return nil
 	}
 
@@ -189,14 +189,14 @@ func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 		return renameStageReferences(tx, &models.Prospect{}, "status", oldName, stage.Name)
 	})
 	if err != nil {
-		return utils.Internal(c, "Failed to update prospect stage")
+		return utils.Internal(c, "Failed to update potential customer stage")
 	}
 	return utils.OK(c, stage)
 }
 
 // Delete godoc
-// @Summary Deactivate a Prospect stage
-// @Description Admin-only. Soft-delete (is_active: false) — existing Prospects may still reference the name.
+// @Summary Deactivate a Potential Customer stage
+// @Description Admin-only. Soft-delete (is_active: false) — existing Potential Customers may still reference the name.
 // @Tags admin/prospect-stages
 // @Security BearerAuth
 // @Param id path int true "Prospect stage ID"
@@ -205,14 +205,14 @@ func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 // @Router /admin/prospect-stages/{id} [delete]
 func (h *ProspectStageHandler) Delete(c *fiber.Ctx) error {
 	var stage models.ProspectStage
-	if err := utils.FindByID(c, h.DB, &stage, "Prospect stage not found"); err != nil {
+	if err := utils.FindByID(c, h.DB, &stage, "Potential Customer stage not found"); err != nil {
 		return nil
 	}
 	stage.IsActive = false
 	actorID := middleware.CurrentUserID(c)
 	stage.DeletedBy = &actorID
 	if err := h.DB.Save(&stage).Error; err != nil {
-		return utils.Internal(c, "Failed to deactivate prospect stage")
+		return utils.Internal(c, "Failed to deactivate potential customer stage")
 	}
 	return utils.NoContent(c)
 }

@@ -244,12 +244,12 @@ func (h *ReportHandler) fetchProspectSourceConversion(c *fiber.Ctx) ([]prospectS
 // @Param date_to query string false "ISO date upper bound (YYYY-MM-DD, inclusive of that whole server-local day), filters on created_at"
 // @Success 200 {object} map[string]interface{}
 // @Failure 422 {object} map[string]interface{} "Malformed date_from/date_to, or date_to before date_from"
-// @Failure 500 {object} map[string]interface{} "Failed to compute prospect source conversion"
+// @Failure 500 {object} map[string]interface{} "Failed to compute potential customer source conversion"
 // @Router /reports/prospect-source-conversion [get]
 func (h *ReportHandler) ProspectSourceConversion(c *fiber.Ctx) error {
 	result, err := h.fetchProspectSourceConversion(c)
 	if err != nil {
-		return reportError(c, err, "Failed to compute prospect source conversion")
+		return reportError(c, err, "Failed to compute potential customer source conversion")
 	}
 	return utils.OK(c, result)
 }

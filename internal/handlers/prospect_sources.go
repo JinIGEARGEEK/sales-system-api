@@ -22,11 +22,11 @@ func NewProspectSourceHandler(db *gorm.DB) *ProspectSourceHandler {
 	return &ProspectSourceHandler{inner: &OptionHandler[models.ProspectSourceOption, *models.ProspectSourceOption]{
 		DB: db,
 		Msg: OptionMessages{
-			ListFail:       "Failed to list prospect sources",
-			NotFound:       "Prospect source not found",
+			ListFail:       "Failed to list potential customer sources",
+			NotFound:       "Potential Customer source not found",
 			NameConflict:   "Source name already in use",
-			UpdateFail:     "Failed to update prospect source",
-			DeactivateFail: "Failed to deactivate prospect source",
+			UpdateFail:     "Failed to update potential customer source",
+			DeactivateFail: "Failed to deactivate potential customer source",
 		},
 	}}
 }
