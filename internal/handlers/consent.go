@@ -99,14 +99,14 @@ func (h *ConsentHandler) Contact(c *fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Accept json
 // @Produce json
-// @Param id path int true "Prospect ID"
+// @Param id path int true "Potential Customer ID"
 // @Param body body consentForm true "Consent"
 // @Success 200 {object} models.Prospect
-// @Failure 404 {object} map[string]interface{} "Prospect not found"
+// @Failure 404 {object} map[string]interface{} "Potential Customer not found"
 // @Failure 422 {object} map[string]interface{} "marketing_consent missing, or source too long"
 // @Router /open/prospects/{id}/consent [put]
 func (h *ConsentHandler) Prospect(c *fiber.Ctx) error {
-	return h.update(c, &models.Prospect{}, "Prospect not found")
+	return h.update(c, &models.Prospect{}, "Potential Customer not found")
 }
 
 // Lead godoc

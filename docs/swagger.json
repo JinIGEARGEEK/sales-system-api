@@ -9368,7 +9368,7 @@
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Prospect ID",
+                        "description": "Potential Customer ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -9391,7 +9391,7 @@
                         }
                     },
                     "404": {
-                        "description": "Prospect not found",
+                        "description": "Potential Customer not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true

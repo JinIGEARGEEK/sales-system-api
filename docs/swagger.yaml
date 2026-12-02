@@ -9820,7 +9820,7 @@ paths:
       description: Same as the Contact consent endpoint. Carried over to the Lead
         when the Prospect is converted. Needs prospects:write.
       parameters:
-      - description: Prospect ID
+      - description: Potential Customer ID
         in: path
         name: id
         required: true
@@ -9839,7 +9839,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
         "404":
-          description: Prospect not found
+          description: Potential Customer not found
           schema:
             additionalProperties: true
             type: object
