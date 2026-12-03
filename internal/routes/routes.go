@@ -1,7 +1,9 @@
 package routes
 
 import (
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -151,11 +153,16 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// it can't reach through any /api/v1 route yet.
 	app.Use("/uploads", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db))
 	app.Get("/uploads/:key", func(c *fiber.Ctx) error {
-		f, err := storage.Open(c.Params("key"))
+		key := c.Params("key")
+		f, err := storage.Open(key)
 		if err != nil {
 			return utils.NotFound(c, "File not found")
 		}
-		defer f.Close()
+		// No `defer f.Close()`: fasthttp reads a body stream only after this
+		// handler returns, and closes it itself once sent (it's an
+		// io.Closer). Closing it here dropped every download mid-response
+		// (502 behind Railway's proxy).
+		c.Type(strings.TrimPrefix(filepath.Ext(key), "."))
 		c.Set(fiber.HeaderContentDisposition, "attachment")
 		return c.SendStream(f)
 	})

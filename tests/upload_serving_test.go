@@ -13,6 +13,7 @@ import (
 
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/testutil"
+	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
 // multipartAttachmentRequest builds a POST /attachments multipart request
@@ -94,4 +95,40 @@ func TestUpload_RejectsUnsupportedFileType(t *testing.T) {
 	req := multipartAttachmentRequest(t, company.ID, "payload.html", []byte("<script>alert(1)</script>"), token)
 	resp := doJSON(t, app, req, nil)
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
+
+// TestUploadedFile_ServedFromDisk serves a real file (LocalStorage), not
+// MemoryStorage's NopCloser. The route used to `defer f.Close()` around
+// c.SendStream — but fasthttp reads a body stream only after the handler
+// returns, so the file was already closed, the read failed and the
+// connection dropped mid-response (Railway answered 502 "Application failed
+// to respond" for every download). It must also say what the file is, so a
+// PDF/image opens in the browser instead of arriving as text/plain.
+func TestUploadedFile_ServedFromDisk(t *testing.T) {
+	app, db := testutil.AppWithStorage(t, utils.NewLocalStorage(t.TempDir()))
+	company := seedCompany(t, db)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	token := testutil.Token(t, rep.ID, rep.Role)
+
+	content := bytes.Repeat([]byte("%PDF-1.4 fake pdf content for test\n"), 4096)
+	var created struct {
+		Data models.Attachment `json:"data"`
+	}
+	resp := doJSON(t, app, multipartAttachmentRequest(t, company.ID, "proposal.pdf", content, token), &created)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	require.NotNil(t, created.Data.FileURL)
+
+	getResp, err := app.Test(testutil.AuthRequest(t, http.MethodGet, *created.Data.FileURL, nil, rep.ID, rep.Role), -1)
+	require.NoError(t, err)
+	defer getResp.Body.Close()
+	require.Equal(t, http.StatusOK, getResp.StatusCode)
+	assert.Equal(t, "application/pdf", getResp.Header.Get("Content-Type"))
+	body, err := io.ReadAll(getResp.Body)
+	require.NoError(t, err)
+	assert.Equal(t, content, body)
+
+	missing, err := app.Test(testutil.AuthRequest(t, http.MethodGet, "/uploads/nope.pdf", nil, rep.ID, rep.Role), -1)
+	require.NoError(t, err)
+	defer missing.Body.Close()
+	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
 }

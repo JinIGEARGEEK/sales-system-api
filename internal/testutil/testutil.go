@@ -328,6 +328,19 @@ func App(t *testing.T) (*fiber.App, *gorm.DB) {
 // be nil.
 func AppWithConfig(t *testing.T, modify func(*config.Config)) (*fiber.App, *gorm.DB) {
 	t.Helper()
+	return appWith(t, modify, utils.NewMemoryStorage())
+}
+
+// AppWithStorage is App backed by the given Storage — e.g. a LocalStorage
+// in t.TempDir(), whose files (unlike MemoryStorage's) fail to read once
+// closed, the way a real disk or S3 body does.
+func AppWithStorage(t *testing.T, storage utils.Storage) (*fiber.App, *gorm.DB) {
+	t.Helper()
+	return appWith(t, nil, storage)
+}
+
+func appWith(t *testing.T, modify func(*config.Config), storage utils.Storage) (*fiber.App, *gorm.DB) {
+	t.Helper()
 	once.Do(setup)
 	acquireDBLock(t)
 	require.NoError(t, TruncateAll(testDB), "truncate tables before test")
@@ -338,12 +351,12 @@ func AppWithConfig(t *testing.T, modify func(*config.Config)) (*fiber.App, *gorm
 		modify(&copied)
 		cfg = &copied
 	}
-	// MemoryStorage — no real disk or bucket needed for the suite to pass;
-	// see utils.Storage's doc.
+	// MemoryStorage by default — no real disk or bucket needed for the
+	// suite to pass; see utils.Storage's doc.
 	proxies, err := clientip.New(cfg.TrustedProxies)
 	require.NoError(t, err, "parse TrustedProxies")
 	// accessLog off: the suite's thousands of requests would bury failures.
-	app := server.New(cfg, testDB, utils.NewMemoryStorage(), proxies, false)
+	app := server.New(cfg, testDB, storage, proxies, false)
 	return app, testDB
 }
 
