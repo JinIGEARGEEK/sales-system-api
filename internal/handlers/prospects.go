@@ -75,11 +75,18 @@ func rejectManualConvertedStatus(c *fiber.Ctx, newStatus, current models.Prospec
 	return utils.ErrHandled
 }
 
+// maxLineIDLen bounds Prospect.line_id (LINE IDs are at most 20
+// characters; the slack allows a pasted "@id" or a short note).
+const maxLineIDLen = 64
+
 type prospectForm struct {
-	Name       string                `json:"name"`
-	CompanyID  *uint                 `json:"company_id"`
-	Email      string                `json:"email"`
-	Phone      string                `json:"phone"`
+	Name      string `json:"name"`
+	CompanyID *uint  `json:"company_id"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	// LineID: trimmed, blank = null, ≤ maxLineIDLen runes; kept on update
+	// when omitted.
+	LineID     *string               `json:"line_id"`
 	Source     models.ProspectSource `json:"source"`
 	Status     models.ProspectStatus `json:"status"`
 	Notes      string                `json:"notes"`
@@ -137,12 +144,16 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if err := validateAssignee(h.DB, form.AssignedTo); err != nil {
 		return respondAssigneeErr(c, err)
 	}
+	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
+	if err != nil {
+		return nil
+	}
 	if err := rejectDuplicate(c, h.DB, &models.Prospect{}, "prospect", form.Email, form.Phone); err != nil {
 		return nil
 	}
 
 	prospect := models.Prospect{
-		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone,
+		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone, LineID: lineID,
 		Source: form.Source, Status: form.Status, Notes: form.Notes, AssignedTo: form.AssignedTo,
 		Tags:         pq.StringArray(form.Tags),
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
@@ -225,6 +236,10 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if !models.IsValidBusinessUnit(form.BusinessUnit) {
 		return utils.ValidationError(c, "business_unit must be Project or Product", map[string][]string{"business_unit": {"invalid"}})
 	}
+	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
+	if err != nil {
+		return nil
+	}
 	// Only a changed owner is checked — see LeadHandler.Update.
 	if !utils.UintPtrEqual(form.AssignedTo, prospect.AssignedTo) {
 		if err := validateAssignee(h.DB, form.AssignedTo); err != nil {
@@ -243,6 +258,11 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	prospect.Source, prospect.Status, prospect.Notes, prospect.AssignedTo = form.Source, form.Status, form.Notes, form.AssignedTo
 	prospect.Tags = pq.StringArray(form.Tags)
 	prospect.BusinessUnit, prospect.BusinessUnitItem = form.BusinessUnit, form.BusinessUnitItem
+	// Newer than existing clients, so an omitted key keeps it (like
+	// stale_days); explicit null or "" clears.
+	if bodyHas(c, "line_id") {
+		prospect.LineID = lineID
+	}
 	if oldStatus != prospect.Status {
 		prospect.MarkStageEntered(string(oldStatus))
 		// No drag geometry on the edit form — append to the new lane's end.
@@ -252,7 +272,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	// Logs a company-scoped Activity when the stage actually changed, so
 	// Company.last_activity_at reflects that the customer was contacted —
 	// a stage move (including into Disqualified) is treated as real contact.
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&prospect).Error; err != nil {
 			return err
 		}

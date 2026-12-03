@@ -10,15 +10,18 @@ import (
 type LeadStatus string
 
 const (
-	LeadStatusNew          LeadStatus = "New"
-	LeadStatusContacted    LeadStatus = "Contacted"
-	LeadStatusQualified    LeadStatus = "Qualified"
+	LeadStatusNew       LeadStatus = "New"
+	LeadStatusContacted LeadStatus = "Contacted"
+	LeadStatusQualified LeadStatus = "Qualified"
+	// LeadStatusNurturing — no project now, but worth keeping warm for a
+	// later one (added 2026-12-03). Open, like New/Contacted/Qualified.
+	LeadStatusNurturing    LeadStatus = "Nurturing"
 	LeadStatusDisqualified LeadStatus = "Disqualified"
 )
 
 // ValidLeadStatuses is every LeadStatus, in lane order.
 var ValidLeadStatuses = []LeadStatus{
-	LeadStatusNew, LeadStatusContacted, LeadStatusQualified, LeadStatusDisqualified,
+	LeadStatusNew, LeadStatusContacted, LeadStatusQualified, LeadStatusNurturing, LeadStatusDisqualified,
 }
 
 func IsValidLeadStatus(s LeadStatus) bool {

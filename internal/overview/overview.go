@@ -537,6 +537,7 @@ func buildZones(db *gorm.DB, f Filters, w Window, limit int) ([]Zone, Highlight,
 		{string(models.LeadStatusNew), laneOpen, models.DefaultStaleDays},
 		{string(models.LeadStatusContacted), laneOpen, models.DefaultStaleDays},
 		{string(models.LeadStatusQualified), laneOpen, models.DefaultStaleDays},
+		{string(models.LeadStatusNurturing), laneOpen, models.DefaultStaleDays},
 		{string(models.LeadStatusDisqualified), laneLost, 0},
 		{leadConvertedLane, laneConverted, 0},
 	}

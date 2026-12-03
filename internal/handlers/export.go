@@ -193,12 +193,12 @@ func (h *ExportHandler) Companies(c *fiber.Ctx) error {
 	query = query.Order("companies.created_at DESC, companies.id DESC")
 
 	custom := activeCustomFieldColumns(h.DB, models.CustomFieldEntityCompany)
-	header := append([]string{"Name", "Industry", "Size", "Website", "Tags", "Status", "Legal Name", "Address", "Tax ID", "Branch Code", "Postal Code", "Business Category", "Notes", "Created Date"}, customFieldHeaders(custom)...)
+	header := append([]string{"Name", "Industry", "Size", "Website", "Tags", "Status", "Legal Name", "Address", "Tax ID", "Branch Code", "Postal Code", "Business Category", "Province", "Notes", "Created Date"}, customFieldHeaders(custom)...)
 	return exportStream(c, query, "companies.csv", header, func(w *csv.Writer, batch []models.Company) error {
 		for _, co := range batch {
 			if err := writeCSVRow(w, append([]string{
 				co.Name, co.Industry, co.Size, co.Website, joinTags(co.Tags), string(co.Status),
-				utils.DerefString(co.LegalName), utils.DerefString(co.Address), utils.DerefString(co.TaxID), utils.DerefString(co.BranchCode), utils.DerefString(co.PostalCode), utils.DerefString(co.BusinessCategory), co.Notes,
+				utils.DerefString(co.LegalName), utils.DerefString(co.Address), utils.DerefString(co.TaxID), utils.DerefString(co.BranchCode), utils.DerefString(co.PostalCode), utils.DerefString(co.BusinessCategory), utils.DerefString(co.Province), co.Notes,
 				co.CreatedAt.Format("2006-01-02"),
 			}, customFieldCells(custom, co.CustomFields)...)); err != nil {
 				return err

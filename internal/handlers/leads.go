@@ -350,7 +350,8 @@ func (h *LeadHandler) pickAutoAssignee() (*uint, error) {
 	if err := h.DB.Model(&models.Lead{}).
 		Select("assigned_to as user_id, count(*) as cnt").
 		Where("assigned_to IS NOT NULL AND status NOT IN ?",
-			[]models.LeadStatus{models.LeadStatusQualified, models.LeadStatusDisqualified}).
+			// A Nurturing Lead is parked for later, not active work.
+			[]models.LeadStatus{models.LeadStatusQualified, models.LeadStatusNurturing, models.LeadStatusDisqualified}).
 		Group("assigned_to").Scan(&leadLoads).Error; err != nil {
 		return nil, err
 	}

@@ -212,7 +212,7 @@ interface AdminUser extends User {
 `interfaces/crm.d.ts` → `Lead`:
 
 ```ts
-type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Disqualified'
+type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Nurturing' | 'Disqualified' // Nurturing added 2026-12-03: no project now, worth keeping warm; open (an Overview lane between Qualified and Disqualified, sort=status order 4, not counted as active load in round-robin assignment)
 type LeadSource = 'Referral' | 'Website' | 'Event' | 'Ads' | 'Other'
 
 interface Lead {
@@ -272,6 +272,7 @@ Added 2026-09-01. The pre-Lead marketing funnel entity — Marketing works a Pro
 
 ```ts
 type ProspectStatus = 'New' | 'Engaging' | 'Nurturing' | 'Disqualified' | 'Converted'
+// Prospect.line_id (added 2026-12-03): optional LINE ID — trimmed, blank = null, at most 64 characters (422 line_id: too_long); an update that omits it keeps the saved value.
 type LeadSource = 'Referral' | 'Website' | 'Event' | 'Ads' | 'Other'   // same enum Lead.source uses — see §8.8
 
 interface Prospect {
@@ -407,6 +408,8 @@ A Company can be looked up by tax ID in the Department of Business Development's
 - **`GET /companies/registry-lookup?tax_id=`** returns `{ data: CompanyRegistry + existing_companies }` for prefilling the Company form. `existing_companies` is `[{id, name, branch_code, status}]`: every non-deleted Company with that `tax_id` (head office / null branch first, then by branch code; at most 50), `[]` when none, so the form can link to an existing Company instead of hitting Create's `409`. Also on the Open API as **`GET /open/companies/registry-lookup`** (`companies:read`, `salesPipelineRoles` owner). `404 REGISTRY_NOT_FOUND` when the registry has no such juristic person; `503 REGISTRY_UNAVAILABLE` when it can't be reached or answers in an unreadable format.
 - **`POST /companies/:id/registry/refresh`** does the same lookup for the Company's saved `tax_id` (`422` `tax_id: invalid` if it has none or it's invalid) and stores the result as `Company.registry`, touching only `registry`/`updated_by`/`updated_at`; returns the Company and emits `company.updated`. `404 REGISTRY_NOT_FOUND` keeps the previous snapshot; `503` as above.
 - **`Company.registry`** (jsonb, `null` until refreshed) is server-written only: `POST`/`PUT /companies` ignore it in the body and a `PUT` keeps it. Merge copies a source's snapshot into a target without one when its `juristic_id` equals the target's `tax_id`.
+- **`Company.province`** (added 2026-12-03): จังหวัด, free text — trimmed, blank = `null`, at most 64 characters (`422` `province: too_long`); omitted on `PUT` = kept, like `business_category`. The staff form suggests the 77 provinces and the DBD lookup offers the head office's. Merge fills an empty one; the Companies CSV export has a Province column after Business Category.
+- **`Attachment.caption`** (added 2026-12-03): an optional line about the file, set on `POST /attachments` (multipart field `caption`, or `caption` in the link body) — trimmed, blank = `null`, at most 255 characters (`422` `caption: too_long`).
 - **`CompanyRegistry`**: `source` (`"dbd"`), `juristic_id`, `name_th`, `name_en`, `juristic_type`, `status` (the registry's wording) and `operating` (true only for "ยังดำเนินกิจการอยู่"), `registered_on` (`YYYY-MM-DD` or `null`), `registered_capital`/`paid_up_capital` (baht or `null`), `branch_name` and `head_office`, `objective_code`/`objective_th`/`objective_en`, `address` (the head-office address as one Thai line — DBD gives **no postcode**), `sub_district`/`district`/`province`, `checked_at` (when the registry was asked; a cached answer keeps its original time).
 
 ## 5. Contacts
