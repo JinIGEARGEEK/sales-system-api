@@ -98,6 +98,7 @@ func fillCompanyFields(target *models.Company, sources []*models.Company) (fille
 	fillPtr(&target.LegalName, "legal_name", &filled, pickPtr(func(c *models.Company) *string { return c.LegalName }))
 	fillPtr(&target.Address, "address", &filled, pickPtr(func(c *models.Company) *string { return c.Address }))
 	fillPtr(&target.PostalCode, "postal_code", &filled, pickPtr(func(c *models.Company) *string { return c.PostalCode }))
+	fillPtr(&target.BusinessCategory, "business_category", &filled, pickPtr(func(c *models.Company) *string { return c.BusinessCategory }))
 
 	// website: compared by derived domain (what the unique index is on),
 	// falling back to the case-insensitive URL when there's no host.

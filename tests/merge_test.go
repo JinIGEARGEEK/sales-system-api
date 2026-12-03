@@ -147,6 +147,7 @@ func TestMerge_Companies(t *testing.T) {
 	src2 := seedNamedCompany(t, db, models.Company{
 		Name: "Acme Thailand", Industry: "Retail", Size: "51-200", Notes: "from src2",
 		Tags: pq.StringArray{"partner"}, TaxID: strp("0999999999999"), Address: strp("Bangkok"),
+		BusinessCategory: strp("Software publishing"),
 	})
 	sources := []uint{src1.ID, src2.ID}
 
@@ -237,7 +238,7 @@ func TestMerge_Companies(t *testing.T) {
 	assert.Equal(t, "Acme Co., Ltd.", *got.LegalName)
 	assert.Equal(t, "Bangkok", *got.Address)
 	assert.Equal(t, pq.StringArray{"vip", "enterprise", "partner"}, got.Tags)
-	assert.ElementsMatch(t, []string{"industry", "size", "notes", "legal_name", "address", "branch_code", "tags"}, out.Data.Filled)
+	assert.ElementsMatch(t, []string{"industry", "size", "notes", "legal_name", "address", "branch_code", "business_category", "tags"}, out.Data.Filled)
 	assert.ElementsMatch(t, []mergeConflictOut{
 		{Field: "website", SourceID: src1.ID, Value: "https://acme-ltd.example"},
 		{Field: "tax_id", SourceID: src2.ID, Value: "0999999999999"},
