@@ -4,6 +4,11 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — LINE ID on Leads and Contacts
+
+- **Added:** `Lead.line_id` and `Contact.line_id` — the same rules as `Prospect.line_id` (trimmed, blank = `null`, ≤ 64 → `422 too_long`, kept when a `PUT` omits it).
+- **Changed:** converting a Potential Customer copies its `line_id` onto the new Lead and Contact; both conversions fill it on a reused Contact that has none (never overwriting). A Contact merge fills a blank `line_id` from a source. Tests: `TestLeadAndContactLineID`, `TestConvertCarriesLineID`.
+
 ## Unreleased — Warn when uploads aren't durable
 
 - **Added:** a boot-log `WARNING` when uploads are stored on local disk outside `APP_ENV=development` and no Railway Volume (`RAILWAY_VOLUME_MOUNT_PATH`) covers the upload directory — such files are wiped on every redeploy. Not a boot failure (`newStorageBackend`'s reasoning stands). Test: `cmd/api/main_test.go`.

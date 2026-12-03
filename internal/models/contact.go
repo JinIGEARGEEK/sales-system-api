@@ -6,10 +6,13 @@ import "github.com/lib/pq"
 type Contact struct {
 	AuditedModel
 	ConsentFields
-	CompanyID uint           `gorm:"not null;index" json:"company_id"`
-	Name      string         `gorm:"not null" json:"name"`
-	Email     string         `json:"email"`
-	Phone     string         `json:"phone"`
+	CompanyID uint   `gorm:"not null;index" json:"company_id"`
+	Name      string `gorm:"not null" json:"name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	// LineID — the contact's LINE ID (optional; carried over from the
+	// Potential Customer/Lead a conversion created this Contact from).
+	LineID    *string        `json:"line_id"`
 	RoleTitle string         `json:"role_title"`
 	Tags      pq.StringArray `gorm:"type:text[];index:idx_contacts_tags,type:gin" json:"tags"`
 	// index — mirrors Company.Status's own index: List/Export both filter on

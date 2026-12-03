@@ -189,6 +189,7 @@ func fillContactFields(target *models.Contact, sources []*models.Contact) (fille
 	fillString(&target.Email, "email", &filled, pick(func(c *models.Contact) string { return c.Email }))
 	fillString(&target.Phone, "phone", &filled, pick(func(c *models.Contact) string { return c.Phone }))
 	fillString(&target.RoleTitle, "role_title", &filled, pick(func(c *models.Contact) string { return c.RoleTitle }))
+	fillPtr(&target.LineID, "line_id", &filled, sourceValues(sources, func(c *models.Contact) *string { return c.LineID }))
 
 	if !target.IsPrimary {
 		for _, s := range sources {

@@ -15121,6 +15121,10 @@
                     "description": "IsPrimary marks the one Contact a Sales rep should reach first for this\nCompany (FR-CRM-012). Enforced as at-most-one-per-company at the handler\nlayer (ContactHandler.Create/Update), not a DB constraint, since GORM has\nno native \"unique where true\" partial index helper.",
                     "type": "boolean"
                 },
+                "line_id": {
+                    "description": "LineID — the contact's LINE ID (optional; carried over from the\nPotential Customer/Lead a conversion created this Contact from).",
+                    "type": "string"
+                },
                 "marketing_consent": {
                     "type": "boolean"
                 },
@@ -15699,6 +15703,10 @@
                     "type": "string"
                 },
                 "last_engaged_at": {
+                    "type": "string"
+                },
+                "line_id": {
+                    "description": "LineID — the contact's LINE ID (optional; carried over from the\nPotential Customer on conversion).",
                     "type": "string"
                 },
                 "location": {
@@ -17375,6 +17383,10 @@
                 "is_primary": {
                     "type": "boolean"
                 },
+                "line_id": {
+                    "description": "LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when\nthe key is omitted.",
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -17985,6 +17997,10 @@
                 },
                 "job_title": {
                     "description": "Lead-scoring Fit inputs and the manual Sales Ready mark — pointers so\nan omitted field keeps the stored value on PUT (older clients don't\nsend them). sales_ready: false clears a mark; classification \"sql\"\nstill sets one.",
+                    "type": "string"
+                },
+                "line_id": {
+                    "description": "LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when\nthe key is omitted (newer than existing clients).",
                     "type": "string"
                 },
                 "location": {

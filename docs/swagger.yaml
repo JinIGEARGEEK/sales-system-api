@@ -524,6 +524,11 @@ definitions:
           layer (ContactHandler.Create/Update), not a DB constraint, since GORM has
           no native "unique where true" partial index helper.
         type: boolean
+      line_id:
+        description: |-
+          LineID — the contact's LINE ID (optional; carried over from the
+          Potential Customer/Lead a conversion created this Contact from).
+        type: string
       marketing_consent:
         type: boolean
       name:
@@ -990,6 +995,11 @@ definitions:
           omitted field keeps the stored value.
         type: string
       last_engaged_at:
+        type: string
+      line_id:
+        description: |-
+          LineID — the contact's LINE ID (optional; carried over from the
+          Potential Customer on conversion).
         type: string
       location:
         type: string
@@ -2316,6 +2326,11 @@ definitions:
         type: string
       is_primary:
         type: boolean
+      line_id:
+        description: |-
+          LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when
+          the key is omitted.
+        type: string
       name:
         type: string
       phone:
@@ -2774,6 +2789,11 @@ definitions:
           an omitted field keeps the stored value on PUT (older clients don't
           send them). sales_ready: false clears a mark; classification "sql"
           still sets one.
+        type: string
+      line_id:
+        description: |-
+          LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when
+          the key is omitted (newer than existing clients).
         type: string
       location:
         type: string

@@ -273,6 +273,7 @@ Added 2026-09-01. The pre-Lead marketing funnel entity — Marketing works a Pro
 ```ts
 type ProspectStatus = 'New' | 'Engaging' | 'Nurturing' | 'Disqualified' | 'Converted'
 // Prospect.line_id (added 2026-12-03): optional LINE ID — trimmed, blank = null, at most 64 characters (422 line_id: too_long); an update that omits it keeps the saved value.
+// Lead.line_id / Contact.line_id (added 2026-12-04): the same rules. POST /prospects/:id/convert copies the Prospect's line_id onto the new Lead and Contact; both conversions (Prospect → Lead, Lead → Deal) fill it on a reused Contact that has none, never overwriting one. A Contact merge fills a blank line_id from a source.
 type LeadSource = 'Referral' | 'Website' | 'Event' | 'Ads' | 'Other'   // same enum Lead.source uses — see §8.8
 
 interface Prospect {

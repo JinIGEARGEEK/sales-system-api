@@ -58,10 +58,13 @@ func (h *ContactHandler) List(c *fiber.Ctx) error {
 }
 
 type contactForm struct {
-	CompanyID uint     `json:"company_id"`
-	Name      string   `json:"name"`
-	Email     string   `json:"email"`
-	Phone     string   `json:"phone"`
+	CompanyID uint   `json:"company_id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	// LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when
+	// the key is omitted.
+	LineID    *string  `json:"line_id"`
 	RoleTitle string   `json:"role_title"`
 	Tags      []string `json:"tags"`
 	Status    string   `json:"status"`
@@ -171,9 +174,14 @@ func (h *ContactHandler) Create(c *fiber.Ctx) error {
 		return nil
 	}
 
+	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
+	if err != nil {
+		return nil
+	}
+
 	actorID := middleware.CurrentUserID(c)
 	contact := models.Contact{
-		CompanyID: form.CompanyID, Name: form.Name, Email: form.Email, Phone: form.Phone,
+		CompanyID: form.CompanyID, Name: form.Name, Email: form.Email, Phone: form.Phone, LineID: lineID,
 		RoleTitle: form.RoleTitle, Tags: pq.StringArray(normalizeTags(form.Tags)),
 		Status: status, IsPrimary: form.IsPrimary, CustomFields: customFields,
 	}
@@ -257,12 +265,19 @@ func (h *ContactHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
+	if err != nil {
+		return nil
+	}
 
 	if form.CompanyID != 0 {
 		contact.CompanyID = form.CompanyID
 	}
 	contact.CustomFields = customFields
 	contact.Name, contact.Email, contact.Phone, contact.RoleTitle = form.Name, form.Email, form.Phone, form.RoleTitle
+	if bodyHas(c, "line_id") {
+		contact.LineID = lineID
+	}
 	contact.Tags = pq.StringArray(normalizeTags(form.Tags))
 	if status != "" {
 		contact.Status = status
