@@ -161,11 +161,17 @@ type companyFormResult struct {
 	PostalCode *string
 	// BusinessCategory is the trimmed value to store (nil = none).
 	BusinessCategory *string
+	// Province likewise (nil = none).
+	Province *string
 }
 
 // maxBusinessCategoryLen bounds Company.business_category (DBD's objective
 // texts run to ~150 characters).
 const maxBusinessCategoryLen = 255
+
+// maxProvinceLen bounds Company.province (the longest Thai province name is
+// well under it).
+const maxProvinceLen = 64
 
 var fiveDigitCode = regexp.MustCompile(`^[0-9]{5}$`)
 
@@ -226,7 +232,7 @@ func sameOptionalString(a, b *string) bool {
 // that writes, so a rejected request never leaves a new industry option
 // behind. current is the Company being updated (nil on Create).
 //
-// On Update, branch_code/postal_code/business_category keep current's values when the body
+// On Update, branch_code/postal_code/business_category/province keep current's values when the body
 // omits the key: they're newer than every existing client (the staff Company
 // form, earlier integrations), so leaving them out mustn't wipe them. Same
 // rule as stale_days (staleDaysFromBody). Explicit null or "" still clears.
@@ -266,8 +272,15 @@ func validateCompanyForm(c *fiber.Ctx, db *gorm.DB, form companyForm, current *m
 		_ = utils.ValidationError(c, fmt.Sprintf("business_category is at most %d characters", maxBusinessCategoryLen), map[string][]string{"business_category": {"too_long"}})
 		return companyFormResult{}, utils.ErrHandled
 	}
+	province, err := optionalText(c, "province", form.Province, maxProvinceLen)
+	if err != nil {
+		return companyFormResult{}, err
+	}
 	if current != nil {
 		keys, _ := bodyKeys(c)
+		if !keys.has("province") {
+			province = current.Province
+		}
 		if !keys.has("branch_code") {
 			branchCode = current.BranchCode
 		}
@@ -316,7 +329,7 @@ func validateCompanyForm(c *fiber.Ctx, db *gorm.DB, form companyForm, current *m
 		return companyFormResult{}, utils.ErrHandled
 	}
 
-	return companyFormResult{Domain: domain, Status: status, TaxID: taxID, BranchCode: branchCode, PostalCode: postalCode, BusinessCategory: businessCategory}, nil
+	return companyFormResult{Domain: domain, Status: status, TaxID: taxID, BranchCode: branchCode, PostalCode: postalCode, BusinessCategory: businessCategory, Province: province}, nil
 }
 
 type CompanyHandler struct {
@@ -389,6 +402,8 @@ type companyForm struct {
 	PostalCode  *string  `json:"postal_code"`
 	// BusinessCategory: trimmed, blank = null, ≤ maxBusinessCategoryLen runes.
 	BusinessCategory *string `json:"business_category"`
+	// Province: trimmed, blank = null, ≤ maxProvinceLen runes.
+	Province *string `json:"province"`
 }
 
 // Create godoc
@@ -426,8 +441,8 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 		Status:    result.Status,
 		LegalName: form.LegalName, Address: form.Address, TaxID: result.TaxID,
 		BranchCode: result.BranchCode, PostalCode: result.PostalCode,
-		BusinessCategory: result.BusinessCategory,
-		CustomFields:     customFields,
+		BusinessCategory: result.BusinessCategory, Province: result.Province,
+		CustomFields: customFields,
 	}
 	if company.Status == "" {
 		company.Status = models.StatusActive
@@ -509,7 +524,7 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	company.Notes = form.Notes
 	company.LegalName, company.Address, company.TaxID = form.LegalName, form.Address, result.TaxID
 	company.BranchCode, company.PostalCode = result.BranchCode, result.PostalCode
-	company.BusinessCategory = result.BusinessCategory
+	company.BusinessCategory, company.Province = result.BusinessCategory, result.Province
 	company.CustomFields = customFields
 	if result.Status != "" {
 		company.Status = result.Status

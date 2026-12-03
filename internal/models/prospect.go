@@ -35,10 +35,12 @@ type ProspectSource string
 type Prospect struct {
 	AuditedModel
 	ConsentFields
-	Name       string         `gorm:"not null" json:"name"`
-	CompanyID  *uint          `gorm:"index" json:"company_id,omitempty"`
-	Email      string         `json:"email"`
-	Phone      string         `json:"phone"`
+	Name      string `gorm:"not null" json:"name"`
+	CompanyID *uint  `gorm:"index" json:"company_id,omitempty"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	// LineID — the contact's LINE ID (optional, free text).
+	LineID     *string        `json:"line_id"`
 	Source     ProspectSource `gorm:"type:varchar(64);index" json:"source"`
 	Status     ProspectStatus `gorm:"type:varchar(16);default:'New';index" json:"status"`
 	Notes      string         `json:"notes"`

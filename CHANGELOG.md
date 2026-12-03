@@ -4,6 +4,14 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Province, LINE ID, attachment caption, Lead Nurturing
+
+- **Added:** `Company.province` (free text, ≤ 64, blank = `null`, kept when omitted on `PUT`; merge fill; CSV export column after Business Category).
+- **Added:** `Prospect.line_id` (≤ 64, blank = `null`, kept when omitted on `PUT`).
+- **Added:** `Attachment.caption` on `POST /attachments`, both the upload (multipart `caption`) and link shapes (≤ 255, blank = `null`).
+- **Added:** Lead status `Nurturing` — open, an Overview lane between Qualified and Disqualified, sorted between them by `sort=status`, and not counted as active load in round-robin assignment.
+- New helper `optionalText` (`internal/handlers/optional_text.go`) for trimmed, length-capped optional text fields. Tests: `tests/crm_optional_fields_test.go`.
+
 ## Unreleased — Stage subtitles
 
 - **Added:** `PipelineStage.description` and `ProspectStage.description` — the short subtitle under a stage's name on the Kanban lanes (nullable, trimmed, blank = `null`, at most 100 characters → `422` `description: too_long`). Like `stale_days`, an update that omits the key keeps the saved value; explicit `null`/`""` clears. Tests: `tests/stage_description_test.go`.

@@ -232,6 +232,9 @@ definitions:
     type: object
   github_com_igeargeek_sales-system-api_internal_models.Attachment:
     properties:
+      caption:
+        description: Caption — an optional line about the file, shown under its name.
+        type: string
       category:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AttachmentCategory'
       created_at:
@@ -376,6 +379,11 @@ definitions:
       notes:
         type: string
       postal_code:
+        type: string
+      province:
+        description: |-
+          Province (จังหวัด) — free text; the form offers Thailand's 77
+          provinces but any name is accepted (a branch abroad, an old spelling).
         type: string
       registry:
         allOf:
@@ -1203,12 +1211,14 @@ definitions:
     - New
     - Contacted
     - Qualified
+    - Nurturing
     - Disqualified
     type: string
     x-enum-varnames:
     - LeadStatusNew
     - LeadStatusContacted
     - LeadStatusQualified
+    - LeadStatusNurturing
     - LeadStatusDisqualified
   github_com_igeargeek_sales-system-api_internal_models.LostReason:
     enum:
@@ -1578,6 +1588,9 @@ definitions:
         type: string
       id:
         type: integer
+      line_id:
+        description: LineID — the contact's LINE ID (optional, free text).
+        type: string
       marketing_consent:
         type: boolean
       name:
@@ -2264,6 +2277,9 @@ definitions:
       notes:
         type: string
       postal_code:
+        type: string
+      province:
+        description: 'Province: trimmed, blank = null, ≤ maxProvinceLen runes.'
         type: string
       revenue_size:
         type: string
@@ -3252,6 +3268,11 @@ definitions:
       company_id:
         type: integer
       email:
+        type: string
+      line_id:
+        description: |-
+          LineID: trimmed, blank = null, ≤ maxLineIDLen runes; kept on update
+          when omitted.
         type: string
       name:
         type: string

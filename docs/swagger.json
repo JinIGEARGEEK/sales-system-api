@@ -14736,6 +14736,10 @@
         "github_com_igeargeek_sales-system-api_internal_models.Attachment": {
             "type": "object",
             "properties": {
+                "caption": {
+                    "description": "Caption — an optional line about the file, shown under its name.",
+                    "type": "string"
+                },
                 "category": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AttachmentCategory"
                 },
@@ -14927,6 +14931,10 @@
                     "type": "string"
                 },
                 "postal_code": {
+                    "type": "string"
+                },
+                "province": {
+                    "description": "Province (จังหวัด) — free text; the form offers Thailand's 77\nprovinces but any name is accepted (a branch abroad, an old spelling).",
                     "type": "string"
                 },
                 "registry": {
@@ -15965,12 +15973,14 @@
                 "New",
                 "Contacted",
                 "Qualified",
+                "Nurturing",
                 "Disqualified"
             ],
             "x-enum-varnames": [
                 "LeadStatusNew",
                 "LeadStatusContacted",
                 "LeadStatusQualified",
+                "LeadStatusNurturing",
                 "LeadStatusDisqualified"
             ]
         },
@@ -16439,6 +16449,10 @@
                 },
                 "id": {
                     "type": "integer"
+                },
+                "line_id": {
+                    "description": "LineID — the contact's LINE ID (optional, free text).",
+                    "type": "string"
                 },
                 "marketing_consent": {
                     "type": "boolean"
@@ -17307,6 +17321,10 @@
                     "type": "string"
                 },
                 "postal_code": {
+                    "type": "string"
+                },
+                "province": {
+                    "description": "Province: trimmed, blank = null, ≤ maxProvinceLen runes.",
                     "type": "string"
                 },
                 "revenue_size": {
@@ -18689,6 +18707,10 @@
                     "type": "integer"
                 },
                 "email": {
+                    "type": "string"
+                },
+                "line_id": {
+                    "description": "LineID: trimmed, blank = null, ≤ maxLineIDLen runes; kept on update\nwhen omitted.",
                     "type": "string"
                 },
                 "name": {

@@ -37,6 +37,9 @@ type Company struct {
 	// (CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.
 	// Like BranchCode, an update that omits it keeps the saved value.
 	BusinessCategory *string `json:"business_category"`
+	// Province (จังหวัด) — free text; the form offers Thailand's 77
+	// provinces but any name is accepted (a branch abroad, an old spelling).
+	Province *string `json:"province"`
 	// Domain is the lowercase, scheme/www-stripped host extracted from Website
 	// at write time (see utils.ExtractDomain) — indexed so ImportCompanies'
 	// domain-based dedupe is an indexed lookup instead of an in-memory scan of

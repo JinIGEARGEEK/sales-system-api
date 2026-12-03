@@ -166,6 +166,9 @@ func (h *AttachmentHandler) List(c *fiber.Ctx) error {
 	return utils.List(c, attachments, page, perPage, total)
 }
 
+// maxAttachmentCaptionLen bounds Attachment.caption.
+const maxAttachmentCaptionLen = 255
+
 // Create godoc
 // @Summary Create an attachment (Admin/Sales Rep/Sales Manager/Marketing)
 // @Description Two shapes: multipart `file` upload (related_type, related_id, category form fields), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).
@@ -194,6 +197,11 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 				"category":     {"required"},
 			})
 		}
+		caption := c.FormValue("caption")
+		captionValue, err := optionalText(c, "caption", &caption, maxAttachmentCaptionLen)
+		if err != nil {
+			return nil
+		}
 		// Before Storage.Save, so a rejected request leaves no orphan file.
 		if err := attachmentParentAccess(c, h.DB, relatedType, uint(relatedID), true); err != nil {
 			return respondAttachmentParentErr(c, err)
@@ -209,7 +217,7 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 		attachment := models.Attachment{
 			RelatedType: relatedType, RelatedID: uint(relatedID), Category: category,
 			FileName: fh.Filename, FileURL: &fileURL, FileSize: &size, MimeType: &mimeType,
-			UploadedByID: actorID,
+			Caption: captionValue, UploadedByID: actorID,
 		}
 		if err := h.DB.Create(&attachment).Error; err != nil {
 			return utils.Internal(c, "Failed to create attachment")
@@ -223,6 +231,7 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 		Category    models.AttachmentCategory    `json:"category"`
 		FileName    string                       `json:"file_name"`
 		ExternalURL string                       `json:"external_url"`
+		Caption     *string                      `json:"caption"`
 	}
 	if err := c.BodyParser(&form); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
@@ -241,13 +250,17 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 			"external_url": {"must be an http:// or https:// URL"},
 		})
 	}
+	caption, err := optionalText(c, "caption", form.Caption, maxAttachmentCaptionLen)
+	if err != nil {
+		return nil
+	}
 	if err := attachmentParentAccess(c, h.DB, form.RelatedType, form.RelatedID, true); err != nil {
 		return respondAttachmentParentErr(c, err)
 	}
 
 	attachment := models.Attachment{
 		RelatedType: form.RelatedType, RelatedID: form.RelatedID, Category: form.Category,
-		FileName: form.FileName, ExternalURL: &form.ExternalURL, UploadedByID: actorID,
+		FileName: form.FileName, ExternalURL: &form.ExternalURL, Caption: caption, UploadedByID: actorID,
 	}
 	if err := h.DB.Create(&attachment).Error; err != nil {
 		return utils.Internal(c, "Failed to create attachment")
