@@ -14797,6 +14797,10 @@
                     "description": "BranchCode/PostalCode are each exactly five digits when set\n(BranchCode \"00000\" = head office). An update that omits either keeps\nthe saved value (validateCompanyForm).",
                     "type": "string"
                 },
+                "business_category": {
+                    "description": "BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the\nregistered objective when filled from the DBD lookup\n(CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.\nLike BranchCode, an update that omits it keeps the saved value.",
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -17186,6 +17190,10 @@
                     "type": "string"
                 },
                 "branch_code": {
+                    "type": "string"
+                },
+                "business_category": {
+                    "description": "BusinessCategory: trimmed, blank = null, ≤ maxBusinessCategoryLen runes.",
                     "type": "string"
                 },
                 "industry": {

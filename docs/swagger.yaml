@@ -346,6 +346,13 @@ definitions:
           (BranchCode "00000" = head office). An update that omits either keeps
           the saved value (validateCompanyForm).
         type: string
+      business_category:
+        description: |-
+          BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the
+          registered objective when filled from the DBD lookup
+          (CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.
+          Like BranchCode, an update that omits it keeps the saved value.
+        type: string
       created_at:
         type: string
       created_by:
@@ -2235,6 +2242,10 @@ definitions:
       address:
         type: string
       branch_code:
+        type: string
+      business_category:
+        description: 'BusinessCategory: trimmed, blank = null, ≤ maxBusinessCategoryLen
+          runes.'
         type: string
       industry:
         type: string
