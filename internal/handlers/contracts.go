@@ -325,14 +325,23 @@ func (h *ContractHandler) Upload(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.RespondUploadError(c, err)
 	}
-	fileURL := "/uploads/" + key
+	fileURL := utils.UploadURL(key)
 
 	now := time.Now()
 	oldStatus := contract.Status
+	previousFile := contract.SignedFileURL
 	contract.SignedFileURL = &fileURL
 	contract.SignedDate = &now
 	contract.Status = models.ContractStatusSigned
-	return h.saveContract(c, &contract, oldStatus)
+	if err := h.saveContract(c, &contract, oldStatus); err != nil {
+		return err
+	}
+	if c.Response().StatusCode() >= fiber.StatusBadRequest {
+		removeUpload(h.Storage, &fileURL) // not saved: no record points to it
+	} else if previousFile != nil && *previousFile != fileURL {
+		removeUpload(h.Storage, previousFile) // replaced
+	}
+	return nil
 }
 
 // ExportPDF godoc

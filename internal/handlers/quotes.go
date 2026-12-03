@@ -405,7 +405,7 @@ func (h *QuoteHandler) Upload(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.RespondUploadError(c, err)
 	}
-	fileURL := "/uploads/" + key
+	fileURL := utils.UploadURL(key)
 
 	now := time.Now()
 	name := fh.Filename
@@ -449,6 +449,7 @@ func (h *QuoteHandler) Upload(c *fiber.Ctx) error {
 		return createQuoteNumbered(tx, &quote, now)
 	})
 	if err != nil {
+		removeUpload(h.Storage, &fileURL) // no record will point to it
 		return utils.Internal(c, "Failed to create quote")
 	}
 	return utils.Created(c, withEffectiveStatus(quote))
@@ -654,7 +655,7 @@ func (h *QuoteHandler) Duplicate(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a quote
-// @Description Hard delete of a Draft Quote; any other status is a 409. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.
+// @Description Hard delete of a Draft Quote, including its uploaded PDF (if any) in file storage; any other status is a 409. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.
 // @Tags quotes
 // @Security BearerAuth
 // @Param id path int true "Quote ID"
@@ -683,6 +684,8 @@ func (h *QuoteHandler) Delete(c *fiber.Ctx) error {
 	if res.RowsAffected == 0 {
 		return utils.Conflict(c, "only draft quotes can be deleted; this quote has changed, reload it")
 	}
+	// Hard delete: an uploaded quote PDF goes with it.
+	removeUpload(h.Storage, quote.FileURL)
 	return utils.NoContent(c)
 }
 

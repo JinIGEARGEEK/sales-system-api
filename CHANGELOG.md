@@ -4,6 +4,13 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Deleting a record deletes its stored file
+
+- **Fixed:** `DELETE /attachments/:id` and `DELETE /quotes/:id` left the uploaded file in storage (S3 or disk) forever: the record went, the file didn't. They now delete it too. A contract upload that replaces an earlier signed file deletes the old one, and an upload whose record fails to save deletes its own file. Storage deletes are best-effort (logged on failure). Soft-deleted parents keep their files for restore.
+- **Added:** `utils.Storage` gains `Delete(key)` (idempotent) and `List(ctx, fn)`, for local disk, S3 and the in-memory test store; `utils.UploadURL` / `utils.UploadKeyFromURL`.
+- **Added:** `./api storage-cleanup [-apply] [-min-age 24h] [-v]` (`internal/uploads`): reports, or with `-apply` deletes, stored files no Attachment, Quote or Contract points to. It only touches API-made keys older than `-min-age`. Run it once after deploying to clear files orphaned before this fix.
+- Tests: `tests/storage_delete_test.go`, `internal/utils/storage_delete_test.go`.
+
 ## Unreleased — Uploaded files download again
 
 - **Fixed:** `GET /uploads/:key` dropped the connection mid-response for every real file (Railway answered **502 Application failed to respond**): the route closed the file with `defer f.Close()` before fasthttp, which reads a body stream only after the handler returns, had sent it. fasthttp closes the stream itself; the route no longer does. The response now also carries the file's `Content-Type` from its extension. Tests: `TestUploadedFile_ServedFromDisk` runs on a real `LocalStorage` (new `testutil.AppWithStorage`), since `MemoryStorage`'s no-op close hid the bug.
