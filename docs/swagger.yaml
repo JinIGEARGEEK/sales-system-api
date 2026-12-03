@@ -346,6 +346,13 @@ definitions:
           (BranchCode "00000" = head office). An update that omits either keeps
           the saved value (validateCompanyForm).
         type: string
+      business_category:
+        description: |-
+          BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the
+          registered objective when filled from the DBD lookup
+          (CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.
+          Like BranchCode, an update that omits it keeps the saved value.
+        type: string
       created_at:
         type: string
       created_by:
@@ -2236,6 +2243,10 @@ definitions:
         type: string
       branch_code:
         type: string
+      business_category:
+        description: 'BusinessCategory: trimmed, blank = null, ≤ maxBusinessCategoryLen
+          runes.'
+        type: string
       industry:
         type: string
       legal_name:
@@ -2612,6 +2623,17 @@ definitions:
         type: number
       stage:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStage'
+    type: object
+  internal_handlers.existingCompanyRef:
+    properties:
+      branch_code:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActiveArchivedStatus'
     type: object
   internal_handlers.externalRefForm:
     properties:
@@ -3472,6 +3494,74 @@ definitions:
         type: integer
       user_id:
         type: integer
+    type: object
+  internal_handlers.registryLookupResult:
+    properties:
+      address:
+        description: |-
+          Address is the head-office address as one Thai line (house number,
+          building, moo, soi, road, sub-district, district, province). The
+          registry gives no postcode.
+        type: string
+      branch_name:
+        type: string
+      checked_at:
+        description: CheckedAt is when the registry was asked.
+        type: string
+      district:
+        type: string
+      existing_companies:
+        description: |-
+          ExistingCompanies is every non-deleted Company with this tax ID (any
+          branch, head office first); empty when it's new to the CRM.
+        items:
+          $ref: '#/definitions/internal_handlers.existingCompanyRef'
+        type: array
+      head_office:
+        description: |-
+          HeadOffice is true when the registry lists the head office
+          (branch_code "00000" on a tax invoice).
+        type: boolean
+      juristic_id:
+        description: |-
+          JuristicID is the 13-digit juristic registration number, which for a
+          juristic person is also its tax ID.
+        type: string
+      juristic_type:
+        type: string
+      name_en:
+        type: string
+      name_th:
+        type: string
+      objective_code:
+        description: 'The registered objective: TSIC-style code and its Thai/English
+          text.'
+        type: string
+      objective_en:
+        type: string
+      objective_th:
+        type: string
+      operating:
+        type: boolean
+      paid_up_capital:
+        type: number
+      province:
+        type: string
+      registered_capital:
+        type: number
+      registered_on:
+        description: RegisteredOn is the registration date, YYYY-MM-DD.
+        type: string
+      source:
+        description: Source names the registry ("dbd").
+        type: string
+      status:
+        description: |-
+          Status is the registry's own wording (e.g. "ยังดำเนินกิจการอยู่");
+          Operating is true only for that "still operating" status.
+        type: string
+      sub_district:
+        type: string
     type: object
   internal_handlers.salesTargetForm:
     properties:
@@ -5989,7 +6079,8 @@ paths:
         GET /companies/registry-lookup) and saves the result as its `registry` snapshot
         — the only way that field is written. Doesn't touch any other field. 422 when
         the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot
-        is kept); 503 REGISTRY_UNAVAILABLE.
+        is kept); 503 REGISTRY_UNAVAILABLE; 429 REGISTRY_BUSY or TOO_MANY_REQUESTS
+        (shares the lookup's per-user limit).
       parameters:
       - description: Company ID
         in: path
@@ -6010,6 +6101,11 @@ paths:
             type: object
         "422":
           description: No valid tax_id
+          schema:
+            additionalProperties: true
+            type: object
+        "429":
+          description: Too many lookups
           schema:
             additionalProperties: true
             type: object
@@ -6174,10 +6270,14 @@ paths:
       description: Asks the Department of Business Development's open data registry
         for the juristic person with this 13-digit tax ID and returns its snapshot
         (names, type, status, registration date, capital, head office, objective,
-        address — no postcode), for prefilling a Company form. Nothing is saved. Cached
-        24 h per tax ID. 422 for a tax ID that isn't 13 digits with a valid check
-        digit; 404 REGISTRY_NOT_FOUND when the registry has no such juristic person;
-        503 REGISTRY_UNAVAILABLE when it can't be reached.
+        address — no postcode), for prefilling a Company form, plus existing_companies
+        — the Companies already in the CRM with this tax ID (any branch), so the form
+        can link to them instead of creating a duplicate. Nothing is saved. Cached
+        24 h per tax ID; limited to 30 lookups/refreshes a minute per user. 422 for
+        a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND
+        when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when
+        it can't be reached; 429 REGISTRY_BUSY (Retry-After) when too many lookups
+        are queued for the registry, TOO_MANY_REQUESTS past the per-user limit.
       parameters:
       - description: 13-digit tax ID (spaces/dashes allowed)
         in: query
@@ -6190,7 +6290,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CompanyRegistry'
+            $ref: '#/definitions/internal_handlers.registryLookupResult'
         "404":
           description: Not in the registry
           schema:
@@ -6198,6 +6298,11 @@ paths:
             type: object
         "422":
           description: Invalid tax ID
+          schema:
+            additionalProperties: true
+            type: object
+        "429":
+          description: Too many lookups
           schema:
             additionalProperties: true
             type: object
@@ -9101,6 +9206,64 @@ paths:
       summary: Replace a company (Open API)
       tags:
       - open
+  /open/companies/registry-lookup:
+    get:
+      description: 'Asks the Department of Business Development''s open data registry
+        for the juristic person with this 13-digit tax ID. Returns its snapshot (names,
+        type, status, operating, registration date, capital, objective, head-office
+        address) plus existing_companies: the Companies already in the CRM with this
+        tax ID, so you can link to one instead of creating a duplicate. Nothing is
+        saved. By tax ID only (the registry has no name search, directors or contact
+        people). Cached 24 h per tax ID; 30 lookups a minute per key owner. Needs
+        the companies:read scope. See docs/OPEN_API_GUIDE.md.'
+      parameters:
+      - description: 13-digit tax ID (spaces/dashes allowed)
+        in: query
+        name: tax_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.registryLookupResult'
+        "401":
+          description: Missing or invalid X-API-Key
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Key lacks the scope, or its owner's role can't do this
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: REGISTRY_NOT_FOUND
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Invalid tax ID
+          schema:
+            additionalProperties: true
+            type: object
+        "429":
+          description: REGISTRY_BUSY (Retry-After) or TOO_MANY_REQUESTS
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: REGISTRY_UNAVAILABLE
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Look a company up in the official registry (Open API)
+      tags:
+      - open
   /open/contacts:
     get:
       description: Needs the contacts:read scope. See docs/OPEN_API_GUIDE.md.
@@ -10107,8 +10270,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Unlike the staff POST /products (Admin only), any owner role may
-        create here. Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
+      description: The key's owner must be an Admin (as on the staff POST /products).
+        Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
       parameters:
       - description: Fields
         in: body
@@ -10172,7 +10335,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
+      description: The key's owner must be an Admin (as on the staff PATCH /products/:id).
+        Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
       parameters:
       - description: Record ID
         in: path

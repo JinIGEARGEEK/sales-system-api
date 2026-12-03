@@ -25,6 +25,9 @@ var (
 	// couldn't be read (down, timed out, changed format, or lookups are
 	// switched off). Callers say "try again later / fill it in by hand".
 	ErrUnavailable = errors.New("registry: unavailable")
+	// ErrBusy: too many lookups are already queued for the registry (Cached's
+	// MaxWait); the caller should retry in a few seconds. Never cached.
+	ErrBusy = errors.New("registry: too many lookups queued")
 )
 
 // Lookuper finds one juristic person by its normalized 13-digit tax ID.

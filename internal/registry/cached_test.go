@@ -113,12 +113,36 @@ func TestCached_CancelledWhileWaiting(t *testing.T) {
 	fake := &fakeLookuper{fn: func(id string) (*models.CompanyRegistry, error) { return &models.CompanyRegistry{JuristicID: id}, nil }}
 	c := NewCached(fake)
 	c.MinInterval = time.Hour
+	c.MaxWait = 0 // queue, don't refuse
 	_, _ = c.Lookup(context.Background(), "first")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	_, err := c.Lookup(ctx, "second")
 	assert.ErrorIs(t, err, ErrUnavailable)
 	assert.Equal(t, int32(1), fake.calls.Load())
+}
+
+func TestCached_RefusesWhenQueueIsTooLong(t *testing.T) {
+	fake := &fakeLookuper{fn: func(id string) (*models.CompanyRegistry, error) { return &models.CompanyRegistry{JuristicID: id}, nil }}
+	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	c := NewCached(fake)
+	c.Now = func() time.Time { return now }
+	c.MinInterval = time.Hour
+	c.MaxWait = time.Minute
+	_, err := c.Lookup(context.Background(), "first")
+	require.NoError(t, err, "nothing queued: goes straight through")
+
+	_, err = c.Lookup(context.Background(), "second")
+	assert.ErrorIs(t, err, ErrBusy, "the next slot is an hour away, past MaxWait")
+	assert.Equal(t, int32(1), fake.calls.Load())
+
+	got, err := c.Lookup(context.Background(), "first")
+	require.NoError(t, err, "a cached ID is still answered while the queue is full")
+	assert.Equal(t, "first", got.JuristicID)
+
+	now = now.Add(time.Hour)
+	_, err = c.Lookup(context.Background(), "second")
+	assert.NoError(t, err, "a refusal isn't cached")
 }
 
 func TestSetDefault(t *testing.T) {

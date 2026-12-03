@@ -524,6 +524,32 @@ func TestOpenAPI_ProductCreateGetUpdateList(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, listResp.StatusCode)
 }
 
+// TestOpenAPI_ProductWritesNeedAdminOwner: products:write alone doesn't let
+// a non-Admin's key change the catalogue — the staff /products writes are
+// Admin-only, and a scope never grants more than the owner's role.
+func TestOpenAPI_ProductWritesNeedAdminOwner(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	require.NoError(t, db.Create(&models.ProductCategoryOption{Name: "Software", IsActive: true}).Error)
+	product := models.Product{Name: "Existing", Category: "Software", IsActive: true}
+	require.NoError(t, db.Create(&product).Error)
+	body := map[string]interface{}{"name": "Changed", "category": "Software", "price": 1.0}
+
+	for _, role := range []models.Role{models.RoleSalesManager, models.RoleSalesRep, models.RoleMarketing, models.RoleProduction} {
+		owner := testutil.CreateUser(t, db, role)
+		key := createAPIKey(t, app, admin.ID, owner.ID) // legacy scopes: includes products:write
+		resp := doJSON(t, app, openRequest(t, http.MethodPost, "/api/v1/open/products", body, key), nil)
+		require.Equal(t, fiber.StatusForbidden, resp.StatusCode, "%s create", role)
+		resp = doJSON(t, app, openRequest(t, http.MethodPatch, "/api/v1/open/products/"+itoa(product.ID), body, key), nil)
+		require.Equal(t, fiber.StatusForbidden, resp.StatusCode, "%s update", role)
+		resp = doJSON(t, app, openRequest(t, http.MethodGet, "/api/v1/open/products/"+itoa(product.ID), nil, key), nil)
+		require.Equal(t, fiber.StatusOK, resp.StatusCode, "%s can still read", role)
+	}
+	var reloaded models.Product
+	require.NoError(t, db.First(&reloaded, product.ID).Error)
+	require.Equal(t, "Existing", reloaded.Name)
+}
+
 // TestOpenAPI_ProspectCreateGetUpdateList guards the Open API's Prospect
 // endpoints, which reuse ProspectHandler's existing top-level List/Create/
 // Get/Update methods as-is.

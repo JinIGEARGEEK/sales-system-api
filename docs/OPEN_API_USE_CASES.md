@@ -27,7 +27,9 @@ The reference for every endpoint (fields, errors, limits) is [`OPEN_API_GUIDE.md
    |---|---|---|
    | Admin / Sales Manager | Everything the scopes allow, including all reports and every Deal's payment schedule | — |
    | Sales Rep / Marketing | Read all records in scope; write Prospects/Leads/Tasks that are the owner's own or unassigned | Six of the seven reports; payment schedules of other people's Deals |
-   | Production | Projects (status and production reference only), Products, Tasks, Activities | Companies, Contacts, Prospects, Leads, Deals |
+   | Production | Projects (status and production reference only), Products (read), Tasks, Activities | Companies, Contacts, Prospects, Leads, Deals |
+
+   Product catalog writes (`products:write`) also need an **Admin** owner.
 
    Use a dedicated staff account per integration (e.g. "Expense Integration", role Sales Manager) so its changes are easy to tell apart in the CRM's history.
 
@@ -35,7 +37,9 @@ The reference for every endpoint (fields, errors, limits) is [`OPEN_API_GUIDE.md
 
 4. **Map ids with external refs** (§11g) instead of keeping a mapping table: `PUT /open/external-refs` with your system name.
 
-5. **Keep a nightly catch-up sync** with `updated_since` (§11i) in case a webhook was missed while your receiver was down.
+5. **Creating a Company from a Thai tax ID?** Call `GET /open/companies/registry-lookup?tax_id=` first (§6). It returns the official DBD registry record to fill the Company with, and `existing_companies` to link to instead of creating a duplicate.
+
+6. **Keep a nightly catch-up sync** with `updated_since` (§11i) in case a webhook was missed while your receiver was down.
 
 | | Expense | Marketing | Operations |
 |---|---|---|---|

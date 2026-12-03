@@ -15,13 +15,19 @@ import (
 //     NotFoundTTL (1 h), so reopening a form or refreshing right after a
 //     lookup doesn't ask again; an unavailable answer is never cached;
 //   - concurrent lookups of the same ID share one upstream call;
-//   - upstream calls are spaced at least MinInterval apart process-wide.
+//   - upstream calls are spaced at least MinInterval apart process-wide;
+//   - a lookup that would wait more than MaxWait for its slot is refused
+//     with ErrBusy instead of joining an ever-longer queue (a burst of
+//     lookups for different IDs, e.g. a script, must not stall everyone's
+//     form for minutes).
 type Cached struct {
 	Next        Lookuper
 	FoundTTL    time.Duration
 	NotFoundTTL time.Duration
 	MinInterval time.Duration
-	Now         func() time.Time
+	// MaxWait caps the queue: 0 means no cap.
+	MaxWait time.Duration
+	Now     func() time.Time
 
 	mu       sync.Mutex
 	entries  map[string]cacheEntry
@@ -48,7 +54,10 @@ const maxCacheEntries = 5000
 
 // NewCached wraps next with the default TTLs and spacing.
 func NewCached(next Lookuper) *Cached {
-	return &Cached{Next: next, FoundTTL: 24 * time.Hour, NotFoundTTL: time.Hour, MinInterval: 250 * time.Millisecond, Now: time.Now}
+	return &Cached{
+		Next: next, FoundTTL: 24 * time.Hour, NotFoundTTL: time.Hour,
+		MinInterval: 250 * time.Millisecond, MaxWait: 5 * time.Second, Now: time.Now,
+	}
 }
 
 func (c *Cached) Lookup(ctx context.Context, taxID string) (*models.CompanyRegistry, error) {
@@ -69,6 +78,10 @@ func (c *Cached) Lookup(ctx context.Context, taxID string) (*models.CompanyRegis
 		case <-ctx.Done():
 			return nil, ErrUnavailable
 		}
+	}
+	if c.MaxWait > 0 && c.nextSlot.Sub(now) > c.MaxWait {
+		c.mu.Unlock()
+		return nil, ErrBusy
 	}
 	cl := &call{done: make(chan struct{})}
 	c.inflight[taxID] = cl

@@ -46,6 +46,23 @@ func (OpenAPIDocs) CompaniesList() {}
 // @Router /open/companies [post]
 func (OpenAPIDocs) CompaniesCreate() {}
 
+// CompaniesRegistryLookup godoc
+// @Summary Look a company up in the official registry (Open API)
+// @Description Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID. Returns its snapshot (names, type, status, operating, registration date, capital, objective, head-office address) plus existing_companies: the Companies already in the CRM with this tax ID, so you can link to one instead of creating a duplicate. Nothing is saved. By tax ID only (the registry has no name search, directors or contact people). Cached 24 h per tax ID; 30 lookups a minute per key owner. Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.
+// @Tags open
+// @Security ApiKeyAuth
+// @Produce json
+// @Param tax_id query string true "13-digit tax ID (spaces/dashes allowed)"
+// @Success 200 {object} handlers.registryLookupResult
+// @Failure 401 {object} map[string]interface{} "Missing or invalid X-API-Key"
+// @Failure 403 {object} map[string]interface{} "Key lacks the scope, or its owner's role can't do this"
+// @Failure 404 {object} map[string]interface{} "REGISTRY_NOT_FOUND"
+// @Failure 422 {object} map[string]interface{} "Invalid tax ID"
+// @Failure 429 {object} map[string]interface{} "REGISTRY_BUSY (Retry-After) or TOO_MANY_REQUESTS"
+// @Failure 503 {object} map[string]interface{} "REGISTRY_UNAVAILABLE"
+// @Router /open/companies/registry-lookup [get]
+func (OpenAPIDocs) CompaniesRegistryLookup() {}
+
 // CompaniesGet godoc
 // @Summary Get a company (Open API)
 // @Description Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.
@@ -215,7 +232,7 @@ func (OpenAPIDocs) ProductsList() {}
 
 // ProductsCreate godoc
 // @Summary Create a product (Open API)
-// @Description Unlike the staff POST /products (Admin only), any owner role may create here. Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
+// @Description The key's owner must be an Admin (as on the staff POST /products). Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json
@@ -242,7 +259,7 @@ func (OpenAPIDocs) ProductsGet() {}
 
 // ProductsUpdate godoc
 // @Summary Replace a product (Open API)
-// @Description Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
+// @Description The key's owner must be an Admin (as on the staff PATCH /products/:id). Needs the products:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json
