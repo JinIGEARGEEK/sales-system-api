@@ -158,6 +158,19 @@ func fillCompanyFields(target *models.Company, sources []*models.Company) (fille
 		}
 	}
 
+	// The registry snapshot follows the tax ID: an empty one takes the first
+	// source snapshot of the same juristic person.
+	if target.Registry == nil && !blankPtr(target.TaxID) {
+		for _, s := range sources {
+			if s.Registry != nil && s.Registry.JuristicID == *target.TaxID {
+				snap := *s.Registry
+				target.Registry = &snap
+				filled = append(filled, "registry")
+				break
+			}
+		}
+	}
+
 	mergeSourceTags(&target.Tags, sources, func(c *models.Company) pq.StringArray { return c.Tags }, &filled)
 	fillCustomFields(&target.CustomFields, sourceValues(sources, func(c *models.Company) models.CustomFieldValues { return c.CustomFields }), &filled)
 	return filled, conflicts

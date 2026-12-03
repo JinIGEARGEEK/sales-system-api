@@ -83,6 +83,10 @@ type Config struct {
 	// true only when APP_ENV=development, so a local receiver works there
 	// while a production subscription can't be aimed at internal services.
 	WebhookAllowPrivate bool
+	// DBDRegistryURL is the Department of Business Development open data
+	// endpoint for company lookups by tax ID (internal/registry). Empty turns
+	// registry lookups off (they answer 503 REGISTRY_UNAVAILABLE).
+	DBDRegistryURL string
 }
 
 // Connection-pool defaults, used when the DB_* pool vars are unset.
@@ -140,6 +144,7 @@ func Load() *Config {
 
 		AdminInitialPassword: getEnv("ADMIN_INITIAL_PASSWORD", ""),
 
+		DBDRegistryURL:      getEnv("DBD_REGISTRY_URL", "https://openapi.dbd.go.th/api/v1/juristic_person"),
 		WebhookAllowPrivate: getEnv("WEBHOOK_ALLOW_PRIVATE_URLS", webhookAllowPrivateDefault) == "true",
 	}
 }

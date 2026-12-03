@@ -39,6 +39,10 @@ type Company struct {
 	Domain string `gorm:"index" json:"-"`
 	// CustomFields — Admin-defined custom field values; see Deal.CustomFields.
 	CustomFields CustomFieldValues `gorm:"type:jsonb;not null;default:'{}'" json:"custom_fields"`
+	// Registry is the last official-registry snapshot (company_registry.go),
+	// null until someone refreshes it. Server-written only: Create/Update
+	// never take it from the body, and Update's Save keeps the loaded value.
+	Registry *CompanyRegistry `gorm:"type:jsonb;serializer:json" json:"registry"`
 }
 
 func (Company) TableName() string { return "companies" }

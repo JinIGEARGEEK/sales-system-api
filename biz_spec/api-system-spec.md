@@ -360,6 +360,8 @@ interface Company {
 | `DELETE` | `/companies/:id` | 🟢 | Soft delete (`deleted_at`/`deleted_by`, §1.6; `status` is untouched) — never a hard delete, since Deals/Contacts/Payments reference `company_id`. **Admin/Sales Manager only** (`403` otherwise). `409` while the Company has an open or Won (non-deleted) Deal. Delete and `POST /companies/:id/restore` write `company`/`deleted` and `company`/`restored` audit entries (§8.5). Restore is `409` when a live Company has since taken its website domain. |
 | `POST` | `/companies/import` | 🟢 | Bulk import — see §6.2. `FR-CRM-014`. |
 | `POST` | `/companies/import/rows` | 🟢 | Generic column-mapped import (JSON rows) — see §6.2. `FR-CRM-014`. Added 2026-12-02. |
+| `GET` | `/companies/registry-lookup` | 🟢 | Look a juristic person up in the official registry by `?tax_id=` (13 digits; spaces/dashes dropped; `422` `tax_id: invalid` unless the mod-11 check digit is right) — see "Official company registry" below. Nothing is saved. Added 2026-12-03. |
+| `POST` | `/companies/:id/registry/refresh` | 🟢 | Look the Company's own `tax_id` up and save the result as its `registry` snapshot — see "Official company registry" below. Added 2026-12-03. |
 | `POST` | `/companies/:id/merge` | 🟢 | Merge duplicate Companies into `:id`. **Admin/Sales Manager only.** See "Merging duplicates" below. |
 
 
@@ -396,6 +398,15 @@ Company `moved` keys: `contacts`, `deals`, `leads`, `prospects`, `projects`, `cu
 The dormant-company rule (§8.8) now skips soft-deleted Companies, so a merged source doesn't get alerts.
 
 ---
+
+### Official company registry (DBD) — added 2026-12-03
+
+A Company can be looked up by tax ID in the Department of Business Development's open data registry (Open-DBD dataset_11_03, `GET https://openapi.dbd.go.th/api/v1/juristic_person/{13-digit ID}`: public, no key, licence "Open Data Common"). The API calls it server-side only (`internal/registry`), through a cache (24 h per found ID, 1 h per not-found ID, unavailable never cached), shared concurrent lookups and at most one upstream call per 250 ms process-wide. `DBD_REGISTRY_URL` sets the endpoint; empty switches lookups off (every lookup `503`).
+
+- **`GET /companies/registry-lookup?tax_id=`** returns `{ data: CompanyRegistry }` for prefilling the Company form. `404 REGISTRY_NOT_FOUND` when the registry has no such juristic person; `503 REGISTRY_UNAVAILABLE` when it can't be reached or answers in an unreadable format.
+- **`POST /companies/:id/registry/refresh`** does the same lookup for the Company's saved `tax_id` (`422` `tax_id: invalid` if it has none or it's invalid) and stores the result as `Company.registry`, touching only `registry`/`updated_by`/`updated_at`; returns the Company and emits `company.updated`. `404 REGISTRY_NOT_FOUND` keeps the previous snapshot; `503` as above.
+- **`Company.registry`** (jsonb, `null` until refreshed) is server-written only: `POST`/`PUT /companies` ignore it in the body and a `PUT` keeps it. Merge copies a source's snapshot into a target without one when its `juristic_id` equals the target's `tax_id`.
+- **`CompanyRegistry`**: `source` (`"dbd"`), `juristic_id`, `name_th`, `name_en`, `juristic_type`, `status` (the registry's wording) and `operating` (true only for "ยังดำเนินกิจการอยู่"), `registered_on` (`YYYY-MM-DD` or `null`), `registered_capital`/`paid_up_capital` (baht or `null`), `branch_name` and `head_office`, `objective_code`/`objective_th`/`objective_en`, `address` (the head-office address as one Thai line — DBD gives **no postcode**), `sub_district`/`district`/`province`, `checked_at` (when the registry was asked; a cached answer keeps its original time).
 
 ## 5. Contacts
 

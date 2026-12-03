@@ -3038,6 +3038,61 @@
                 }
             }
         },
+        "/companies/registry-lookup": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID and returns its snapshot (names, type, status, registration date, capital, head office, objective, address — no postcode), for prefilling a Company form. Nothing is saved. Cached 24 h per tax ID. 422 for a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when it can't be reached.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "companies"
+                ],
+                "summary": "Look a company up in the official registry",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "13-digit tax ID (spaces/dashes allowed)",
+                        "name": "tax_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CompanyRegistry"
+                        }
+                    },
+                    "404": {
+                        "description": "Not in the registry",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid tax ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "503": {
+                        "description": "Registry unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/companies/trash": {
             "get": {
                 "security": [
@@ -3495,6 +3550,61 @@
                     },
                     "422": {
                         "description": "source_ids empty, over 20, contains the target, or has duplicates",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/companies/{id}/registry/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Looks the Company's own tax_id up in the official registry (as GET /companies/registry-lookup) and saves the result as its `registry` snapshot — the only way that field is written. Doesn't touch any other field. 422 when the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot is kept); 503 REGISTRY_UNAVAILABLE.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "companies"
+                ],
+                "summary": "Refresh a company's registry snapshot",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Company ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company"
+                        }
+                    },
+                    "404": {
+                        "description": "Company not found, or not in the registry",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "No valid tax_id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "503": {
+                        "description": "Registry unavailable",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -14725,6 +14835,14 @@
                 "postal_code": {
                     "type": "string"
                 },
+                "registry": {
+                    "description": "Registry is the last official-registry snapshot (company_registry.go),\nnull until someone refreshes it. Server-written only: Create/Update\nnever take it from the body, and Update's Save keeps the loaded value.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CompanyRegistry"
+                        }
+                    ]
+                },
                 "revenue_size": {
                     "type": "string"
                 },
@@ -14750,6 +14868,79 @@
                     "type": "integer"
                 },
                 "website": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.CompanyRegistry": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address is the head-office address as one Thai line (house number,\nbuilding, moo, soi, road, sub-district, district, province). The\nregistry gives no postcode.",
+                    "type": "string"
+                },
+                "branch_name": {
+                    "type": "string"
+                },
+                "checked_at": {
+                    "description": "CheckedAt is when the registry was asked.",
+                    "type": "string"
+                },
+                "district": {
+                    "type": "string"
+                },
+                "head_office": {
+                    "description": "HeadOffice is true when the registry lists the head office\n(branch_code \"00000\" on a tax invoice).",
+                    "type": "boolean"
+                },
+                "juristic_id": {
+                    "description": "JuristicID is the 13-digit juristic registration number, which for a\njuristic person is also its tax ID.",
+                    "type": "string"
+                },
+                "juristic_type": {
+                    "type": "string"
+                },
+                "name_en": {
+                    "type": "string"
+                },
+                "name_th": {
+                    "type": "string"
+                },
+                "objective_code": {
+                    "description": "The registered objective: TSIC-style code and its Thai/English text.",
+                    "type": "string"
+                },
+                "objective_en": {
+                    "type": "string"
+                },
+                "objective_th": {
+                    "type": "string"
+                },
+                "operating": {
+                    "type": "boolean"
+                },
+                "paid_up_capital": {
+                    "type": "number"
+                },
+                "province": {
+                    "type": "string"
+                },
+                "registered_capital": {
+                    "type": "number"
+                },
+                "registered_on": {
+                    "description": "RegisteredOn is the registration date, YYYY-MM-DD.",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source names the registry (\"dbd\").",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is the registry's own wording (e.g. \"ยังดำเนินกิจการอยู่\");\nOperating is true only for that \"still operating\" status.",
+                    "type": "string"
+                },
+                "sub_district": {
                     "type": "string"
                 }
             }

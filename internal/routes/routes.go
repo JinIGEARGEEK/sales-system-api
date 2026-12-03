@@ -14,6 +14,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/handlers"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/registry"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
@@ -45,6 +46,13 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadH := handlers.NewLeadHandler(db)
 	prospectH := handlers.NewProspectHandler(db)
 	companyH := handlers.NewCompanyHandler(db)
+	// Official company registry (internal/registry): DBD open data, cached;
+	// switched off when DBD_REGISTRY_URL is empty.
+	if cfg.DBDRegistryURL != "" {
+		registry.SetDefault(registry.NewCached(registry.NewDBD(cfg.DBDRegistryURL)))
+	} else {
+		registry.SetDefault(nil)
+	}
 	contactH := handlers.NewContactHandler(db)
 	importH := handlers.NewImportHandler(db)
 	dealH := handlers.NewDealHandler(db)
@@ -440,12 +448,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	companies.Post("/import/rows", importH.ImportMappedRows)
 	// Static routes before "/:id" so e.g. "trash" isn't captured as an id.
 	companies.Get("/trash", managerRoles, companyH.Trash)
+	// Official registry (DBD) lookup for prefilling the form — before /:id.
+	companies.Get("/registry-lookup", companyH.RegistryLookup)
 	companies.Get("/export", managerRoles, exportH.Companies)
 	companies.Get("/:id", companyH.Get)
 	companies.Put("/:id", companyH.Update)
 	companies.Delete("/:id", managerRoles, companyH.Delete)
 	companies.Post("/:id/restore", managerRoles, companyH.Restore)
 	companies.Post("/:id/merge", managerRoles, companyH.Merge)
+	companies.Post("/:id/registry/refresh", companyH.RefreshRegistry)
 	companies.Get("/:companyId/products", productH.ListForCompany)
 	companies.Post("/:companyId/products", productH.AddForCompany)
 	companies.Get("/:companyId/projects", projectH.ListForCompany)
