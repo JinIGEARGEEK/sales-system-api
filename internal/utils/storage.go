@@ -102,6 +102,13 @@ type Storage interface {
 	List(ctx context.Context, fn func(StoredObject) error) error
 }
 
+// KeyWriter stores an object under a given key — for copying objects
+// between storages (internal/uploads backup), not for uploads (Save makes
+// its own key and validates the file).
+type KeyWriter interface {
+	PutKey(key string, r io.Reader, size int64) error
+}
+
 // StoredObject is one entry from Storage.List.
 type StoredObject struct {
 	Key          string
@@ -276,7 +283,21 @@ func (s *LocalStorage) List(ctx context.Context, fn func(StoredObject) error) er
 type S3Storage struct {
 	client *s3.Client
 	bucket string
+	// Timeouts per call, so a stalled S3 fails the request with an error
+	// instead of hanging it until the server's own timeout. A download's
+	// timeout covers streaming the whole body.
+	SaveTimeout     time.Duration
+	DownloadTimeout time.Duration
+	DeleteTimeout   time.Duration
 }
+
+// Default S3Storage timeouts: an upload is at most MaxUploadSize; a
+// download matches the server's WriteTimeout (server.WriteTimeout).
+const (
+	DefaultS3SaveTimeout     = time.Minute
+	DefaultS3DownloadTimeout = 2 * time.Minute
+	DefaultS3DeleteTimeout   = 15 * time.Second
+)
 
 // NewS3Storage builds an S3-compatible client. endpoint/forcePathStyle are
 // only needed for non-AWS providers (R2/B2/MinIO) — leave endpoint empty and
@@ -295,7 +316,10 @@ func NewS3Storage(ctx context.Context, bucket, region, endpoint, accessKeyID, se
 		}
 		o.UsePathStyle = forcePathStyle
 	})
-	return &S3Storage{client: client, bucket: bucket}, nil
+	return &S3Storage{
+		client: client, bucket: bucket,
+		SaveTimeout: DefaultS3SaveTimeout, DownloadTimeout: DefaultS3DownloadTimeout, DeleteTimeout: DefaultS3DeleteTimeout,
+	}, nil
 }
 
 func (s *S3Storage) Save(fh *multipart.FileHeader) (string, int64, error) {
@@ -310,11 +334,16 @@ func (s *S3Storage) Save(fh *multipart.FileHeader) (string, int64, error) {
 	defer src.Close()
 
 	key := newUploadKey(ext)
-	_, err = s.client.PutObject(context.Background(), &s3.PutObjectInput{
+	ctx, cancel := withTimeout(s.SaveTimeout)
+	defer cancel()
+	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(s.bucket),
 		Key:           aws.String(key),
 		Body:          src,
 		ContentLength: aws.Int64(fh.Size),
+		// Recorded so the object says what it is in the bucket too (the
+		// download route sets its own type from the extension).
+		ContentType: aws.String(UploadContentType(ext)),
 	})
 	if err != nil {
 		return "", 0, err
@@ -323,14 +352,79 @@ func (s *S3Storage) Save(fh *multipart.FileHeader) (string, int64, error) {
 }
 
 func (s *S3Storage) Open(key string) (io.ReadCloser, error) {
-	out, err := s.client.GetObject(context.Background(), &s3.GetObjectInput{
+	ctx, cancel := withTimeout(s.DownloadTimeout)
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
 	})
 	if err != nil {
+		cancel()
 		return nil, err
 	}
-	return out.Body, nil
+	// The timeout keeps running while the body streams; closing the body
+	// (fasthttp does, once sent) releases it.
+	return &cancelOnClose{ReadCloser: out.Body, cancel: cancel}, nil
+}
+
+// PutKey writes r (size bytes) under key.
+func (s *S3Storage) PutKey(key string, r io.Reader, size int64) error {
+	if !validKey(key) {
+		return fmt.Errorf("invalid storage key %q", key)
+	}
+	ctx, cancel := withTimeout(s.SaveTimeout)
+	defer cancel()
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:        aws.String(s.bucket),
+		Key:           aws.String(key),
+		Body:          r,
+		ContentLength: aws.Int64(size),
+		ContentType:   aws.String(UploadContentType(filepath.Ext(key))),
+	})
+	return err
+}
+
+// cancelOnClose releases a context when the stream it reads is closed.
+type cancelOnClose struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnClose) Close() error {
+	err := c.ReadCloser.Close()
+	c.cancel()
+	return err
+}
+
+// withTimeout is context.WithTimeout, or no deadline for d <= 0.
+func withTimeout(d time.Duration) (context.Context, context.CancelFunc) {
+	if d <= 0 {
+		return context.WithCancel(context.Background())
+	}
+	return context.WithTimeout(context.Background(), d)
+}
+
+// UploadContentType is the MIME type stored and served for an allowed
+// upload extension.
+func UploadContentType(ext string) string {
+	switch strings.ToLower(ext) {
+	case ".pdf":
+		return "application/pdf"
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".doc":
+		return "application/msword"
+	case ".docx":
+		return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	case ".xls":
+		return "application/vnd.ms-excel"
+	case ".xlsx":
+		return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	case ".csv":
+		return "text/csv"
+	}
+	return "application/octet-stream"
 }
 
 // Delete removes the object. S3 answers a delete of a missing key with
@@ -339,7 +433,9 @@ func (s *S3Storage) Delete(key string) error {
 	if !validKey(key) {
 		return fmt.Errorf("invalid storage key %q", key)
 	}
-	_, err := s.client.DeleteObject(context.Background(), &s3.DeleteObjectInput{
+	ctx, cancel := withTimeout(s.DeleteTimeout)
+	defer cancel()
+	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
 	})
@@ -428,6 +524,19 @@ func (s *MemoryStorage) Delete(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.files, key)
+	return nil
+}
+
+// PutKey stores r under key (tests, and as a backup target).
+func (s *MemoryStorage) PutKey(key string, r io.Reader, _ int64) error {
+	if !validKey(key) {
+		return fmt.Errorf("invalid storage key %q", key)
+	}
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	s.Put(key, data)
 	return nil
 }
 

@@ -4,6 +4,16 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Safer downloads, S3 timeouts, bucket backup, bad-key guard
+
+- **Changed (security):** `GET /uploads/:key` now checks access to the record the file belongs to (attachment parent; quote/contract: sales-pipeline roles + non-deleted Deal) → `403`; a file no record points to is `404`. Before, any logged-in user with the link could download it.
+- **Added:** downloads carry the original file name (Thai names RFC 5987-encoded); PNG/JPEG open inline for preview; `nosniff`, sandbox CSP and `no-store` on every download (`handlers.FileHandler`).
+- **Added:** S3 calls time out (upload 1 min, download 2 min, delete 15 s) instead of hanging; objects are stored with their content type.
+- **Added:** `./api storage-backup [-mirror]` copies uploads missing from a second bucket (`BACKUP_S3_*`) — for a scheduled job. Never removes from the backup unless `-mirror`.
+- **Added:** `/open` failed-key guard: after `OPEN_API_KEY_FAILURE_LIMIT` (default 20) refused keys from one IP in 10 minutes, `429` + `Retry-After` without a database lookup.
+- **Docs:** the up-to-30 s delay for revokes/scope changes on other API servers is now spelled out in the Open API guide.
+- Tests: `tests/file_download_test.go`, `tests/open_api_key_gate_test.go`, `internal/uploads/backup_test.go`.
+
 ## Unreleased — Warn when uploads aren't durable
 
 - **Added:** a boot-log `WARNING` when uploads are stored on local disk outside `APP_ENV=development` and no Railway Volume (`RAILWAY_VOLUME_MOUNT_PATH`) covers the upload directory — such files are wiped on every redeploy. Not a boot failure (`newStorageBackend`'s reasoning stands). Test: `cmd/api/main_test.go`.
