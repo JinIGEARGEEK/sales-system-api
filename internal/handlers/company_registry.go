@@ -13,7 +13,8 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/webhooks"
 )
 
-// Error codes for the official-registry endpoints (spec §6.2).
+// Error codes for the official-registry endpoints (api-system-spec §4,
+// "Official company registry").
 const (
 	registryNotFoundCode    = "REGISTRY_NOT_FOUND"
 	registryUnavailableCode = "REGISTRY_UNAVAILABLE"
