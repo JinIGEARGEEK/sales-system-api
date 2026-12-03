@@ -1,9 +1,7 @@
 package routes
 
 import (
-	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -139,8 +137,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Uploaded files (Quote PDFs, signed Contracts, Attachments) — Storage.Save
 	// returns a root-level "/uploads/<key>" URL (not under /api/v1), so this is
 	// registered on app directly rather than inside the authed group below.
-	// These are business documents, so require auth (any authenticated role, matching the export/PDF
-	// endpoints' access level) rather than serving them unauthenticated.
+	// These are business documents, so require auth, and FileHandler then
+	// checks access to the record the file belongs to.
 	//
 	// Streams through storage.Open rather than fiber's Static/os-backed
 	// serving — the backend may be S3 (see utils.Storage), and this keeps the
@@ -152,20 +150,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// account still on an Admin-assigned password could download documents
 	// it can't reach through any /api/v1 route yet.
 	app.Use("/uploads", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db))
-	app.Get("/uploads/:key", func(c *fiber.Ctx) error {
-		key := c.Params("key")
-		f, err := storage.Open(key)
-		if err != nil {
-			return utils.NotFound(c, "File not found")
-		}
-		// No `defer f.Close()`: fasthttp reads a body stream only after this
-		// handler returns, and closes it itself once sent (it's an
-		// io.Closer). Closing it here dropped every download mid-response
-		// (502 behind Railway's proxy).
-		c.Type(strings.TrimPrefix(filepath.Ext(key), "."))
-		c.Set(fiber.HeaderContentDisposition, "attachment")
-		return c.SendStream(f)
-	})
+	// Access follows the record the file belongs to (handlers.FileHandler).
+	app.Get("/uploads/:key", handlers.NewFileHandler(db, storage).Download)
 
 	// Open API — external/integration access to Company, Contact, Project,
 	// Product, Prospect, and Lead, plus a read-only Deal payment schedule —
@@ -219,7 +205,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many requests — try again shortly")
 		},
 	})
-	open := api.Group("/open", middleware.RequireAPIKey(db), openLimiter, middleware.LogOpenAPIWrites(db))
+	// Bad keys: OPEN_API_KEY_FAILURE_LIMIT (default 20) refused keys per
+	// client IP per 10 minutes, then 429 without a database lookup
+	// (middleware.APIKeyFailureGuard). 0 turns it off.
+	openMiddleware := []fiber.Handler{}
+	if cfg.OpenAPIKeyFailureLimit > 0 {
+		openMiddleware = append(openMiddleware, middleware.APIKeyFailureGuard(proxies.ClientIP, cfg.OpenAPIKeyFailureLimit, 10*time.Minute))
+	}
+	openMiddleware = append(openMiddleware, middleware.RequireAPIKey(db), openLimiter, middleware.LogOpenAPIWrites(db))
+	open := api.Group("/open", openMiddleware...)
 
 	open.Get("/options", openOptionsH.List)
 	open.Get("/me", openOptionsH.Me)

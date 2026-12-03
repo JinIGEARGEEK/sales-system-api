@@ -85,7 +85,7 @@ GET /api/v1/admin/api-keys
 Authorization: Bearer <admin's JWT>
 ```
 
-**Revoke a key** (immediate; instance caches catch up within 30s at the latest):
+**Revoke a key** (immediate on the server that handles the revoke; any other API server keeps the key cached for up to 30 seconds, so allow 30 s before relying on it being refused — the same applies to scope changes and owner deactivation):
 
 ```
 POST /api/v1/admin/api-keys/3/revoke
@@ -162,7 +162,8 @@ X-API-Key: sk_live_<REDACTED-64-HEX-CHARS-SHOWN-ONLY-ONCE-HERE>
 |---|---|
 | Header missing | `401 Unauthorized` — `{"error":{"code":"UNAUTHORIZED","message":"Missing X-API-Key header"}}` |
 | Key unknown, malformed, or revoked | `401 Unauthorized` — `{"error":{"code":"UNAUTHORIZED","message":"Invalid API key"}}` |
-| Owner account since deactivated | Same as above — a key stops working the moment its owner is deactivated |
+| Owner account since deactivated | Same as above — a key stops working once its owner is deactivated (within 30 s, like a revoke) |
+| Too many refused keys from your IP | `429 Too Many Requests` with `Retry-After` — after 20 refused keys (`401`) from one IP in 10 minutes, every `/open` request from it gets `429` until the window ends, without its key being checked. Missing headers and a valid key's own errors don't count. |
 | Valid key, endpoint outside its scopes | `403 Forbidden` — `{"error":{"code":"FORBIDDEN","message":"This API key lacks the deals:read scope"}}`. Where either of two scopes works, both are named: "lacks the payments:read or payment_schedules:read scope". |
 
 Check what a key can do with `GET /api/v1/open/me`: it returns the key's `api_key_id`, `name`, `key_prefix`, `owner_user_id`, `owner_role` and `scopes`.

@@ -83,6 +83,11 @@ type Config struct {
 	// true only when APP_ENV=development, so a local receiver works there
 	// while a production subscription can't be aimed at internal services.
 	WebhookAllowPrivate bool
+
+	// OpenAPIKeyFailureLimit is how many requests with a refused API key one
+	// client IP may send per 10 minutes before /open answers 429 without
+	// looking the key up (middleware.APIKeyFailureGuard). 0 turns it off.
+	OpenAPIKeyFailureLimit int
 	// DBDRegistryURL is the Department of Business Development open data
 	// endpoint for company lookups by tax ID (internal/registry). Empty turns
 	// registry lookups off (they answer 503 REGISTRY_UNAVAILABLE).
@@ -146,6 +151,7 @@ func Load() *Config {
 
 		DBDRegistryURL:      getEnv("DBD_REGISTRY_URL", "https://openapi.dbd.go.th/api/v1/juristic_person"),
 		WebhookAllowPrivate: getEnv("WEBHOOK_ALLOW_PRIVATE_URLS", webhookAllowPrivateDefault) == "true",
+		OpenAPIKeyFailureLimit: getEnvInt("OPEN_API_KEY_FAILURE_LIMIT", 20),
 	}
 }
 

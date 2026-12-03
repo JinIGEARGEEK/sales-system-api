@@ -48,8 +48,13 @@ import (
 
 func main() {
 	// Maintenance subcommands run instead of the server.
-	if len(os.Args) > 1 && os.Args[1] == "storage-cleanup" {
-		os.Exit(runStorageCleanup(os.Args[2:]))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "storage-cleanup":
+			os.Exit(runStorageCleanup(os.Args[2:]))
+		case "storage-backup":
+			os.Exit(runStorageBackup(os.Args[2:]))
+		}
 	}
 
 	cfg := config.Load()
