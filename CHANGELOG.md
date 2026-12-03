@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Warn when uploads aren't durable
+
+- **Added:** a boot-log `WARNING` when uploads are stored on local disk outside `APP_ENV=development` and no Railway Volume (`RAILWAY_VOLUME_MOUNT_PATH`) covers the upload directory — such files are wiped on every redeploy. Not a boot failure (`newStorageBackend`'s reasoning stands). Test: `cmd/api/main_test.go`.
+
 ## Unreleased — Uploaded files download again
 
 - **Fixed:** `GET /uploads/:key` dropped the connection mid-response for every real file (Railway answered **502 Application failed to respond**): the route closed the file with `defer f.Close()` before fasthttp, which reads a body stream only after the handler returns, had sent it. fasthttp closes the stream itself; the route no longer does. The response now also carries the file's `Content-Type` from its extension. Tests: `TestUploadedFile_ServedFromDisk` runs on a real `LocalStorage` (new `testutil.AppWithStorage`), since `MemoryStorage`'s no-op close hid the bug.
