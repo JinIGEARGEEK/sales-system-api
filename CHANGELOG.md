@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Company business category (หมวดธุรกิจ)
+
+- **Added:** `Company.business_category` (nullable text, trimmed, blank = `null`, at most 255 characters — `422` `business_category: too_long`). On `PUT /companies/:id` an omitted key keeps the saved value (like `branch_code`/`postal_code`); explicit `null`/`""` clears. The frontend fills it from the DBD lookup's registered objective. Merge fills an empty one from the sources; the Companies CSV export gains a Business Category column after Postal Code. Tests: `tests/company_business_category_test.go`, `tests/merge_test.go`.
+
 ## Unreleased — Official company registry lookup (DBD)
 
 - **Added:** `GET /companies/registry-lookup?tax_id=` — looks a juristic person up in the Department of Business Development's open data registry (`openapi.dbd.go.th`, public, no key) by its 13-digit tax ID, for prefilling the Company form. `422` for a tax ID without a valid check digit (new `utils.IsValidThaiTaxID`), `404 REGISTRY_NOT_FOUND`, `503 REGISTRY_UNAVAILABLE`.
