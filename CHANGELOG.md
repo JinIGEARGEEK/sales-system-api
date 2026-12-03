@@ -4,6 +4,13 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Official company registry lookup (DBD)
+
+- **Added:** `GET /companies/registry-lookup?tax_id=` — looks a juristic person up in the Department of Business Development's open data registry (`openapi.dbd.go.th`, public, no key) by its 13-digit tax ID, for prefilling the Company form. `422` for a tax ID without a valid check digit (new `utils.IsValidThaiTaxID`), `404 REGISTRY_NOT_FOUND`, `503 REGISTRY_UNAVAILABLE`.
+- **Added:** `POST /companies/:id/registry/refresh` and `Company.registry` (jsonb snapshot: names TH/EN, type, status/`operating`, registration date, capital, head office, objective, address, `checked_at`), written only by refresh; `PUT` keeps it, merge fills it for the same juristic ID.
+- **Added:** `internal/registry` — DBD client (server-side only, 8 s timeout) behind a cache (24 h found / 1 h not found), shared in-flight lookups and a 250 ms global spacing. Config `DBD_REGISTRY_URL` (default the DBD endpoint; empty switches lookups off).
+- Spec §4 "Official company registry". Tests: `internal/registry` (parsing DBD's real response for PTT, address formatting, cache/rate limit), `tests/company_registry_test.go`.
+
 ## Unreleased — In-app notifications (task due/overdue, @mentions)
 
 - **Added:** `models.Notification` (`notifications` table) — a per-user in-app alert with `kind` `task_due` / `task_overdue` / `mention`, a `task_id` or `activity_id` source, `actor_id`, `title`, `body`, `read_at` (spec §7.8).
