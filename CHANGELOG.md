@@ -4,6 +4,18 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Registry lookup hardening, Open API product gate
+
+- **Added:** `GET /companies/registry-lookup` also returns `existing_companies` (`[{id, name, branch_code, status}]`, every non-deleted Company with that tax ID, head office first; `[]` when none), so the form can link to an existing Company before Create would `409`. The snapshot fields stay at the top level.
+- **Added:** `GET /open/companies/registry-lookup` (`companies:read`, same answer) for "look up, then create" integrations.
+- **Added:** registry lookups and refreshes are limited to 30/minute per user (staff and `/open` together; a key counts as its owner) → `429 TOO_MANY_REQUESTS`. A lookup that would wait more than 5 s for the registry's global 250 ms spacing is refused with `429 REGISTRY_BUSY` + `Retry-After: 5` instead of queueing (`registry.ErrBusy`, `Cached.MaxWait`).
+- **Changed (security):** `POST /open/products` and `PATCH /open/products/:id` now need an Admin key owner, like the staff catalog writes. Before, `products:write` alone let a non-Admin's key edit the catalog.
+- Tests: `internal/registry/cached_test.go`, `tests/company_registry_test.go`, `tests/open_api_test.go`.
+
+## Unreleased — Company business category (หมวดธุรกิจ)
+
+- **Added:** `Company.business_category` (nullable text, trimmed, blank = `null`, at most 255 characters — `422` `business_category: too_long`). On `PUT /companies/:id` an omitted key keeps the saved value (like `branch_code`/`postal_code`); explicit `null`/`""` clears. The frontend fills it from the DBD lookup's registered objective. Merge fills an empty one from the sources; the Companies CSV export gains a Business Category column after Postal Code. Tests: `tests/company_business_category_test.go`, `tests/merge_test.go`.
+
 ## Unreleased — Official company registry lookup (DBD)
 
 - **Added:** `GET /companies/registry-lookup?tax_id=` — looks a juristic person up in the Department of Business Development's open data registry (`openapi.dbd.go.th`, public, no key) by its 13-digit tax ID, for prefilling the Company form. `422` for a tax ID without a valid check digit (new `utils.IsValidThaiTaxID`), `404 REGISTRY_NOT_FOUND`, `503 REGISTRY_UNAVAILABLE`.

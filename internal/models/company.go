@@ -32,6 +32,11 @@ type Company struct {
 	// the saved value (validateCompanyForm).
 	BranchCode *string `gorm:"type:varchar(5)" json:"branch_code"`
 	PostalCode *string `gorm:"type:varchar(5)" json:"postal_code"`
+	// BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the
+	// registered objective when filled from the DBD lookup
+	// (CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.
+	// Like BranchCode, an update that omits it keeps the saved value.
+	BusinessCategory *string `json:"business_category"`
 	// Domain is the lowercase, scheme/www-stripped host extracted from Website
 	// at write time (see utils.ExtractDomain) — indexed so ImportCompanies'
 	// domain-based dedupe is an indexed lookup instead of an in-memory scan of

@@ -112,7 +112,7 @@ A key's `scopes` list decides which endpoints it may call. Give each system its 
 | `companies:read` / `:write` | `/open/companies` list, get / create, update |
 | `contacts:read` / `:write` | `/open/contacts` (write includes `/consent`) |
 | `projects:read` / `:write` | `/open/projects` |
-| `products:read` / `:write` | `/open/products` — note: unlike the staff app, Open API product writes have no Admin-only check, so grant `products:write` only to systems that should edit the catalog |
+| `products:read` / `:write` | `/open/products` — writes also need an **Admin** owner, as in the staff app |
 | `prospects:read` / `:write` | `/open/prospects` (write includes `/status`, `/convert`, `/consent`) |
 | `leads:read` / `:write` | `/open/leads` (read includes score breakdown and scoring model; write includes `/status`, `/events`, `/consent`) |
 | `deals:read` | `/open/deals`, their `/quotes` and `/contracts`, `/open/quotes/:id` |
@@ -177,6 +177,8 @@ Check what a key can do with `GET /api/v1/open/me`: it returns the key's `api_ke
 ```
 
 The limit is per-key (keyed on the authenticated key's own id, not the raw header text), not per source IP — safe to call from a shared egress IP (a server, a serverless function pool, etc.) without one integration's traffic capping another's. Authentication is checked *before* the rate limit, so an invalid/unknown key is always rejected with `401` rather than ever counting against (or being limited by) anyone's `300`/minute budget.
+
+**Registry lookups** (`GET /open/companies/registry-lookup`, §6) have a tighter limit of their own: **30/minute per key owner**, shared with that user's lookups in the staff app. Past it you get the same `429 TOO_MANY_REQUESTS`. A separate `429 REGISTRY_BUSY` with `Retry-After: 5` means the government registry's queue is full for everyone; wait and retry.
 
 ## 5. Discovering valid option values
 
@@ -341,6 +343,47 @@ Content-Type: application/json
   "status": "active"
 }
 ```
+
+### `GET /api/v1/open/companies/registry-lookup` — Look up the official registry
+
+Looks a Thai juristic person up in the Department of Business Development's open data registry by its **13-digit tax ID**, and tells you whether it's already in the CRM. Use it before `POST /open/companies` to fill the company from official data and to avoid a `409` duplicate. Nothing is saved. Needs `companies:read`.
+
+```
+GET /api/v1/open/companies/registry-lookup?tax_id=0107544000108
+X-API-Key: sk_live_...
+```
+
+```json
+{
+  "data": {
+    "source": "dbd",
+    "juristic_id": "0107544000108",
+    "name_th": "บริษัท ปตท. จำกัด (มหาชน)",
+    "name_en": "PTT PUBLIC COMPANY LIMITED",
+    "juristic_type": "บริษัทมหาชนจำกัด",
+    "status": "ยังดำเนินกิจการอยู่",
+    "operating": true,
+    "registered_on": "2001-10-01",
+    "registered_capital": 28324335850,
+    "paid_up_capital": 28324335850,
+    "branch_name": "สำนักงานใหญ่",
+    "head_office": true,
+    "objective_code": "71209", "objective_th": "...", "objective_en": "...",
+    "address": "555 ถนนวิภาวดีรังสิต แขวงจตุจักร เขตจตุจักร กรุงเทพมหานคร",
+    "sub_district": "จตุจักร", "district": "เขตจตุจักร", "province": "กรุงเทพมหานคร",
+    "checked_at": "2026-12-03T02:00:00Z",
+    "existing_companies": [
+      { "id": 42, "name": "PTT", "branch_code": "00000", "status": "active" }
+    ]
+  }
+}
+```
+
+- `existing_companies` lists every Company already in the CRM with this tax ID (any branch, head office first); `[]` when it's new. If the branch you want is there, use its `id` instead of creating.
+- To create: `POST /open/companies` with `name` (from `name_th` or `name_en`), `tax_id`, `branch_code: "00000"` for the head office, and `address`. The registry gives **no postcode**.
+- `operating: false` means the company has stopped trading (dissolved, deregistered, etc.). Check before you create a customer from it.
+- By tax ID only: the registry has no name search, and no directors or contact people. Create Contacts from your own data (`POST /open/contacts`).
+- `422` if `tax_id` isn't 13 digits with a valid check digit; `404 REGISTRY_NOT_FOUND` if no juristic person has it; `503 REGISTRY_UNAVAILABLE` if the registry can't be reached; `429` (§4). Answers are cached for 24 h per tax ID.
 
 ## 7. Contacts
 
@@ -574,6 +617,8 @@ Content-Type: application/json
 { "name": "CRM Pro License", "category": "Software", "price": 12000 }
 ```
 
+The key's owner must be an **Admin** (`403` otherwise), as for catalog changes in the staff app.
+
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `name` | string | ✅ | |
@@ -605,7 +650,7 @@ Content-Type: application/json
 { "name": "CRM Pro License", "category": "Software", "price": 15000, "is_active": true }
 ```
 
-`200 OK` on success. `404 Not Found` if the id doesn't exist. `422 Unprocessable Entity` if `name` is missing or `category` isn't an active option.
+`200 OK` on success. `403` unless the key's owner is an Admin. `404 Not Found` if the id doesn't exist. `422 Unprocessable Entity` if `name` is missing or `category` isn't an active option.
 
 ## 10. Prospects
 

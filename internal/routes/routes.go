@@ -232,6 +232,24 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// managerRoles (Admin/Sales Manager) — also declared here for the Open
 	// API's /reports, which carry the staff reports' gate.
 	managerRoles := middleware.RequireRoles(models.RoleAdmin, models.RoleSalesManager)
+	// adminOnly — declared here too so /open product writes carry the staff
+	// /products routes' Admin gate.
+	adminOnly := middleware.RequireRoles(models.RoleAdmin)
+
+	// Official-registry lookups/refreshes (staff and /open alike) each cost a
+	// call to a public government API: one shared limiter, keyed by the
+	// acting user (an API key acts as its owner), so one person or script
+	// can't use up the registry's process-wide request spacing for everyone.
+	registryLimiter := limiter.New(limiter.Config{
+		Max:        30,
+		Expiration: 1 * time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			return "registry:" + strconv.FormatUint(uint64(middleware.CurrentUserID(c)), 10)
+		},
+		LimitReached: func(c *fiber.Ctx) error {
+			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many registry lookups — try again shortly")
+		},
+	})
 
 	// Every /open route below is gated twice: by the key's scopes
 	// (middleware.RequireScope, models.ValidAPIKeyScopes) and by its owner's
@@ -242,6 +260,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openCompanies := open.Group("/companies", salesPipelineRoles)
 	openCompanies.Get("/", scope(models.ScopeCompaniesRead), companyH.List)
 	openCompanies.Post("/", scope(models.ScopeCompaniesWrite), idempotency, companyH.Create)
+	// Official registry (DBD) lookup by tax ID, with the CRM's existing
+	// matches — before /:id.
+	openCompanies.Get("/registry-lookup", scope(models.ScopeCompaniesRead), registryLimiter, companyH.RegistryLookup)
 	openCompanies.Get("/:id", scope(models.ScopeCompaniesRead), companyH.Get)
 	openCompanies.Put("/:id", scope(models.ScopeCompaniesWrite), companyH.Update)
 	// The Company's products (CustomerProduct links) — what operations
@@ -271,9 +292,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// the staff-facing /products routes use, same as Company/Contact above.
 	openProducts := open.Group("/products")
 	openProducts.Get("/", scope(models.ScopeProductsRead), productH.List)
-	openProducts.Post("/", scope(models.ScopeProductsWrite), idempotency, productH.Create)
+	// Writes are Admin-only, as on the staff routes: products:write alone
+	// doesn't let a non-Admin's key edit the catalogue.
+	openProducts.Post("/", adminOnly, scope(models.ScopeProductsWrite), idempotency, productH.Create)
 	openProducts.Get("/:id", scope(models.ScopeProductsRead), productH.Get)
-	openProducts.Patch("/:id", scope(models.ScopeProductsWrite), productH.Update)
+	openProducts.Patch("/:id", adminOnly, scope(models.ScopeProductsWrite), productH.Update)
 
 	// Customer-Product link status (delivery/installation progress) — same
 	// salesPipelineRoles gate as the staff route.
@@ -369,11 +392,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/auth/me", authH.Me)
 	authed.Post("/auth/change-password", authH.ChangePassword)
 
-	// Role gates. salesPipelineRoles (declared above the Open API group) is
+	// Role gates (declared above the Open API group). salesPipelineRoles is
 	// every role but Production. managerRoles (Admin/Sales Manager) guards
 	// bulk actions, Trash/Restore, exports, Company/Contact delete and merge,
-	// Deal reassign, tag writes and the /reports group.
-	adminOnly := middleware.RequireRoles(models.RoleAdmin)
+	// Deal reassign, tag writes and the /reports group. adminOnly guards
+	// users, settings and catalogue writes.
 
 	// Users — Admin only, except /team-members.
 	users := authed.Group("/users", adminOnly)
@@ -449,14 +472,14 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Static routes before "/:id" so e.g. "trash" isn't captured as an id.
 	companies.Get("/trash", managerRoles, companyH.Trash)
 	// Official registry (DBD) lookup for prefilling the form — before /:id.
-	companies.Get("/registry-lookup", companyH.RegistryLookup)
+	companies.Get("/registry-lookup", registryLimiter, companyH.RegistryLookup)
 	companies.Get("/export", managerRoles, exportH.Companies)
 	companies.Get("/:id", companyH.Get)
 	companies.Put("/:id", companyH.Update)
 	companies.Delete("/:id", managerRoles, companyH.Delete)
 	companies.Post("/:id/restore", managerRoles, companyH.Restore)
 	companies.Post("/:id/merge", managerRoles, companyH.Merge)
-	companies.Post("/:id/registry/refresh", companyH.RefreshRegistry)
+	companies.Post("/:id/registry/refresh", registryLimiter, companyH.RefreshRegistry)
 	companies.Get("/:companyId/products", productH.ListForCompany)
 	companies.Post("/:companyId/products", productH.AddForCompany)
 	companies.Get("/:companyId/projects", projectH.ListForCompany)

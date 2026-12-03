@@ -210,3 +210,119 @@ func TestMerge_FillsRegistrySnapshot(t *testing.T) {
 	assert.Equal(t, "PTT PUBLIC COMPANY LIMITED", stored.Registry.NameEN)
 	assert.True(t, utils.IsValidThaiTaxID(stored.Registry.JuristicID))
 }
+
+// registryLookupBody is GET .../registry-lookup's 200 body.
+type registryLookupBody struct {
+	Data struct {
+		models.CompanyRegistry
+		ExistingCompanies []struct {
+			ID         uint    `json:"id"`
+			Name       string  `json:"name"`
+			BranchCode *string `json:"branch_code"`
+			Status     string  `json:"status"`
+		} `json:"existing_companies"`
+	} `json:"data"`
+}
+
+func TestRegistryLookup_ListsExistingCompanies(t *testing.T) {
+	app, db := testutil.App(t)
+	useFakeRegistry(t)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	lookup := func() registryLookupBody {
+		var body registryLookupBody
+		resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodGet, "/api/v1/companies/registry-lookup?tax_id="+pttTaxID, nil, rep.ID, models.RoleSalesRep), &body)
+		require.Equal(t, fiber.StatusOK, resp.StatusCode)
+		return body
+	}
+
+	body := lookup()
+	assert.Equal(t, "PTT PUBLIC COMPANY LIMITED", body.Data.NameEN, "snapshot fields stay at the top level")
+	require.NotNil(t, body.Data.ExistingCompanies, "an empty list, not null")
+	assert.Empty(t, body.Data.ExistingCompanies)
+
+	tax, head, branch := pttTaxID, "00000", "00001"
+	branchCo := models.Company{Name: "PTT Rayong", TaxID: &tax, BranchCode: &branch}
+	headCo := models.Company{Name: "PTT", TaxID: &tax, BranchCode: &head}
+	deleted := models.Company{Name: "PTT (old)", TaxID: &tax}
+	otherTax := "0105559999996"
+	other := models.Company{Name: "Someone else", TaxID: &otherTax}
+	for _, co := range []*models.Company{&branchCo, &headCo, &deleted, &other} {
+		require.NoError(t, db.Create(co).Error)
+	}
+	require.NoError(t, db.Delete(&deleted).Error)
+
+	body = lookup()
+	require.Len(t, body.Data.ExistingCompanies, 2, "same tax ID only, soft-deleted left out")
+	assert.Equal(t, headCo.ID, body.Data.ExistingCompanies[0].ID, "head office first")
+	assert.Equal(t, branchCo.ID, body.Data.ExistingCompanies[1].ID)
+	assert.Equal(t, "00001", *body.Data.ExistingCompanies[1].BranchCode)
+	assert.Equal(t, "active", body.Data.ExistingCompanies[1].Status)
+}
+
+func TestRegistryLookup_Busy(t *testing.T) {
+	app, db := testutil.App(t)
+	prev := registry.SetDefault(busyRegistry{})
+	t.Cleanup(func() { registry.SetDefault(prev) })
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+
+	resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodGet, "/api/v1/companies/registry-lookup?tax_id="+pttTaxID, nil, rep.ID, models.RoleSalesRep), nil)
+	require.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode)
+	assert.Equal(t, "5", resp.Header.Get("Retry-After"))
+	assert.Equal(t, "REGISTRY_BUSY", errorCode(t, resp))
+}
+
+type busyRegistry struct{}
+
+func (busyRegistry) Lookup(context.Context, string) (*models.CompanyRegistry, error) {
+	return nil, registry.ErrBusy
+}
+
+func TestRegistryLookup_PerUserLimit(t *testing.T) {
+	app, db := testutil.App(t)
+	fake := useFakeRegistry(t)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	other := testutil.CreateUser(t, db, models.RoleSalesRep)
+	get := func(userID uint) int {
+		resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodGet, "/api/v1/companies/registry-lookup?tax_id="+pttTaxID, nil, userID, models.RoleSalesRep), nil)
+		return resp.StatusCode
+	}
+	for i := 0; i < 30; i++ {
+		require.Equal(t, fiber.StatusOK, get(rep.ID), "lookup %d", i+1)
+	}
+	assert.Equal(t, fiber.StatusTooManyRequests, get(rep.ID), "31st in a minute")
+	assert.Equal(t, 30, fake.calls, "the limited call never reaches the registry")
+
+	pttTax := pttTaxID
+	co := models.Company{Name: "PTT", TaxID: &pttTax}
+	require.NoError(t, db.Create(&co).Error)
+	resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/companies/"+itoa(co.ID)+"/registry/refresh", nil, rep.ID, models.RoleSalesRep), nil)
+	assert.Equal(t, fiber.StatusTooManyRequests, resp.StatusCode, "refresh shares the lookup's budget")
+
+	assert.Equal(t, fiber.StatusOK, get(other.ID), "the limit is per user")
+}
+
+func TestOpenAPI_RegistryLookup(t *testing.T) {
+	app, db := testutil.App(t)
+	useFakeRegistry(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	apiKey := createAPIKey(t, app, admin.ID, rep.ID)
+	tax := pttTaxID
+	co := models.Company{Name: "PTT", TaxID: &tax}
+	require.NoError(t, db.Create(&co).Error)
+
+	var body registryLookupBody
+	resp := doJSON(t, app, openRequest(t, http.MethodGet, "/api/v1/open/companies/registry-lookup?tax_id="+pttTaxID, nil, apiKey), &body)
+	require.Equal(t, fiber.StatusOK, resp.StatusCode)
+	assert.Equal(t, pttTaxID, body.Data.JuristicID)
+	require.Len(t, body.Data.ExistingCompanies, 1)
+	assert.Equal(t, co.ID, body.Data.ExistingCompanies[0].ID)
+
+	resp = doJSON(t, app, openRequest(t, http.MethodGet, "/api/v1/open/companies/registry-lookup?tax_id=123", nil, apiKey), nil)
+	assert.Equal(t, fiber.StatusUnprocessableEntity, resp.StatusCode)
+
+	// A key without companies:read is refused before the registry is asked.
+	readOnlyContacts := createScopedKey(t, app, admin.ID, rep.ID, "", models.ScopeContactsRead)
+	resp = doJSON(t, app, openRequest(t, http.MethodGet, "/api/v1/open/companies/registry-lookup?tax_id="+pttTaxID, nil, readOnlyContacts), nil)
+	assert.Equal(t, fiber.StatusForbidden, resp.StatusCode)
+}

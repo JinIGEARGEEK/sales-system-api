@@ -3045,7 +3045,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID and returns its snapshot (names, type, status, registration date, capital, head office, objective, address — no postcode), for prefilling a Company form. Nothing is saved. Cached 24 h per tax ID. 422 for a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when it can't be reached.",
+                "description": "Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID and returns its snapshot (names, type, status, registration date, capital, head office, objective, address — no postcode), for prefilling a Company form, plus existing_companies — the Companies already in the CRM with this tax ID (any branch), so the form can link to them instead of creating a duplicate. Nothing is saved. Cached 24 h per tax ID; limited to 30 lookups/refreshes a minute per user. 422 for a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when it can't be reached; 429 REGISTRY_BUSY (Retry-After) when too many lookups are queued for the registry, TOO_MANY_REQUESTS past the per-user limit.",
                 "produces": [
                     "application/json"
                 ],
@@ -3066,7 +3066,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CompanyRegistry"
+                            "$ref": "#/definitions/internal_handlers.registryLookupResult"
                         }
                     },
                     "404": {
@@ -3078,6 +3078,13 @@
                     },
                     "422": {
                         "description": "Invalid tax ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "429": {
+                        "description": "Too many lookups",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -3565,7 +3572,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Looks the Company's own tax_id up in the official registry (as GET /companies/registry-lookup) and saves the result as its `registry` snapshot — the only way that field is written. Doesn't touch any other field. 422 when the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot is kept); 503 REGISTRY_UNAVAILABLE.",
+                "description": "Looks the Company's own tax_id up in the official registry (as GET /companies/registry-lookup) and saves the result as its `registry` snapshot — the only way that field is written. Doesn't touch any other field. 422 when the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot is kept); 503 REGISTRY_UNAVAILABLE; 429 REGISTRY_BUSY or TOO_MANY_REQUESTS (shares the lookup's per-user limit).",
                 "produces": [
                     "application/json"
                 ],
@@ -3598,6 +3605,13 @@
                     },
                     "422": {
                         "description": "No valid tax_id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "429": {
+                        "description": "Too many lookups",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7537,6 +7551,82 @@
                 }
             }
         },
+        "/open/companies/registry-lookup": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID. Returns its snapshot (names, type, status, operating, registration date, capital, objective, head-office address) plus existing_companies: the Companies already in the CRM with this tax ID, so you can link to one instead of creating a duplicate. Nothing is saved. By tax ID only (the registry has no name search, directors or contact people). Cached 24 h per tax ID; 30 lookups a minute per key owner. Needs the companies:read scope. See docs/OPEN_API_GUIDE.md.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "open"
+                ],
+                "summary": "Look a company up in the official registry (Open API)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "13-digit tax ID (spaces/dashes allowed)",
+                        "name": "tax_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.registryLookupResult"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid X-API-Key",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Key lacks the scope, or its owner's role can't do this",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "REGISTRY_NOT_FOUND",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid tax ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "429": {
+                        "description": "REGISTRY_BUSY (Retry-After) or TOO_MANY_REQUESTS",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "503": {
+                        "description": "REGISTRY_UNAVAILABLE",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/open/companies/{companyId}/products": {
             "get": {
                 "security": [
@@ -9191,7 +9281,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Unlike the staff POST /products (Admin only), any owner role may create here. Needs the products:write scope. See docs/OPEN_API_GUIDE.md.",
+                "description": "The key's owner must be an Admin (as on the staff POST /products). Needs the products:write scope. See docs/OPEN_API_GUIDE.md.",
                 "consumes": [
                     "application/json"
                 ],
@@ -9290,7 +9380,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Needs the products:write scope. See docs/OPEN_API_GUIDE.md.",
+                "description": "The key's owner must be an Admin (as on the staff PATCH /products/:id). Needs the products:write scope. See docs/OPEN_API_GUIDE.md.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14797,6 +14887,10 @@
                     "description": "BranchCode/PostalCode are each exactly five digits when set\n(BranchCode \"00000\" = head office). An update that omits either keeps\nthe saved value (validateCompanyForm).",
                     "type": "string"
                 },
+                "business_category": {
+                    "description": "BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the\nregistered objective when filled from the DBD lookup\n(CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.\nLike BranchCode, an update that omits it keeps the saved value.",
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -17188,6 +17282,10 @@
                 "branch_code": {
                     "type": "string"
                 },
+                "business_category": {
+                    "description": "BusinessCategory: trimmed, blank = null, ≤ maxBusinessCategoryLen runes.",
+                    "type": "string"
+                },
                 "industry": {
                     "type": "string"
                 },
@@ -17681,6 +17779,23 @@
                 },
                 "stage": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStage"
+                }
+            }
+        },
+        "internal_handlers.existingCompanyRef": {
+            "type": "object",
+            "properties": {
+                "branch_code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActiveArchivedStatus"
                 }
             }
         },
@@ -18837,6 +18952,86 @@
                 },
                 "user_id": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.registryLookupResult": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address is the head-office address as one Thai line (house number,\nbuilding, moo, soi, road, sub-district, district, province). The\nregistry gives no postcode.",
+                    "type": "string"
+                },
+                "branch_name": {
+                    "type": "string"
+                },
+                "checked_at": {
+                    "description": "CheckedAt is when the registry was asked.",
+                    "type": "string"
+                },
+                "district": {
+                    "type": "string"
+                },
+                "existing_companies": {
+                    "description": "ExistingCompanies is every non-deleted Company with this tax ID (any\nbranch, head office first); empty when it's new to the CRM.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.existingCompanyRef"
+                    }
+                },
+                "head_office": {
+                    "description": "HeadOffice is true when the registry lists the head office\n(branch_code \"00000\" on a tax invoice).",
+                    "type": "boolean"
+                },
+                "juristic_id": {
+                    "description": "JuristicID is the 13-digit juristic registration number, which for a\njuristic person is also its tax ID.",
+                    "type": "string"
+                },
+                "juristic_type": {
+                    "type": "string"
+                },
+                "name_en": {
+                    "type": "string"
+                },
+                "name_th": {
+                    "type": "string"
+                },
+                "objective_code": {
+                    "description": "The registered objective: TSIC-style code and its Thai/English text.",
+                    "type": "string"
+                },
+                "objective_en": {
+                    "type": "string"
+                },
+                "objective_th": {
+                    "type": "string"
+                },
+                "operating": {
+                    "type": "boolean"
+                },
+                "paid_up_capital": {
+                    "type": "number"
+                },
+                "province": {
+                    "type": "string"
+                },
+                "registered_capital": {
+                    "type": "number"
+                },
+                "registered_on": {
+                    "description": "RegisteredOn is the registration date, YYYY-MM-DD.",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source names the registry (\"dbd\").",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is the registry's own wording (e.g. \"ยังดำเนินกิจการอยู่\");\nOperating is true only for that \"still operating\" status.",
+                    "type": "string"
+                },
+                "sub_district": {
+                    "type": "string"
                 }
             }
         },
