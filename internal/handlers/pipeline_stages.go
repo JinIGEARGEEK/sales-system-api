@@ -107,6 +107,10 @@ func (h *PipelineStageHandler) Create(c *fiber.Ctx) error {
 	if staleFields != nil {
 		return utils.ValidationError(c, "stale_days is invalid", staleFields)
 	}
+	description, _, descriptionFields := stageDescriptionFromBody(c)
+	if descriptionFields != nil {
+		return utils.ValidationError(c, "description is invalid", descriptionFields)
+	}
 
 	actorID := middleware.CurrentUserID(c)
 	stage := models.PipelineStage{
@@ -115,6 +119,7 @@ func (h *PipelineStageHandler) Create(c *fiber.Ctx) error {
 		IsWonStage: form.IsWonStage, IsLostStage: form.IsLostStage,
 	}
 	stage.StaleDays = staleDays
+	stage.Description = description
 	stage.CreatedBy = &actorID
 	stage.UpdatedBy = &actorID
 
@@ -166,6 +171,10 @@ func (h *PipelineStageHandler) Update(c *fiber.Ctx) error {
 	if staleFields != nil {
 		return utils.ValidationError(c, "stale_days is invalid", staleFields)
 	}
+	description, descriptionSent, descriptionFields := stageDescriptionFromBody(c)
+	if descriptionFields != nil {
+		return utils.ValidationError(c, "description is invalid", descriptionFields)
+	}
 
 	oldName := stage.Name
 	stage.Name, stage.SortOrder = form.Name, form.SortOrder
@@ -175,6 +184,9 @@ func (h *PipelineStageHandler) Update(c *fiber.Ctx) error {
 	}
 	if staleDaysSent {
 		stage.StaleDays = staleDays
+	}
+	if descriptionSent {
+		stage.Description = description
 	}
 	actorID := middleware.CurrentUserID(c)
 	stage.UpdatedBy = &actorID

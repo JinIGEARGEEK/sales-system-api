@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
@@ -35,6 +36,39 @@ func staleDaysFromBody(c *fiber.Ctx) (value *int, present bool, fields map[strin
 		return nil, true, map[string][]string{"stale_days": {"must be a whole number of days from 1 to 365, or null for the default"}}
 	}
 	return &n, true, nil
+}
+
+// maxStageDescriptionLen keeps a lane subtitle to one short line.
+const maxStageDescriptionLen = 100
+
+// stageDescriptionFromBody reads the optional "description" (the lane
+// subtitle) of a PipelineStage/ProspectStage create or update body, with
+// stale_days' keep-when-omitted rule: present reports whether the key was
+// sent. value is nil for null or a blank string (no subtitle of its own).
+func stageDescriptionFromBody(c *fiber.Ctx) (value *string, present bool, fields map[string][]string) {
+	raw, ok := bodyKeys(c)
+	if !ok {
+		return nil, false, nil
+	}
+	v, sent := raw["description"]
+	if !sent {
+		return nil, false, nil
+	}
+	if string(v) == "null" {
+		return nil, true, nil
+	}
+	var s string
+	if err := json.Unmarshal(v, &s); err != nil {
+		return nil, true, map[string][]string{"description": {"invalid"}}
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, true, nil
+	}
+	if utf8.RuneCountInString(s) > maxStageDescriptionLen {
+		return nil, true, map[string][]string{"description": {"too_long"}}
+	}
+	return &s, true, nil
 }
 
 // renameStageReferences repoints every record (soft-deleted ones included)
