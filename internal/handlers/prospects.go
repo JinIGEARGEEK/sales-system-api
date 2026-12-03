@@ -75,7 +75,7 @@ func rejectManualConvertedStatus(c *fiber.Ctx, newStatus, current models.Prospec
 	return utils.ErrHandled
 }
 
-// maxLineIDLen bounds Prospect.line_id (LINE IDs are at most 20
+// maxLineIDLen bounds line_id on Prospect, Lead and Contact (LINE IDs are at most 20
 // characters; the slack allows a pasted "@id" or a short note).
 const maxLineIDLen = 64
 
@@ -527,7 +527,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		contact, err = resolveOrCreateContact(tx, req.ContactID, company.ID, prospect.Name, prospect.Email, prospect.Phone)
+		contact, err = resolveOrCreateContact(tx, req.ContactID, company.ID, prospect.Name, prospect.Email, prospect.Phone, prospect.LineID)
 		if err != nil {
 			return err
 		}
@@ -542,7 +542,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			// "Other", the same way the frontend already lets a Contact's
 			// role_title display a since-deactivated option instead of
 			// silently blanking it.
-			Name: prospect.Name, CompanyID: &company.ID, Email: prospect.Email, Phone: prospect.Phone,
+			Name: prospect.Name, CompanyID: &company.ID, Email: prospect.Email, Phone: prospect.Phone, LineID: prospect.LineID,
 			Source: models.LeadSource(prospect.Source), Status: models.LeadStatusNew, AssignedTo: req.Lead.AssignedTo,
 			ProspectID: &prospect.ID,
 			// The person's marketing consent follows them to the Lead.

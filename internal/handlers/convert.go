@@ -129,7 +129,7 @@ func (n newCompanyNames) pick() string {
 // email (case-insensitive), so a person the Company already has isn't
 // duplicated; else a new Contact under companyID from the source record's
 // name/email/phone.
-func resolveOrCreateContact(tx *gorm.DB, explicitID *uint, companyID uint, name, email, phone string) (models.Contact, error) {
+func resolveOrCreateContact(tx *gorm.DB, explicitID *uint, companyID uint, name, email, phone string, lineID *string) (models.Contact, error) {
 	var contact models.Contact
 	if explicitID != nil {
 		if err := tx.First(&contact, *explicitID).Error; err != nil {
@@ -141,23 +141,36 @@ func resolveOrCreateContact(tx *gorm.DB, explicitID *uint, companyID uint, name,
 		if contact.CompanyID != companyID {
 			return models.Contact{}, &convertInputError{field: "contact_id", msg: "contact_id does not belong to the company"}
 		}
-		return contact, nil
+		return contact, fillContactLineID(tx, &contact, lineID)
 	}
 	if e := utils.NormalizeEmail(email); e != "" {
 		err := tx.Where("company_id = ? AND LOWER(TRIM(email)) = ?", companyID, e).Order("id").First(&contact).Error
 		if err == nil {
-			return contact, nil
+			return contact, fillContactLineID(tx, &contact, lineID)
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return models.Contact{}, err
 		}
 	}
 	contact = models.Contact{
-		CompanyID: companyID, Name: name, Email: email, Phone: phone,
+		CompanyID: companyID, Name: name, Email: email, Phone: phone, LineID: lineID,
 		Status: models.StatusActive,
 	}
 	if err := tx.Create(&contact).Error; err != nil {
 		return models.Contact{}, err
 	}
 	return contact, nil
+}
+
+// fillContactLineID gives an existing Contact the converted record's LINE ID
+// when it has none — never overwrites one the Contact already holds.
+func fillContactLineID(tx *gorm.DB, contact *models.Contact, lineID *string) error {
+	if lineID == nil || *lineID == "" || (contact.LineID != nil && *contact.LineID != "") {
+		return nil
+	}
+	if err := tx.Model(contact).Update("line_id", *lineID).Error; err != nil {
+		return err
+	}
+	contact.LineID = lineID
+	return nil
 }

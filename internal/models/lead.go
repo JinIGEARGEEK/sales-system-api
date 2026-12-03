@@ -48,9 +48,12 @@ type Lead struct {
 	// CompanyID is a real FK to Company, as on Deal/Contact, but nullable:
 	// a Lead can exist before a company is picked. See
 	// database.backfillLeadCompanyIDs for rows migrated from free text.
-	CompanyID  *uint          `gorm:"index" json:"company_id,omitempty"`
-	Email      string         `json:"email"`
-	Phone      string         `json:"phone"`
+	CompanyID *uint  `gorm:"index" json:"company_id,omitempty"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	// LineID — the contact's LINE ID (optional; carried over from the
+	// Potential Customer on conversion).
+	LineID     *string        `json:"line_id"`
 	Source     LeadSource     `gorm:"type:varchar(64);index" json:"source"`
 	Status     LeadStatus     `gorm:"type:varchar(16);default:'New';index" json:"status"`
 	Notes      string         `json:"notes"`

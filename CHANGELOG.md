@@ -4,6 +4,11 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — LINE ID on Leads and Contacts
+
+- **Added:** `Lead.line_id` and `Contact.line_id` — the same rules as `Prospect.line_id` (trimmed, blank = `null`, ≤ 64 → `422 too_long`, kept when a `PUT` omits it).
+- **Changed:** converting a Potential Customer copies its `line_id` onto the new Lead and Contact; both conversions fill it on a reused Contact that has none (never overwriting). A Contact merge fills a blank `line_id` from a source. Tests: `TestLeadAndContactLineID`, `TestConvertCarriesLineID`.
+
 ## Unreleased — Safer downloads, S3 timeouts, bucket backup, bad-key guard
 
 - **Changed (security):** `GET /uploads/:key` now checks access to the record the file belongs to (attachment parent; quote/contract: sales-pipeline roles + non-deleted Deal) → `403`; a file no record points to is `404`. Before, any logged-in user with the link could download it.

@@ -108,10 +108,13 @@ func (h *LeadHandler) StatusCounts(c *fiber.Ctx) error {
 }
 
 type leadForm struct {
-	Name       string            `json:"name"`
-	CompanyID  *uint             `json:"company_id"`
-	Email      string            `json:"email"`
-	Phone      string            `json:"phone"`
+	Name      string `json:"name"`
+	CompanyID *uint  `json:"company_id"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	// LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when
+	// the key is omitted (newer than existing clients).
+	LineID     *string           `json:"line_id"`
 	Source     models.LeadSource `json:"source"`
 	Status     models.LeadStatus `json:"status"`
 	Notes      string            `json:"notes"`
@@ -274,8 +277,12 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 		}
 	}
 
+	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
+	if err != nil {
+		return nil
+	}
 	lead := models.Lead{
-		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone,
+		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone, LineID: lineID,
 		Source: form.Source, Status: form.Status, Notes: form.Notes, AssignedTo: form.AssignedTo,
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
 		ReferredByType: form.ReferredByType, ReferredByID: form.ReferredByID,
@@ -510,7 +517,14 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 		form.Status = lead.Status // omitted keeps the stored status, not ""
 	}
 
+	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
+	if err != nil {
+		return nil
+	}
 	lead.Name, lead.CompanyID, lead.Email, lead.Phone = form.Name, form.CompanyID, form.Email, form.Phone
+	if bodyHas(c, "line_id") {
+		lead.LineID = lineID
+	}
 	lead.Source, lead.Status, lead.Notes, lead.AssignedTo = form.Source, form.Status, form.Notes, form.AssignedTo
 	lead.BusinessUnit, lead.BusinessUnitItem = form.BusinessUnit, form.BusinessUnitItem
 	lead.ReferredByType, lead.ReferredByID = form.ReferredByType, form.ReferredByID
@@ -530,7 +544,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	// Logs a company-scoped Activity when status actually changed, so
 	// Company.last_activity_at reflects that the customer was contacted —
 	// mirrors ProspectHandler.Update/DealHandler.Update's same treatment.
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&lead).Error; err != nil {
 			return err
 		}
@@ -829,7 +843,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		contact, err = resolveOrCreateContact(tx, req.ContactID, company.ID, lead.Name, lead.Email, lead.Phone)
+		contact, err = resolveOrCreateContact(tx, req.ContactID, company.ID, lead.Name, lead.Email, lead.Phone, lead.LineID)
 		if err != nil {
 			return err
 		}

@@ -154,3 +154,96 @@ func TestLeadStatusNurturing(t *testing.T) {
 	}
 	assert.Equal(t, []string{"New", "Contacted", "Qualified", "Nurturing", "Disqualified", "Converted"}, lanes[:6])
 }
+
+// TestLeadAndContactLineID: Lead and Contact take line_id like a Prospect
+// (trimmed, blank = null, ≤ 64, omitted on PUT = kept).
+func TestLeadAndContactLineID(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	company := seedCompany(t, db)
+	call := func(method, path string, body map[string]interface{}, out interface{}) int {
+		return doJSON(t, app, testutil.AuthRequest(t, method, path, body, admin.ID, admin.Role), out).StatusCode
+	}
+
+	var lead struct {
+		Data models.Lead `json:"data"`
+	}
+	leadBody := map[string]interface{}{"name": "Pim", "source": "Website", "status": "New", "line_id": " pim.k "}
+	require.Equal(t, fiber.StatusCreated, call(http.MethodPost, "/api/v1/leads", leadBody, &lead))
+	require.NotNil(t, lead.Data.LineID)
+	assert.Equal(t, "pim.k", *lead.Data.LineID)
+	delete(leadBody, "line_id")
+	leadPath := "/api/v1/leads/" + itoa(lead.Data.ID)
+	require.Equal(t, fiber.StatusOK, call(http.MethodPut, leadPath, leadBody, &lead))
+	require.NotNil(t, lead.Data.LineID, "omitted keeps it")
+	leadBody["line_id"] = nil
+	require.Equal(t, fiber.StatusOK, call(http.MethodPut, leadPath, leadBody, &lead))
+	assert.Nil(t, lead.Data.LineID, "null clears it")
+	leadBody["line_id"] = strings.Repeat("a", 65)
+	assert.Equal(t, fiber.StatusUnprocessableEntity, call(http.MethodPut, leadPath, leadBody, nil))
+
+	var contact struct {
+		Data models.Contact `json:"data"`
+	}
+	contactBody := map[string]interface{}{"company_id": company.ID, "name": "Somchai", "line_id": "@somchai"}
+	require.Equal(t, fiber.StatusCreated, call(http.MethodPost, "/api/v1/contacts", contactBody, &contact))
+	require.NotNil(t, contact.Data.LineID)
+	assert.Equal(t, "@somchai", *contact.Data.LineID)
+	delete(contactBody, "line_id")
+	contactPath := "/api/v1/contacts/" + itoa(contact.Data.ID)
+	require.Equal(t, fiber.StatusOK, call(http.MethodPut, contactPath, contactBody, &contact))
+	require.NotNil(t, contact.Data.LineID, "omitted keeps it")
+	contactBody["line_id"] = ""
+	require.Equal(t, fiber.StatusOK, call(http.MethodPut, contactPath, contactBody, &contact))
+	assert.Nil(t, contact.Data.LineID, "blank clears it")
+}
+
+// TestConvertCarriesLineID: converting a Potential Customer gives the new
+// Lead and the new Contact its LINE ID; converting that Lead into a Deal
+// fills it on a reused Contact that had none, never overwriting one.
+func TestConvertCarriesLineID(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	company := seedCompany(t, db)
+	call := func(method, path string, body map[string]interface{}, out interface{}) int {
+		return doJSON(t, app, testutil.AuthRequest(t, method, path, body, admin.ID, admin.Role), out).StatusCode
+	}
+
+	lineID := "@palm.springs"
+	prospect := seedProspect(t, db, &company.ID)
+	require.NoError(t, db.Model(prospect).Updates(map[string]interface{}{"line_id": lineID, "email": "pim@palm.example"}).Error)
+	var converted struct {
+		Data struct {
+			Lead    models.Lead    `json:"lead"`
+			Contact models.Contact `json:"contact"`
+		} `json:"data"`
+	}
+	require.Equal(t, fiber.StatusOK, call(http.MethodPost, "/api/v1/prospects/"+itoa(prospect.ID)+"/convert", map[string]interface{}{}, &converted))
+	require.NotNil(t, converted.Data.Lead.LineID)
+	assert.Equal(t, lineID, *converted.Data.Lead.LineID)
+	require.NotNil(t, converted.Data.Contact.LineID)
+	assert.Equal(t, lineID, *converted.Data.Contact.LineID)
+
+	// A Contact without a LINE ID, matched by email on the Lead → Deal convert.
+	reused := models.Contact{CompanyID: company.ID, Name: "Pim", Email: "pim2@palm.example", Status: models.StatusActive}
+	require.NoError(t, db.Create(&reused).Error)
+	other := "pim.k"
+	lead := models.Lead{Name: "Pim", CompanyID: &company.ID, Email: "PIM2@palm.example", LineID: &other, Source: models.LeadSourceWebsite, Status: models.LeadStatusContacted}
+	require.NoError(t, db.Create(&lead).Error)
+	require.Equal(t, fiber.StatusOK, call(http.MethodPost, "/api/v1/leads/"+itoa(lead.ID)+"/convert", map[string]interface{}{
+		"deal": map[string]interface{}{"title": "Palm Deal", "value": 1000, "stage": "Lead"},
+	}, nil))
+	require.NoError(t, db.First(&reused, reused.ID).Error)
+	require.NotNil(t, reused.LineID, "filled on a reused Contact that had none")
+	assert.Equal(t, other, *reused.LineID)
+
+	// The Contact from the first conversion keeps its own LINE ID.
+	lead2 := models.Lead{Name: "Pim", CompanyID: &company.ID, Email: "pim@palm.example", LineID: &other, Source: models.LeadSourceWebsite, Status: models.LeadStatusContacted}
+	require.NoError(t, db.Create(&lead2).Error)
+	require.Equal(t, fiber.StatusOK, call(http.MethodPost, "/api/v1/leads/"+itoa(lead2.ID)+"/convert", map[string]interface{}{
+		"deal": map[string]interface{}{"title": "Palm Deal 2", "value": 1000, "stage": "Lead"},
+	}, nil))
+	var kept models.Contact
+	require.NoError(t, db.First(&kept, converted.Data.Contact.ID).Error)
+	assert.Equal(t, lineID, *kept.LineID, "never overwritten")
+}
