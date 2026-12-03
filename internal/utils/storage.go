@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -92,6 +94,42 @@ type Storage interface {
 	// route. Returns an error satisfying errors.Is(err, os.ErrNotExist) (or
 	// equivalent) when the key doesn't exist.
 	Open(key string) (io.ReadCloser, error)
+	// Delete removes the object identified by key. A key that doesn't exist
+	// is not an error, so deleting twice (or a file already gone) is fine.
+	Delete(key string) error
+	// List calls fn for every stored object, for the orphan cleanup
+	// (internal/uploads). Stops at, and returns, fn's first error.
+	List(ctx context.Context, fn func(StoredObject) error) error
+}
+
+// StoredObject is one entry from Storage.List.
+type StoredObject struct {
+	Key          string
+	Size         int64
+	LastModified time.Time
+}
+
+// UploadURLPrefix is what Save's key is prefixed with in the file_url /
+// signed_file_url a record stores, and the route that serves it.
+const UploadURLPrefix = "/uploads/"
+
+// UploadURL is the file_url stored for a saved key.
+func UploadURL(key string) string { return UploadURLPrefix + key }
+
+// UploadKeyFromURL returns the storage key in a stored file_url, or false
+// when the URL isn't one of ours (empty, external, or malformed).
+func UploadKeyFromURL(fileURL string) (string, bool) {
+	key, ok := strings.CutPrefix(fileURL, UploadURLPrefix)
+	if !ok || !validKey(key) {
+		return "", false
+	}
+	return key, true
+}
+
+// validKey: Save only ever makes keys of one path segment
+// ("<nanos>-<uuid><ext>"), so anything else isn't ours to delete.
+func validKey(key string) bool {
+	return key != "" && key != "." && key != ".." && !strings.ContainsAny(key, "/\\")
 }
 
 func validateUpload(fh *multipart.FileHeader) (ext string, err error) {
@@ -194,6 +232,43 @@ func (s *LocalStorage) Open(key string) (io.ReadCloser, error) {
 	return os.Open(filepath.Join(s.Dir, filepath.Base(key)))
 }
 
+func (s *LocalStorage) Delete(key string) error {
+	if !validKey(key) {
+		return fmt.Errorf("invalid storage key %q", key)
+	}
+	err := os.Remove(filepath.Join(s.Dir, key))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func (s *LocalStorage) List(ctx context.Context, fn func(StoredObject) error) error {
+	entries, err := os.ReadDir(s.Dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if e.IsDir() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue // removed since ReadDir
+		}
+		if err := fn(StoredObject{Key: e.Name(), Size: info.Size(), LastModified: info.ModTime()}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // S3Storage stores objects in an S3-compatible bucket (AWS S3, Cloudflare
 // R2, Backblaze B2, MinIO) — see biz_spec/s3-migration-plan.md. Selected via
 // STORAGE_BACKEND=s3; config.Load's fail-fast checks ensure the required
@@ -258,15 +333,56 @@ func (s *S3Storage) Open(key string) (io.ReadCloser, error) {
 	return out.Body, nil
 }
 
+// Delete removes the object. S3 answers a delete of a missing key with
+// success too, so this is naturally idempotent.
+func (s *S3Storage) Delete(key string) error {
+	if !validKey(key) {
+		return fmt.Errorf("invalid storage key %q", key)
+	}
+	_, err := s.client.DeleteObject(context.Background(), &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	return err
+}
+
+func (s *S3Storage) List(ctx context.Context, fn func(StoredObject) error) error {
+	pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{Bucket: aws.String(s.bucket)})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+		for _, o := range page.Contents {
+			obj := StoredObject{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size)}
+			if o.LastModified != nil {
+				obj.LastModified = *o.LastModified
+			}
+			if err := fn(obj); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // MemoryStorage is an in-memory Storage for tests — no real disk or bucket
 // needed, so the integration suite doesn't depend on filesystem state
 // surviving between runs. testutil.App uses this as the default.
 type MemoryStorage struct {
-	files map[string][]byte
+	mu    sync.RWMutex
+	files map[string]memoryObject
+	// Now stamps LastModified; tests may replace it.
+	Now func() time.Time
+}
+
+type memoryObject struct {
+	data     []byte
+	modified time.Time
 }
 
 func NewMemoryStorage() *MemoryStorage {
-	return &MemoryStorage{files: make(map[string][]byte)}
+	return &MemoryStorage{files: make(map[string]memoryObject), Now: time.Now}
 }
 
 func (s *MemoryStorage) Save(fh *multipart.FileHeader) (string, int64, error) {
@@ -284,16 +400,68 @@ func (s *MemoryStorage) Save(fh *multipart.FileHeader) (string, int64, error) {
 		return "", 0, err
 	}
 	key := newUploadKey(ext)
-	s.files[key] = data
+	s.Put(key, data)
 	return key, fh.Size, nil
 }
 
+// Put stores data under key directly (tests: an object no record points to).
+func (s *MemoryStorage) Put(key string, data []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.files[key] = memoryObject{data: data, modified: s.Now()}
+}
+
 func (s *MemoryStorage) Open(key string) (io.ReadCloser, error) {
-	data, ok := s.files[key]
+	s.mu.RLock()
+	obj, ok := s.files[key]
+	s.mu.RUnlock()
 	if !ok {
 		return nil, os.ErrNotExist
 	}
-	return io.NopCloser(strings.NewReader(string(data))), nil
+	return io.NopCloser(bytes.NewReader(obj.data)), nil
+}
+
+func (s *MemoryStorage) Delete(key string) error {
+	if !validKey(key) {
+		return fmt.Errorf("invalid storage key %q", key)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.files, key)
+	return nil
+}
+
+// Has reports whether key is stored (tests).
+func (s *MemoryStorage) Has(key string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, ok := s.files[key]
+	return ok
+}
+
+// Len is how many objects are stored (tests).
+func (s *MemoryStorage) Len() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.files)
+}
+
+func (s *MemoryStorage) List(ctx context.Context, fn func(StoredObject) error) error {
+	s.mu.RLock()
+	objs := make([]StoredObject, 0, len(s.files))
+	for k, o := range s.files {
+		objs = append(objs, StoredObject{Key: k, Size: int64(len(o.data)), LastModified: o.modified})
+	}
+	s.mu.RUnlock()
+	for _, o := range objs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := fn(o); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RespondUploadError maps a Storage.Save error to the right HTTP response,

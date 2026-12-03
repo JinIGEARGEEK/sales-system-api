@@ -211,7 +211,7 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 		if err != nil {
 			return utils.RespondUploadError(c, err)
 		}
-		fileURL := "/uploads/" + key
+		fileURL := utils.UploadURL(key)
 		mimeType := fh.Header.Get("Content-Type")
 
 		attachment := models.Attachment{
@@ -220,6 +220,7 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 			Caption: captionValue, UploadedByID: actorID,
 		}
 		if err := h.DB.Create(&attachment).Error; err != nil {
+			removeUpload(h.Storage, &fileURL) // no record will point to it
 			return utils.Internal(c, "Failed to create attachment")
 		}
 		return utils.Created(c, attachment)
@@ -281,5 +282,8 @@ func (h *AttachmentHandler) Delete(c *fiber.Ctx) error {
 	if err := h.DB.Delete(&attachment).Error; err != nil {
 		return utils.Internal(c, "Failed to delete attachment")
 	}
+	// Attachments are hard-deleted (no trash to restore from), so the
+	// uploaded file goes too. A linked external_url is left alone.
+	removeUpload(h.Storage, attachment.FileURL)
 	return utils.NoContent(c)
 }

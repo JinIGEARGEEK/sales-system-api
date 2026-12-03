@@ -46,6 +46,11 @@ import (
 )
 
 func main() {
+	// Maintenance subcommands run instead of the server.
+	if len(os.Args) > 1 && os.Args[1] == "storage-cleanup" {
+		os.Exit(runStorageCleanup(os.Args[2:]))
+	}
+
 	cfg := config.Load()
 
 	// An unset APP_ENV defaults to "development" (config.Load), which skips

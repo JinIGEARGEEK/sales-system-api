@@ -12410,7 +12410,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Hard delete of a Draft Quote; any other status is a 409. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.",
+                "description": "Hard delete of a Draft Quote, including its uploaded PDF (if any) in file storage; any other status is a 409. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.",
                 "tags": [
                     "quotes"
                 ],
