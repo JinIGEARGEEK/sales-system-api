@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Stage subtitles
+
+- **Added:** `PipelineStage.description` and `ProspectStage.description` — the short subtitle under a stage's name on the Kanban lanes (nullable, trimmed, blank = `null`, at most 100 characters → `422` `description: too_long`). Like `stale_days`, an update that omits the key keeps the saved value; explicit `null`/`""` clears. Tests: `tests/stage_description_test.go`.
+
 ## Unreleased — Registry lookup hardening, Open API product gate
 
 - **Added:** `GET /companies/registry-lookup` also returns `existing_companies` (`[{id, name, branch_code, status}]`, every non-deleted Company with that tax ID, head office first; `[]` when none), so the form can link to an existing Company before Create would `409`. The snapshot fields stay at the top level.

@@ -21,6 +21,9 @@ type PipelineStage struct {
 	// (DefaultStaleDays). Meaningless on a won/lost stage, which is never
 	// stale.
 	StaleDays *int `json:"stale_days"`
+	// Description is the short subtitle under the stage's name on the
+	// Kanban lanes (Admin-set; nil = the app's built-in text, if any).
+	Description *string `json:"description"`
 	// DefaultProbability is the win probability a Deal entering this stage
 	// gets when none is given (utils.DefaultProbabilityFor) — derived from
 	// the flags and the stage's place in the funnel, never stored. Filled on
@@ -106,6 +109,8 @@ type ProspectStage struct {
 	IsDisqualifiedStage bool   `gorm:"not null;default:false" json:"is_disqualified_stage"`
 	// StaleDays — same as PipelineStage.StaleDays, for Prospects.
 	StaleDays *int `json:"stale_days"`
+	// Description — same as PipelineStage.Description, for Prospects.
+	Description *string `json:"description"`
 }
 
 func (ProspectStage) TableName() string { return "prospect_stages" }

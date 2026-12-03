@@ -1402,6 +1402,11 @@ definitions:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
         type: integer
+      description:
+        description: |-
+          Description is the short subtitle under the stage's name on the
+          Kanban lanes (Admin-set; nil = the app's built-in text, if any).
+        type: string
       id:
         type: integer
       is_active:
@@ -1623,6 +1628,9 @@ definitions:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
         type: integer
+      description:
+        description: Description — same as PipelineStage.Description, for Prospects.
+        type: string
       id:
         type: integer
       is_active:
