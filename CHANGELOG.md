@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Uploaded files download again
+
+- **Fixed:** `GET /uploads/:key` dropped the connection mid-response for every real file (Railway answered **502 Application failed to respond**): the route closed the file with `defer f.Close()` before fasthttp, which reads a body stream only after the handler returns, had sent it. fasthttp closes the stream itself; the route no longer does. The response now also carries the file's `Content-Type` from its extension. Tests: `TestUploadedFile_ServedFromDisk` runs on a real `LocalStorage` (new `testutil.AppWithStorage`), since `MemoryStorage`'s no-op close hid the bug.
+
 ## Unreleased — Province, LINE ID, attachment caption, Lead Nurturing
 
 - **Added:** `Company.province` (free text, ≤ 64, blank = `null`, kept when omitted on `PUT`; merge fill; CSV export column after Business Category).
