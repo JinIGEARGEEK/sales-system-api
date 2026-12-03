@@ -26,6 +26,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -75,6 +76,9 @@ func main() {
 	storageBackend, err := newStorageBackend(cfg)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if warning := localStorageWarning(cfg, utils.UploadDir, os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")); warning != "" {
+		log.Print(warning)
 	}
 
 	// Parsed before anything else touches the database, so a malformed
@@ -206,6 +210,30 @@ func newStorageBackend(cfg *config.Config) (utils.Storage, error) {
 	default:
 		return nil, fmt.Errorf("unknown STORAGE_BACKEND %q (expected \"local\" or \"s3\")", cfg.StorageBackend)
 	}
+}
+
+// localStorageWarning is the boot-log line for uploads that won't survive a
+// redeploy: STORAGE_BACKEND=local outside development, with no Railway
+// Volume (RAILWAY_VOLUME_MOUNT_PATH, set by Railway when one is attached)
+// mounted over the upload directory. Not a boot failure — see
+// newStorageBackend — but production lost every uploaded file on each
+// deploy without anyone noticing, so it must at least be loud. "" when fine.
+func localStorageWarning(cfg *config.Config, uploadDir, volumeMount string) string {
+	if (cfg.StorageBackend != "" && cfg.StorageBackend != "local") || cfg.AppEnv == "development" {
+		return ""
+	}
+	dir, err := filepath.Abs(uploadDir)
+	if err != nil {
+		dir = uploadDir
+	}
+	if volumeMount != "" {
+		mount := filepath.Clean(volumeMount)
+		if dir == mount || strings.HasPrefix(dir, mount+string(filepath.Separator)) {
+			return ""
+		}
+	}
+	return fmt.Sprintf("WARNING: uploaded files are stored on local disk (%s) and are wiped on every redeploy — "+
+		"set STORAGE_BACKEND=s3 (see biz_spec/s3-migration-plan.md) or mount a Railway Volume at that path", dir)
 }
 
 // seedAdmin creates the first Admin when the users table is empty. The
