@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Edit activity notes
+
+- **Added:** `PUT /activities/:id` — the author (only) edits an activity's type, subject, notes and @mentions; the record it's on and its date stay. A newly @mentioned teammate is notified; one already mentioned isn't notified again. Activities now return `created_by_id` and `edited_at` (new column, `null` until edited; AutoMigrate adds it). Tests: `tests/activity_edit_test.go`.
+
 ## Unreleased — Google-only sign-in in production
 
 - **Added:** `PASSWORD_LOGIN_ENABLED` (default `true` in development, `false` elsewhere). When off: `POST /auth/login` and `POST /auth/change-password` → `403 PASSWORD_LOGIN_DISABLED`; `POST`/`PUT /users` refuse a `password` (`422`) and new users get no password and `must_change_password: false`; the `PASSWORD_CHANGE_REQUIRED` gate is skipped; `/auth/me` and sign-in responses report `must_change_password: false`.

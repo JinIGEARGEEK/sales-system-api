@@ -14708,6 +14708,14 @@
                 "created_by": {
                     "type": "string"
                 },
+                "created_by_id": {
+                    "description": "CreatedByID — the author: the only user who may edit the activity\n(ActivityHandler.Update).",
+                    "type": "integer"
+                },
+                "edited_at": {
+                    "description": "EditedAt — when the author last edited it (PUT /activities/:id); nil\nif never. Separate from UpdatedAt, which a backdated create also sets.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },

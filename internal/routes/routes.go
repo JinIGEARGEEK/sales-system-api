@@ -537,6 +537,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	activities := authed.Group("/activities")
 	activities.Get("/", activityH.List)
 	activities.Post("/", activityH.Create)
+	activities.Put("/:id", activityH.Update)
 	activities.Delete("/:id", activityH.Delete)
 
 	// Attachments — Sales/Admin can upload (not Production). List requires a

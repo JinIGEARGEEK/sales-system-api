@@ -1,6 +1,10 @@
 package models
 
-import "github.com/lib/pq"
+import (
+	"time"
+
+	"github.com/lib/pq"
+)
 
 type ActivityType string
 
@@ -66,8 +70,13 @@ type Activity struct {
 	// effective than two separate single-column indexes bitmap-AND'd together.
 	RelatedType ActivityRelatedType `gorm:"type:varchar(16);index:idx_activities_related,priority:1" json:"related_type"`
 	RelatedID   uint                `gorm:"index:idx_activities_related,priority:2" json:"related_id"`
-	CreatedByID uint                `json:"-"`
-	CreatedBy   string              `gorm:"-" json:"created_by"`
+	// CreatedByID — the author: the only user who may edit the activity
+	// (ActivityHandler.Update).
+	CreatedByID uint   `json:"created_by_id"`
+	CreatedBy   string `gorm:"-" json:"created_by"`
+	// EditedAt — when the author last edited it (PUT /activities/:id); nil
+	// if never. Separate from UpdatedAt, which a backdated create also sets.
+	EditedAt *time.Time `json:"edited_at"`
 	// MentionedUserIDs — the teammates this note @mentions (FR-CRM-034),
 	// as accepted by ActivityHandler.Create (handlers/mentions.go): each was
 	// notified in-app. The note itself keeps the readable "@First Last".
