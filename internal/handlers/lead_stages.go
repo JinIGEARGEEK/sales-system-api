@@ -75,7 +75,7 @@ func (f *leadStageForm) validate() (map[string][]string, string) {
 	return nil, ""
 }
 
-// claimUniqueFlags clears is_qualified_stage / is_disqualified_stage from
+// claimUniqueLeadStageFlags clears is_qualified_stage / is_disqualified_stage from
 // every other row when this save sets it — "the" qualified and disqualified
 // stages are each resolved with a single lookup (utils.QualifiedLeadStage,
 // DisqualifiedLeadStage). excludeID is 0 on Create.
@@ -114,18 +114,9 @@ func (h *LeadStageHandler) Create(c *fiber.Ctx) error {
 	if fields, msg := form.validate(); fields != nil {
 		return utils.ValidationError(c, msg, fields)
 	}
-	if taken, err := stageNameTaken(h.DB, &models.LeadStage{}, form.Name, 0); err != nil {
-		return utils.Internal(c, "Failed to check status name")
-	} else if taken {
-		return utils.ValidationError(c, "Status name already in use", map[string][]string{"name": {"Name is already in use"}})
-	}
-	staleDays, _, staleFields := staleDaysFromBody(c)
-	if staleFields != nil {
-		return utils.ValidationError(c, "stale_days is invalid", staleFields)
-	}
-	description, _, descriptionFields := stageDescriptionFromBody(c)
-	if descriptionFields != nil {
-		return utils.ValidationError(c, "description is invalid", descriptionFields)
+	extras, ok, err := checkStageBody(c, h.DB, &models.LeadStage{}, form.Name, 0)
+	if !ok {
+		return err
 	}
 
 	actorID := middleware.CurrentUserID(c)
@@ -133,12 +124,12 @@ func (h *LeadStageHandler) Create(c *fiber.Ctx) error {
 		Name: form.Name, SortOrder: form.SortOrder,
 		IsActive:         form.IsActive == nil || *form.IsActive,
 		IsQualifiedStage: form.IsQualifiedStage, IsDisqualifiedStage: form.IsDisqualifiedStage, IsParkedStage: form.IsParkedStage,
-		StaleDays: staleDays, Description: description,
+		StaleDays: extras.StaleDays, Description: extras.Description,
 	}
 	stage.CreatedBy = &actorID
 	stage.UpdatedBy = &actorID
 
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := claimUniqueLeadStageFlags(tx, &stage, 0); err != nil {
 			return err
 		}
@@ -179,18 +170,9 @@ func (h *LeadStageHandler) Update(c *fiber.Ctx) error {
 	if fields, msg := form.validate(); fields != nil {
 		return utils.ValidationError(c, msg, fields)
 	}
-	if taken, err := stageNameTaken(h.DB, &models.LeadStage{}, form.Name, stage.ID); err != nil {
-		return utils.Internal(c, "Failed to check status name")
-	} else if taken {
-		return utils.ValidationError(c, "Status name already in use", map[string][]string{"name": {"Name is already in use"}})
-	}
-	staleDays, staleDaysSent, staleFields := staleDaysFromBody(c)
-	if staleFields != nil {
-		return utils.ValidationError(c, "stale_days is invalid", staleFields)
-	}
-	description, descriptionSent, descriptionFields := stageDescriptionFromBody(c)
-	if descriptionFields != nil {
-		return utils.ValidationError(c, "description is invalid", descriptionFields)
+	extras, ok, err := checkStageBody(c, h.DB, &models.LeadStage{}, form.Name, stage.ID)
+	if !ok {
+		return err
 	}
 
 	oldName := stage.Name
@@ -199,16 +181,11 @@ func (h *LeadStageHandler) Update(c *fiber.Ctx) error {
 	if form.IsActive != nil {
 		stage.IsActive = *form.IsActive
 	}
-	if staleDaysSent {
-		stage.StaleDays = staleDays
-	}
-	if descriptionSent {
-		stage.Description = description
-	}
+	extras.update(&stage.StaleDays, &stage.Description)
 	actorID := middleware.CurrentUserID(c)
 	stage.UpdatedBy = &actorID
 
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := claimUniqueLeadStageFlags(tx, &stage, stage.ID); err != nil {
 			return err
 		}

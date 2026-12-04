@@ -2,7 +2,6 @@ package utils
 
 import (
 	"gorm.io/gorm"
-	"slices"
 
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
@@ -44,17 +43,22 @@ func DisqualifiedProspectStage(db *gorm.DB) models.ProspectStatus {
 	return models.ProspectStatus(stage.Name)
 }
 
-// DefaultLeadStage is a new Lead's status: the first active stage with no
-// special meaning (not qualified/disqualified/parked) by sort order, else
-// the seeded "New".
+// DefaultLeadStage is a new Lead's status: the first active status with no
+// meaning (not qualified/disqualified/parked) by sort order, else the first
+// active status, else the seeded "New" — the same rule as the frontend's
+// useLeadStagesStore().defaultStatus.
 func DefaultLeadStage(db *gorm.DB) models.LeadStatus {
 	var stage models.LeadStage
-	err := db.Where("is_active = ? AND is_qualified_stage = ? AND is_disqualified_stage = ? AND is_parked_stage = ?", true, false, false, false).
-		Order("sort_order, id").First(&stage).Error
-	if err != nil {
-		return models.LeadStatusNew
+	active := db.Where("is_active = ?", true).Order("sort_order, id")
+	if err := active.Session(&gorm.Session{}).
+		Where("NOT is_qualified_stage AND NOT is_disqualified_stage AND NOT is_parked_stage").
+		First(&stage).Error; err == nil {
+		return models.LeadStatus(stage.Name)
 	}
-	return models.LeadStatus(stage.Name)
+	if err := active.Session(&gorm.Session{}).First(&stage).Error; err == nil {
+		return models.LeadStatus(stage.Name)
+	}
+	return models.LeadStatusNew
 }
 
 // QualifiedLeadStage is the stage flagged is_qualified_stage (where Convert
@@ -78,22 +82,13 @@ func DisqualifiedLeadStage(db *gorm.DB) models.LeadStatus {
 }
 
 // InactiveWorkLeadStages are the statuses that aren't a rep's active work:
-// the qualified and disqualified stages plus every parked one (Nurturing).
+// the qualified and disqualified ones (done) plus every parked one (kept
+// warm for later, like Nurturing).
 func InactiveWorkLeadStages(db *gorm.DB) []models.LeadStatus {
-	var names []string
-	db.Model(&models.LeadStage{}).
-		Where("is_qualified_stage OR is_disqualified_stage OR is_parked_stage").
-		Pluck("name", &names)
 	out := []models.LeadStatus{QualifiedLeadStage(db), DisqualifiedLeadStage(db)}
-	for _, n := range names {
-		if !slices.Contains(out, models.LeadStatus(n)) {
-			out = append(out, models.LeadStatus(n))
-		}
-	}
-	if len(names) == 0 {
-		out = append(out, models.LeadStatusNurturing)
-	}
-	return out
+	var parked []models.LeadStatus
+	db.Model(&models.LeadStage{}).Where("is_parked_stage = ?", true).Pluck("name", &parked)
+	return append(out, parked...)
 }
 
 // IsActiveLeadStage reports whether name matches an active LeadStage row.
