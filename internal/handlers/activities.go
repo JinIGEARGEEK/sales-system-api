@@ -2,7 +2,10 @@ package handlers
 
 import (
 	"log"
+	"strings"
 	"time"
+
+	"github.com/lib/pq"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
@@ -163,6 +166,76 @@ func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 		activity.CreatedBy = user.FirstName + " " + user.LastName
 	}
 	return utils.Created(c, activity)
+}
+
+type activityUpdateForm struct {
+	// Type — omitted/"" keeps the current type.
+	Type             models.ActivityType `json:"type"`
+	Subject          string              `json:"subject"`
+	Notes            string              `json:"notes"`
+	MentionedUserIDs []uint              `json:"mentioned_user_ids"`
+}
+
+// Update — PUT /activities/:id. Only the author may edit (not a manager:
+// it's their note, in their name), and only what they wrote — type,
+// subject, notes and @mentions; the record it's on and its date stay.
+// Mentions are re-resolved against the new notes (mentions.go); only a
+// teammate the note didn't already mention is notified. Stamps edited_at.
+func (h *ActivityHandler) Update(c *fiber.Ctx) error {
+	var activity models.Activity
+	if err := utils.FindByID(c, h.DB, &activity, "Activity not found"); err != nil {
+		return nil
+	}
+	actorID := middleware.CurrentUserID(c)
+	if activity.CreatedByID != actorID {
+		return utils.Forbidden(c, "Only the author can edit this activity")
+	}
+	var form activityUpdateForm
+	if err := c.BodyParser(&form); err != nil {
+		return utils.BadRequest(c, "Invalid request body")
+	}
+	if strings.TrimSpace(form.Subject) == "" && strings.TrimSpace(form.Notes) == "" {
+		return utils.ValidationError(c, "notes is required", map[string][]string{"notes": {"required"}})
+	}
+
+	mentioned, err := resolveMentions(h.DB, form.Notes, form.MentionedUserIDs, actorID)
+	if err != nil {
+		return utils.Internal(c, "Failed to update activity")
+	}
+	already := make(map[int64]bool, len(activity.MentionedUserIDs))
+	for _, id := range activity.MentionedUserIDs {
+		already[id] = true
+	}
+	var newlyMentioned []models.User
+	ids := pq.Int64Array{}
+	for _, u := range mentioned {
+		ids = append(ids, int64(u.ID))
+		if !already[int64(u.ID)] {
+			newlyMentioned = append(newlyMentioned, u)
+		}
+	}
+
+	if form.Type != "" {
+		activity.Type = form.Type
+	}
+	activity.Subject = form.Subject
+	activity.Notes = form.Notes
+	activity.MentionedUserIDs = ids
+	now := time.Now()
+	activity.EditedAt = &now
+	if err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&activity).Select("type", "subject", "notes", "mentioned_user_ids", "edited_at", "updated_at").Updates(&activity).Error; err != nil {
+			return err
+		}
+		return notifyMentions(tx, activity, newlyMentioned, actorID)
+	}); err != nil {
+		return utils.Internal(c, "Failed to update activity")
+	}
+	rescoreLeadFor(h.DB, activity)
+
+	out := []models.Activity{activity}
+	h.populateCreatedBy(out)
+	return utils.OK(c, out[0])
 }
 
 // Delete — DELETE /activities/:id (hard delete).
