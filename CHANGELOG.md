@@ -10,6 +10,7 @@ Entries before this file existed are reconstructed from git/PR history — going
 - **Added:** `GET /auth/google/config` also returns `password_login_enabled`, so the login page can hide the email + password form.
 - **Removed:** the seeded `admin@igeargeek.com` account and `ADMIN_INITIAL_PASSWORD`. **Added** `INITIAL_ADMIN_EMAIL`: on an empty `users` table that Google account becomes the first Admin, with no password. Development's demo data adds `dev.admin@igeargeek.com` (password `Password123!`) instead. Existing databases are untouched — deactivate an existing `admin@igeargeek.com` row in Users if it isn't a real Workspace account.
 - The server warns at boot when no sign-in method is on (password off and no `GOOGLE_CLIENT_ID`). Tests: `tests/password_login_disabled_test.go`.
+- **Changed:** sign-ins last 24 hours by default (`JWT_EXPIRY_HOURS`, was 720 = 30 days), so a stolen token stops working within a day. `JWT_EXPIRY_HOURS=0` now falls back to the default instead of issuing already-expired tokens.
 
 ## Unreleased — Storage review
 

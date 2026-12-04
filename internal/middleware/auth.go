@@ -26,8 +26,8 @@ const (
 // Logout, deactivation, role change and password change/reset — see
 // models.User.TokenVersion) and checks IsActive. The caller's role is also
 // read from the DB rather than trusted from the token's claim.
-// Without this, a JWT stays fully valid for its whole lifetime (default 30
-// days, JWT_EXPIRY_HOURS) no matter what happens to the account afterward.
+// Without this, a JWT stays fully valid for its whole lifetime (default 24
+// hours, JWT_EXPIRY_HOURS) no matter what happens to the account afterward.
 func RequireAuth(cfg *config.Config, db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		header := c.Get("Authorization")
