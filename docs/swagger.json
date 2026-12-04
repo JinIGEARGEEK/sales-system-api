@@ -7451,7 +7451,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Body: {\"name\": \"...\", \"type\": \"win_back|upsell|new_channel\"}. Needs the campaigns:write scope. See docs/OPEN_API_GUIDE.md.",
+                "description": "Body: {\"name\": \"...\", \"type\": \"win_back|upsell|cross_sell|renewal|re_engagement|lead_nurturing|promotion|event_follow_up\"}. Needs the campaigns:write scope. See docs/OPEN_API_GUIDE.md.",
                 "consumes": [
                     "application/json"
                 ],
@@ -15064,11 +15064,23 @@
             "enum": [
                 "win_back",
                 "upsell",
+                "cross_sell",
+                "renewal",
+                "re_engagement",
+                "lead_nurturing",
+                "promotion",
+                "event_follow_up",
                 "new_channel"
             ],
             "x-enum-varnames": [
                 "CampaignTypeWinBack",
                 "CampaignTypeUpsell",
+                "CampaignTypeCrossSell",
+                "CampaignTypeRenewal",
+                "CampaignTypeReEngagement",
+                "CampaignTypeLeadNurturing",
+                "CampaignTypePromotion",
+                "CampaignTypeEventFollowUp",
                 "CampaignTypeNewChannel"
             ]
         },

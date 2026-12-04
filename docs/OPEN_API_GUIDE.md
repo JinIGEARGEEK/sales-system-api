@@ -205,7 +205,7 @@ X-API-Key: sk_live_...
     "tags": ["renewal", "vip"],
     "project_statuses": ["Not Started", "In Progress", "On Hold", "Completed", "Cancelled"],
     "task_priorities": ["low", "medium", "high"],
-    "campaign_types": ["win_back", "upsell", "new_channel"],
+    "campaign_types": ["win_back", "upsell", "cross_sell", "renewal", "re_engagement", "lead_nurturing", "promotion", "event_follow_up"],
     "lead_event_types": ["case_study_download", "competitor_comparison_view", "contact_sales", "..."]
   }
 }
