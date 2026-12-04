@@ -42,6 +42,7 @@ const swaggerUIHTML = `<!DOCTYPE html>
 // login rate limiter (see internal/clientip).
 func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storage, proxies *clientip.Resolver) {
 	authH := handlers.NewAuthHandler(db, cfg)
+	authH.ClientIP = proxies.ClientIP
 	userH := handlers.NewUserHandler(db, cfg)
 	leadH := handlers.NewLeadHandler(db)
 	prospectH := handlers.NewProspectHandler(db)

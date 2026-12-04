@@ -59,6 +59,7 @@ These apply to every endpoint below unless a section says otherwise.
 > **Forced password change is a special `403`** (only while password sign-in is on — with `PASSWORD_LOGIN_ENABLED` off the gate is skipped and `must_change_password` reads `false`). Every route except `/auth/me`, `/auth/logout`, and `/auth/change-password` returns `403` with `error.code: "PASSWORD_CHANGE_REQUIRED"` for an account whose `must_change_password` is still `true` (§2.1) — set whenever an Admin creates the account or resets its password (§2.2), cleared only by a successful `POST /auth/change-password`. The frontend's blanket "`403` → redirect to `/`" rule (row above) needs a carve-out for this code — otherwise the account bounces to `/`, which immediately 403s again on its own API calls. Check `error.code` in the axios response interceptor and route to a dedicated "set your password" page instead when it's `PASSWORD_CHANGE_REQUIRED`.
 
 - No refresh-token flow exists in the frontend today. Recommend a long-lived access token (or add refresh in the API without requiring a frontend change for v1 — `useAuth` would need a follow-up change to consume it).
+- Every sign-in attempt on `POST /auth/login` and `POST /auth/google` writes an audit row (§8.5, added 2026-12-04): `entity_type: "user"`, `action: "signed_in"` (`entity_id`/`actor_id` = the user) or `"sign_in_failed"` (`actor_id: 0`; `entity_id` = the matched user, or `0` when the attempt matched no account). `after` holds `method` (`password`/`google`), `ip` (resolved like the rate limit below), `user_agent`, `email` (as typed, or as Google reported it; absent for a token that isn't Google's) and, on failure, `reason`: `unknown_email`, `wrong_password`, `inactive`, `password_login_disabled`, `invalid_google_token`, `domain_not_allowed`, `email_not_verified`, `not_registered`. Passwords are never recorded. The write is best-effort: a failed audit insert is logged and doesn't change the response.
 - `POST /auth/login` is rate-limited to 10 attempts/minute per client IP (keyed off `X-Forwarded-For` only when the connecting peer is in `TRUSTED_PROXIES`, read right to left past trusted hops so a client-sent value is ignored; otherwise the connection's own address — updated 2026-09-28) — a 429 with the standard error envelope (§1.5, `error.code: "TOO_MANY_REQUESTS"`) once exceeded. Not one of the three special-cased codes above; the frontend's default axios error handling (show the message, don't redirect) already covers it.
 
 #### Endpoints
@@ -985,7 +986,7 @@ interface AuditLogEntry {
   id: number
   entity_type: string       // 'deal' | 'project' | 'customer_product' | ...
   entity_id: number
-  action: string             // e.g. 'stage_changed', 'status_changed'
+  action: string             // e.g. 'stage_changed', 'status_changed', 'signed_in' (§1.2)
   before: Record<string, unknown> | null
   after: Record<string, unknown> | null
   actor_id: number
