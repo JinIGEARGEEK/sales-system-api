@@ -32,9 +32,9 @@ var (
 	// wrong audience/issuer, expired, malformed).
 	ErrInvalidToken = errors.New("invalid Google ID token")
 	// ErrEmailNotVerified: Google hasn't verified the account's email.
-	ErrEmailNotVerified = errors.New("Google account email is not verified")
+	ErrEmailNotVerified = errors.New("google account email is not verified")
 	// ErrDomainNotAllowed: the account isn't in the allowed Workspace domain.
-	ErrDomainNotAllowed = errors.New("Google account is outside the allowed domain")
+	ErrDomainNotAllowed = errors.New("google account is outside the allowed domain")
 )
 
 // Identity is what a verified token says about the person signing in.

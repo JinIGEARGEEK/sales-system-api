@@ -189,7 +189,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		"weekly_digest_enabled": oldWeeklyDigest, "company_profile": oldProfile,
 	}
 	// Optional letterhead fields (Quote PDF), each kept when omitted.
-	if !form.companyProfileForm.applyTo(c, &settings.CompanyProfile) {
+	if !form.applyTo(c, &settings.CompanyProfile) {
 		return nil
 	}
 
