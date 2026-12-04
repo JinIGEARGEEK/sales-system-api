@@ -92,6 +92,18 @@ type Config struct {
 	// endpoint for company lookups by tax ID (internal/registry). Empty turns
 	// registry lookups off (they answer 503 REGISTRY_UNAVAILABLE).
 	DBDRegistryURL string
+
+	// GoogleClientID is the OAuth 2.0 Web client ID "Sign in with Google"
+	// tokens must be issued to. Empty turns Google sign-in off (the login
+	// page then shows only email + password).
+	GoogleClientID string
+	// GoogleHostedDomain is the only Google Workspace domain allowed to sign
+	// in (the token's `hd` claim). Empty allows any Google account — still
+	// only one whose email matches an existing, active user.
+	GoogleHostedDomain string
+	// GoogleCertsURL is where Google's ID-token signing keys are fetched
+	// (googleauth.DefaultCertsURL); overridden only by tests.
+	GoogleCertsURL string
 }
 
 // Connection-pool defaults, used when the DB_* pool vars are unset.
@@ -149,8 +161,10 @@ func Load() *Config {
 
 		AdminInitialPassword: getEnv("ADMIN_INITIAL_PASSWORD", ""),
 
-		DBDRegistryURL:      getEnv("DBD_REGISTRY_URL", "https://openapi.dbd.go.th/api/v1/juristic_person"),
-		WebhookAllowPrivate: getEnv("WEBHOOK_ALLOW_PRIVATE_URLS", webhookAllowPrivateDefault) == "true",
+		DBDRegistryURL:         getEnv("DBD_REGISTRY_URL", "https://openapi.dbd.go.th/api/v1/juristic_person"),
+		GoogleClientID:         getEnv("GOOGLE_CLIENT_ID", ""),
+		GoogleHostedDomain:     getEnv("GOOGLE_HOSTED_DOMAIN", "igeargeek.com"),
+		WebhookAllowPrivate:    getEnv("WEBHOOK_ALLOW_PRIVATE_URLS", webhookAllowPrivateDefault) == "true",
 		OpenAPIKeyFailureLimit: getEnvInt("OPEN_API_KEY_FAILURE_LIMIT", 20),
 	}
 }

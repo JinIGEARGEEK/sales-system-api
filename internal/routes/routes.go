@@ -117,9 +117,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	api := app.Group("/api/v1")
 
-	// Auth — POST /auth/login is the only unauthenticated route, so it's the
-	// only one a brute-force credential-stuffing attempt could hit without a
-	// token at all. Rate-limit by IP: generous enough for a mistyped password
+	// Auth — POST /auth/login and /auth/google are the only unauthenticated
+	// sign-in routes, so they're what a brute-force credential-stuffing
+	// attempt could hit without a token at all. Rate-limit by IP: generous enough for a mistyped password
 	// but not for scripted guessing. Behind Railway's edge proxy the socket
 	// peer is the proxy, so the key comes from X-Forwarded-For — read only
 	// from TRUSTED_PROXIES peers, right to left (see internal/clientip).
@@ -133,6 +133,10 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	})
 	auth := api.Group("/auth")
 	auth.Post("/login", loginLimiter, authH.Login)
+	// Sign in with Google: same limiter as /login (both mint tokens without
+	// one); /google/config tells the login page whether to show the button.
+	auth.Get("/google/config", authH.GoogleConfig)
+	auth.Post("/google", loginLimiter, authH.GoogleLogin)
 
 	// Uploaded files (Quote PDFs, signed Contracts, Attachments) — Storage.Save
 	// returns a root-level "/uploads/<key>" URL (not under /api/v1), so this is
