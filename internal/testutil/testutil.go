@@ -129,6 +129,9 @@ func buildConfig() *config.Config {
 		DBSSLMode:   "disable",
 		JWTSecret:   "test-jwt-secret-not-for-prod",
 		JWTExpiryHr: 720,
+		// On, so the password routes stay covered; tests of the
+		// Google-only setup turn it off with AppWithConfig.
+		PasswordLoginEnabled: true,
 		// database.Connect applies these as-is, and a zero MaxIdleConns
 		// would keep no idle connections at all (a fresh dial per query).
 		DBMaxOpenConns:    config.DefaultDBMaxOpenConns,

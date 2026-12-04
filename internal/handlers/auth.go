@@ -38,8 +38,19 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
+// passwordLoginDisabled answers a password route while PASSWORD_LOGIN_ENABLED
+// is off. 403 with its own code, not 404, so a login page from before the
+// switch can tell the user to use Google instead of showing "not found".
+func passwordLoginDisabled(c *fiber.Ctx) error {
+	return utils.ErrorResponse(c, fiber.StatusForbidden, "PASSWORD_LOGIN_DISABLED",
+		"Password sign-in is turned off — sign in with Google")
+}
+
 // Login — POST /auth/login, api-system-spec.md §1.2.
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
+	if !h.Cfg.PasswordLoginEnabled {
+		return passwordLoginDisabled(c)
+	}
 	var req loginRequest
 	if err := c.BodyParser(&req); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
@@ -86,19 +97,31 @@ func (h *AuthHandler) startSession(c *fiber.Ctx, user *models.User) error {
 
 	return utils.OK(c, fiber.Map{
 		"access_token": token,
-		"user":         user,
+		"user":         h.present(user),
 	})
 }
 
-// GoogleConfig — GET /auth/google/config (no auth). What the login page
-// needs to render "Sign in with Google": whether it's on, the OAuth client
-// ID, and the Workspace domain (a hint for Google's account chooser). Served
-// from here so the client ID is configured once, on the API.
-func (h *AuthHandler) GoogleConfig(c *fiber.Ctx) error {
-	if h.Google == nil {
-		return utils.OK(c, fiber.Map{"enabled": false, "client_id": "", "hosted_domain": ""})
+// present is the user as the sign-in, /me and change-password responses show
+// it. With password sign-in off, must_change_password is reported false: the
+// gate it drives is off too, and the user has no password to change.
+func (h *AuthHandler) present(user *models.User) *models.User {
+	if !h.Cfg.PasswordLoginEnabled {
+		user.MustChangePassword = false
 	}
-	return utils.OK(c, fiber.Map{"enabled": true, "client_id": h.Google.ClientID, "hosted_domain": h.Google.HostedDomain})
+	return user
+}
+
+// GoogleConfig — GET /auth/google/config (no auth). What the login page
+// needs to render: whether "Sign in with Google" is on, the OAuth client ID,
+// the Workspace domain (a hint for Google's account chooser), and whether to
+// show the email + password form (password_login_enabled). Served from here
+// so the client ID is configured once, on the API.
+func (h *AuthHandler) GoogleConfig(c *fiber.Ctx) error {
+	pw := h.Cfg.PasswordLoginEnabled
+	if h.Google == nil {
+		return utils.OK(c, fiber.Map{"enabled": false, "client_id": "", "hosted_domain": "", "password_login_enabled": pw})
+	}
+	return utils.OK(c, fiber.Map{"enabled": true, "client_id": h.Google.ClientID, "hosted_domain": h.Google.HostedDomain, "password_login_enabled": pw})
 }
 
 type googleLoginRequest struct {
@@ -175,7 +198,7 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 	if err := h.DB.First(&user, middleware.CurrentUserID(c)).Error; err != nil {
 		return utils.NotFound(c, "User not found")
 	}
-	return utils.OK(c, user)
+	return utils.OK(c, h.present(&user))
 }
 
 type changePasswordRequest struct {
@@ -191,6 +214,9 @@ type changePasswordRequest struct {
 // Revokes every token issued before the change, including the caller's own,
 // and returns a replacement as data.access_token next to the user fields.
 func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
+	if !h.Cfg.PasswordLoginEnabled {
+		return passwordLoginDisabled(c)
+	}
 	var req changePasswordRequest
 	if err := c.BodyParser(&req); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
