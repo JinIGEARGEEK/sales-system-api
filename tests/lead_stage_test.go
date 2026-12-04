@@ -191,3 +191,29 @@ func TestLeadStages_SortByStatusFollowsOrder(t *testing.T) {
 	require.Len(t, out.Data, 3)
 	assert.Equal(t, []string{"A", "B", "C"}, []string{out.Data[0].Name, out.Data[1].Name, out.Data[2].Name})
 }
+
+// A Lead created without a status gets the first plain status; with none
+// active, the first active status (the frontend's defaultStatus rule).
+func TestLeadStages_DefaultStatus(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	restoreLeadStages(t, db)
+
+	create := func() string {
+		var out struct {
+			Data models.Lead `json:"data"`
+		}
+		resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/leads", map[string]interface{}{
+			"name": "Pat Doe", "source": "Website",
+		}, admin.ID, admin.Role), &out)
+		require.Equal(t, http.StatusCreated, resp.StatusCode)
+		return string(out.Data.Status)
+	}
+	assert.Equal(t, "New", create())
+
+	require.NoError(t, db.Model(&models.LeadStage{}).Where("name = ?", "New").Update("is_active", false).Error)
+	assert.Equal(t, "Contacted", create())
+
+	require.NoError(t, db.Model(&models.LeadStage{}).Where("name = ?", "Contacted").Update("is_active", false).Error)
+	assert.Equal(t, "Qualified", create(), "no plain status left: the first active one")
+}

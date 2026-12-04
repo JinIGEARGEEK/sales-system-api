@@ -8,6 +8,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
+
+	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
 const maxStaleDays = 365
@@ -116,4 +118,45 @@ func stageNameTaken(db *gorm.DB, model interface{}, name string, excludeID uint)
 	var count int64
 	err := db.Model(model).Unscoped().Where("name = ? AND id <> ?", name, excludeID).Count(&count).Error
 	return count > 0, err
+}
+
+// stageExtras is the stale_days/description part of a stage body (Deal,
+// Prospect and Lead stages alike). *Sent says whether the key was in the
+// body: an update overwrites only what was sent, so older clients can't
+// wipe a saved value.
+type stageExtras struct {
+	StaleDays       *int
+	StaleDaysSent   bool
+	Description     *string
+	DescriptionSent bool
+}
+
+// checkStageBody runs what every stage Create/Update checks after the
+// form's own validate(): the name isn't taken by another row of model
+// (excludeID 0 on Create), and stale_days/description parse. When ok is
+// false it has already written the error response; return err.
+func checkStageBody(c *fiber.Ctx, db *gorm.DB, model interface{}, name string, excludeID uint) (extras stageExtras, ok bool, err error) {
+	if taken, dbErr := stageNameTaken(db, model, name, excludeID); dbErr != nil {
+		return extras, false, utils.Internal(c, "Failed to check stage name")
+	} else if taken {
+		return extras, false, utils.ValidationError(c, "Name already in use", map[string][]string{"name": {"Name is already in use"}})
+	}
+	var fields map[string][]string
+	if extras.StaleDays, extras.StaleDaysSent, fields = staleDaysFromBody(c); fields != nil {
+		return extras, false, utils.ValidationError(c, "stale_days is invalid", fields)
+	}
+	if extras.Description, extras.DescriptionSent, fields = stageDescriptionFromBody(c); fields != nil {
+		return extras, false, utils.ValidationError(c, "description is invalid", fields)
+	}
+	return extras, true, nil
+}
+
+// update copies the sent extras onto a stage's fields.
+func (e stageExtras) update(staleDays **int, description **string) {
+	if e.StaleDaysSent {
+		*staleDays = e.StaleDays
+	}
+	if e.DescriptionSent {
+		*description = e.Description
+	}
 }

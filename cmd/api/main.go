@@ -190,35 +190,40 @@ const (
 )
 
 // newStorageBackend builds the Storage implementation config.StorageBackend
-// selects — see biz_spec/s3-migration-plan.md. Fails fast on a missing S3_*
-// var when STORAGE_BACKEND=s3 rather than booting and only discovering the
-// gap on the first upload attempt, mirroring the JWT_SECRET/CORS_ORIGINS
-// checks above. Deliberately does NOT reject STORAGE_BACKEND=local outside
-// development the way the plan's "Config" section suggests — this app's
-// only current deployment target already runs on local storage today, and
-// making that a hard boot failure would take down that existing deployment
-// the moment this ships, not just warn about it. Revisit once S3 is actually
-// provisioned there.
+// selects (biz_spec/s3-migration-plan.md). With STORAGE_BACKEND=s3 a missing
+// S3_* var fails the boot rather than the first upload, like the
+// JWT_SECRET/CORS_ORIGINS checks above. STORAGE_BACKEND=local outside
+// development only warns (localStorageWarning): a hard failure would take a
+// local-disk deployment down instead of telling it what to fix.
 func newStorageBackend(cfg *config.Config) (utils.Storage, error) {
 	switch cfg.StorageBackend {
 	case "", "local":
 		return utils.NewLocalStorage(utils.UploadDir), nil
 	case "s3":
-		missing := map[string]string{
-			"S3_BUCKET":            cfg.S3Bucket,
-			"S3_REGION":            cfg.S3Region,
-			"S3_ACCESS_KEY_ID":     cfg.S3AccessKeyID,
-			"S3_SECRET_ACCESS_KEY": cfg.S3SecretAccessKey,
-		}
-		for name, v := range missing {
-			if v == "" {
-				return nil, fmt.Errorf("STORAGE_BACKEND=s3 requires %s to be set", name)
-			}
+		if missing := missingVars(
+			"S3_BUCKET", cfg.S3Bucket,
+			"S3_REGION", cfg.S3Region,
+			"S3_ACCESS_KEY_ID", cfg.S3AccessKeyID,
+			"S3_SECRET_ACCESS_KEY", cfg.S3SecretAccessKey,
+		); len(missing) > 0 {
+			return nil, fmt.Errorf("STORAGE_BACKEND=s3 requires %s to be set", strings.Join(missing, ", "))
 		}
 		return utils.NewS3Storage(context.Background(), cfg.S3Bucket, cfg.S3Region, cfg.S3Endpoint, cfg.S3AccessKeyID, cfg.S3SecretAccessKey, cfg.S3ForcePathStyle)
 	default:
 		return nil, fmt.Errorf("unknown STORAGE_BACKEND %q (expected \"local\" or \"s3\")", cfg.StorageBackend)
 	}
+}
+
+// missingVars takes name, value pairs and returns the names whose value is
+// empty, in the order given.
+func missingVars(pairs ...string) []string {
+	var missing []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i+1] == "" {
+			missing = append(missing, pairs[i])
+		}
+	}
+	return missing
 }
 
 // localStorageWarning is the boot-log line for uploads that won't survive a

@@ -93,18 +93,9 @@ func (h *ProspectStageHandler) Create(c *fiber.Ctx) error {
 	if fields, msg := form.validate(); fields != nil {
 		return utils.ValidationError(c, msg, fields)
 	}
-	if taken, err := stageNameTaken(h.DB, &models.ProspectStage{}, form.Name, 0); err != nil {
-		return utils.Internal(c, "Failed to check stage name")
-	} else if taken {
-		return utils.ValidationError(c, "Stage name already in use", map[string][]string{"name": {"Name is already in use"}})
-	}
-	staleDays, _, staleFields := staleDaysFromBody(c)
-	if staleFields != nil {
-		return utils.ValidationError(c, "stale_days is invalid", staleFields)
-	}
-	description, _, descriptionFields := stageDescriptionFromBody(c)
-	if descriptionFields != nil {
-		return utils.ValidationError(c, "description is invalid", descriptionFields)
+	extras, ok, err := checkStageBody(c, h.DB, &models.ProspectStage{}, form.Name, 0)
+	if !ok {
+		return err
 	}
 
 	actorID := middleware.CurrentUserID(c)
@@ -113,12 +104,11 @@ func (h *ProspectStageHandler) Create(c *fiber.Ctx) error {
 		IsActive:            form.IsActive == nil || *form.IsActive,
 		IsDisqualifiedStage: form.IsDisqualifiedStage,
 	}
-	stage.StaleDays = staleDays
-	stage.Description = description
+	stage.StaleDays, stage.Description = extras.StaleDays, extras.Description
 	stage.CreatedBy = &actorID
 	stage.UpdatedBy = &actorID
 
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if stage.IsDisqualifiedStage {
 			if err := clearOtherDisqualifiedStage(tx, 0); err != nil {
 				return err
@@ -159,18 +149,9 @@ func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 	if fields, msg := form.validate(); fields != nil {
 		return utils.ValidationError(c, msg, fields)
 	}
-	if taken, err := stageNameTaken(h.DB, &models.ProspectStage{}, form.Name, stage.ID); err != nil {
-		return utils.Internal(c, "Failed to check stage name")
-	} else if taken {
-		return utils.ValidationError(c, "Stage name already in use", map[string][]string{"name": {"Name is already in use"}})
-	}
-	staleDays, staleDaysSent, staleFields := staleDaysFromBody(c)
-	if staleFields != nil {
-		return utils.ValidationError(c, "stale_days is invalid", staleFields)
-	}
-	description, descriptionSent, descriptionFields := stageDescriptionFromBody(c)
-	if descriptionFields != nil {
-		return utils.ValidationError(c, "description is invalid", descriptionFields)
+	extras, ok, err := checkStageBody(c, h.DB, &models.ProspectStage{}, form.Name, stage.ID)
+	if !ok {
+		return err
 	}
 
 	oldName := stage.Name
@@ -179,16 +160,11 @@ func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 	if form.IsActive != nil {
 		stage.IsActive = *form.IsActive
 	}
-	if staleDaysSent {
-		stage.StaleDays = staleDays
-	}
-	if descriptionSent {
-		stage.Description = description
-	}
+	extras.update(&stage.StaleDays, &stage.Description)
 	actorID := middleware.CurrentUserID(c)
 	stage.UpdatedBy = &actorID
 
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if stage.IsDisqualifiedStage {
 			if err := clearOtherDisqualifiedStage(tx, stage.ID); err != nil {
 				return err
