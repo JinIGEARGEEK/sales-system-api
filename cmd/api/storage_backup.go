@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/igeargeek/sales-system-api/internal/config"
@@ -36,15 +37,14 @@ func runStorageBackup(args []string) int {
 		log.Print(err)
 		return 1
 	}
-	env := func(k string) string { return os.Getenv(k) }
-	missing := []string{}
-	for _, k := range []string{"BACKUP_S3_BUCKET", "BACKUP_S3_REGION", "BACKUP_S3_ACCESS_KEY_ID", "BACKUP_S3_SECRET_ACCESS_KEY"} {
-		if env(k) == "" {
-			missing = append(missing, k)
-		}
-	}
-	if len(missing) > 0 {
-		log.Printf("storage-backup needs %v", missing)
+	env := os.Getenv
+	if missing := missingVars(
+		"BACKUP_S3_BUCKET", env("BACKUP_S3_BUCKET"),
+		"BACKUP_S3_REGION", env("BACKUP_S3_REGION"),
+		"BACKUP_S3_ACCESS_KEY_ID", env("BACKUP_S3_ACCESS_KEY_ID"),
+		"BACKUP_S3_SECRET_ACCESS_KEY", env("BACKUP_S3_SECRET_ACCESS_KEY"),
+	); len(missing) > 0 {
+		log.Printf("storage-backup requires %s to be set", strings.Join(missing, ", "))
 		return 1
 	}
 	if env("BACKUP_S3_BUCKET") == cfg.S3Bucket && env("BACKUP_S3_ENDPOINT") == cfg.S3Endpoint {

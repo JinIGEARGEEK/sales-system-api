@@ -136,10 +136,10 @@ func TestStorageCleanup_DeletesOnlyOldUnreferencedUploads(t *testing.T) {
 		storage.Put(key, []byte("x"))
 	}
 	k := func(n string) string { return "1700000000000000000-00000000-0000-4000-8000-0000000000" + n + ".pdf" }
-	put(k("01"), old) // attachment's file
-	put(k("02"), old) // quote's file
-	put(k("03"), old) // contract's signed file
-	put(k("04"), old) // orphan
+	put(k("01"), old)                 // attachment's file
+	put(k("02"), old)                 // quote's file
+	put(k("03"), old)                 // contract's signed file
+	put(k("04"), old)                 // orphan
 	put(k("05"), now.Add(-time.Hour)) // unreferenced but too new
 	put("backups/db.sql", old)        // not ours
 

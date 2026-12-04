@@ -1,19 +1,27 @@
 # Object storage migration plan — local disk → S3-compatible
 
-**Status: `Storage` interface and both backends implemented; not yet
-activated in any real deployment.** `internal/utils/storage.go` has the
-`Storage` interface, `LocalStorage`, `S3Storage` (via `aws-sdk-go-v2`), and a
-`MemoryStorage` for tests, matching the design below — the 3 handlers
-(`AttachmentHandler`/`QuoteHandler`/`ContractHandler`) and the `/uploads/:key`
-route all go through it, and `config.Config`/`cmd/api/main.go` have the
-`STORAGE_BACKEND`/`S3_*` fields with the fail-fast validation this doc
-specifies. Still defaults to `STORAGE_BACKEND=local` — the same local-disk
-behavior described below is unchanged until an operator sets `S3_*` env vars
-against a real bucket, since "Open decisions" below (provider, bucket,
-credentials) still need an actual account provisioned, which is outside what
-code in this repo can do. See the "File uploads" step under "Deploying to
-Railway" and the "Notes for contributors" section in
-[README.md](../README.md) for where things stand today.
+**Status (2026-12-04): done and live.** Production runs on
+`STORAGE_BACKEND=s3` (a Railway bucket). What exists today, beyond this plan:
+
+- `internal/utils/storage.go` — the `Storage` interface (`Save`, `PutKey`,
+  `Open`, `Delete`, `List`) and upload validation; one file per backend:
+  `storage_local.go`, `storage_s3.go` (per-call timeouts, content type on
+  each object), `storage_memory.go` (tests).
+- Downloads stay proxied through the API as planned below, now with a
+  record-level check: `handlers.FileHandler` serves `/uploads/:key` only
+  through the Attachment/Quote/Contract that points to it, to users who can
+  see that record, under its original file name (PNG/JPEG inline).
+- Deleting an Attachment or uploaded Quote deletes its object;
+  `./api storage-cleanup` removes orphans; `./api storage-backup` copies the
+  bucket to a second one (`internal/uploads`).
+- `STORAGE_BACKEND=local` outside development is a boot warning, not a
+  failure (`cmd/api` `localStorageWarning`).
+
+The current contract is api-system-spec.md §6 ("Downloads", "Stored files
+follow their record") and the README's "Uploaded files" section. The rest of
+this document is the original plan, kept for its reasoning; its "current call
+sites", "open decisions" and estimates describe the state before the
+migration.
 
 ## Why
 

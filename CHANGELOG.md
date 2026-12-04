@@ -4,6 +4,13 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Storage review
+
+- **Refactored:** `internal/utils/storage.go` split per backend (`storage_local.go`, `storage_s3.go`, `storage_memory.go`); every backend's `Save` is now the shared `saveUpload` over its `PutKey`, which moved into the `Storage` interface (`utils.KeyWriter` and `uploads.BackupTarget` are gone — a backup target is any `Storage`).
+- **Refactored:** downloads of uploaded Quotes and signed Contracts use the same access rule as attachments (`attachmentParentAccess` with a `quote` / `deal` parent) instead of a separate copy of it; same responses as before. Simpler `Content-Disposition` building.
+- **Fixed:** a missing `S3_*` / `BACKUP_S3_*` variable now names every missing one, in a fixed order (it named one at random).
+- **Docs:** README deploy step 4 rewritten (S3 or a volume) plus a new "Uploaded files" section; `s3-migration-plan.md` status brought up to date; spec §6 storage bullets refreshed.
+
 ## Unreleased — Configurable Lead statuses
 
 - **Added:** `GET/POST /admin/lead-stages`, `PATCH/DELETE /admin/lead-stages/:id` — Admins add, rename, reorder and deactivate Lead statuses (`LeadStage`, seeded with New/Contacted/Qualified/Nurturing/Disqualified). Flags carry the meaning that used to come from the names: `is_qualified_stage` (Convert target, "qualified" in reports), `is_disqualified_stage` (closed), `is_parked_stage` (not active work, like Nurturing).
