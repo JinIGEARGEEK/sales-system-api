@@ -52,7 +52,7 @@ func NewLeadHandler(db *gorm.DB) *LeadHandler {
 // @Param assigned_to query string false "Filter by assigned Sales Rep user ID, or the word unassigned"
 // @Param company_id query int false "Filter by Company ID"
 // @Param search query string false "Search by name, email, or company name"
-// @Param sort query string false "Sort field, prefix with - for descending (created_at, name, position, company_name, score, status; e.g. -score for highest score first, status for New → Contacted → Qualified → Disqualified, newest first in each)"
+// @Param sort query string false "Sort field, prefix with - for descending (created_at, name, position, company_name, score, status; e.g. -score for highest score first, status for the configured Lead status order, newest first in each)"
 // @Param exclude_converted query bool false "Exclude leads already converted to a Deal"
 // @Param only_converted query bool false "Only leads already converted to a Deal"
 // @Param page query int false "Page number (default 1)"
@@ -206,13 +206,14 @@ func validateLeadCompanyID(c *fiber.Ctx, db *gorm.DB, companyID *uint) error {
 }
 
 // validateLeadStatus writes a 422 and returns utils.ErrHandled for a status
-// outside models.ValidLeadStatuses. Empty is allowed through; each caller
-// decides what it means (Create: New, Update: keep, UpdateStatus: required).
-func validateLeadStatus(c *fiber.Ctx, status models.LeadStatus) error {
-	if status == "" || models.IsValidLeadStatus(status) {
+// that isn't an active LeadStage (Admin → Pipeline Config). Empty is allowed
+// through; each caller decides what it means (Create: the default stage,
+// Update: keep, UpdateStatus: required).
+func validateLeadStatus(c *fiber.Ctx, db *gorm.DB, status models.LeadStatus) error {
+	if utils.IsActiveLeadStage(db, string(status)) {
 		return nil
 	}
-	_ = utils.ValidationError(c, "status must be New, Contacted, Qualified or Disqualified", map[string][]string{"status": {"invalid"}})
+	_ = utils.ValidationError(c, "status must be an active Lead status", map[string][]string{"status": {"invalid"}})
 	return utils.ErrHandled
 }
 
@@ -229,7 +230,7 @@ func validateLeadStatus(c *fiber.Ctx, status models.LeadStatus) error {
 // @Failure 400 {object} map[string]interface{} "Invalid body"
 // @Failure 403 {object} map[string]interface{} "Cannot assign a lead to another sales rep"
 // @Failure 409 {object} map[string]interface{} "Another lead has the same email or phone (error.fields, error.duplicate_of)"
-// @Failure 422 {object} map[string]interface{} "status is not New/Contacted/Qualified/Disqualified, or assigned_to is not an active sales user"
+// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), or assigned_to is not an active sales user"
 // @Router /leads [post]
 func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	var form leadForm
@@ -245,7 +246,7 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	if !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active lead source", map[string][]string{"source": {"invalid"}})
 	}
-	if err := validateLeadStatus(c, form.Status); err != nil {
+	if err := validateLeadStatus(c, h.DB, form.Status); err != nil {
 		return nil
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
@@ -288,7 +289,7 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 		ReferredByType: form.ReferredByType, ReferredByID: form.ReferredByID,
 	}
 	if lead.Status == "" {
-		lead.Status = models.LeadStatusNew
+		lead.Status = utils.DefaultLeadStage(h.DB)
 	}
 	form.applyScoringInputs(&lead)
 	if err := h.score(&lead); err != nil {
@@ -357,8 +358,9 @@ func (h *LeadHandler) pickAutoAssignee() (*uint, error) {
 	if err := h.DB.Model(&models.Lead{}).
 		Select("assigned_to as user_id, count(*) as cnt").
 		Where("assigned_to IS NOT NULL AND status NOT IN ?",
-			// A Nurturing Lead is parked for later, not active work.
-			[]models.LeadStatus{models.LeadStatusQualified, models.LeadStatusNurturing, models.LeadStatusDisqualified}).
+			// Qualified/Disqualified are done; a parked Lead (Nurturing) is
+			// kept for later, not active work.
+			utils.InactiveWorkLeadStages(h.DB)).
 		Group("assigned_to").Scan(&leadLoads).Error; err != nil {
 		return nil, err
 	}
@@ -462,7 +464,7 @@ func (h *LeadHandler) ScoreBreakdown(c *fiber.Ctx) error {
 // @Failure 400 {object} map[string]interface{} "Invalid body"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this lead"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
-// @Failure 422 {object} map[string]interface{} "status is not New/Contacted/Qualified/Disqualified, or a changed assigned_to is not an active sales user"
+// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), or a changed assigned_to is not an active sales user"
 // @Router /leads/{id} [put]
 func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	var lead models.Lead
@@ -486,7 +488,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if form.Source != lead.Source && !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active lead source", map[string][]string{"source": {"invalid"}})
 	}
-	if err := validateLeadStatus(c, form.Status); err != nil {
+	if err := validateLeadStatus(c, h.DB, form.Status); err != nil {
 		return nil
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
@@ -583,7 +585,7 @@ type leadStatusForm struct {
 // @Failure 400 {object} map[string]interface{} "status is required"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this lead"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
-// @Failure 422 {object} map[string]interface{} "status is not New/Contacted/Qualified/Disqualified, or position out of range (±1e9)"
+// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), or position out of range (±1e9)"
 // @Router /leads/{id}/status [patch]
 func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	var lead models.Lead
@@ -601,7 +603,7 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	if form.Status == "" {
 		return utils.ValidationError(c, "status is required", map[string][]string{"status": {"required"}})
 	}
-	if err := validateLeadStatus(c, form.Status); err != nil {
+	if err := validateLeadStatus(c, h.DB, form.Status); err != nil {
 		return nil
 	}
 	if err := validateCardPosition(c, form.Position); err != nil {
@@ -886,7 +888,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 		// Pipeline a converted Lead moves into its own Converted lane
 		// (FR-CRM-123), so conversion is a lane change there.
 		lead.MarkStageEntered(string(lead.Status))
-		lead.Status = models.LeadStatusQualified
+		lead.Status = utils.QualifiedLeadStage(tx)
 		lead.Position = leadLanes.next(tx, lead.Status)
 		lead.ConvertedDealID = &deal.ID
 		if err := tx.Save(&lead).Error; err != nil {

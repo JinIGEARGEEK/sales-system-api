@@ -43,7 +43,7 @@ var openOwnedRecords = []struct {
 		return q.Where("status = ?", models.DealStatusOpen)
 	}, func(o *openRecordCounts) *int64 { return &o.Deals }},
 	{&models.Lead{}, true, "", func(q *gorm.DB) *gorm.DB {
-		return q.Where("converted_deal_id IS NULL AND status <> ?", models.LeadStatusDisqualified)
+		return q.Where("converted_deal_id IS NULL AND status <> ?", utils.DisqualifiedLeadStage(q.Session(&gorm.Session{NewDB: true})))
 	}, func(o *openRecordCounts) *int64 { return &o.Leads }},
 	{&models.Prospect{}, true, "", func(q *gorm.DB) *gorm.DB {
 		return q.Where("converted_lead_id IS NULL AND status NOT IN ?",

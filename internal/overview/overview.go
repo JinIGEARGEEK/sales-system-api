@@ -529,18 +529,23 @@ func buildZones(db *gorm.DB, f Filters, w Window, limit int) ([]Zone, Highlight,
 	}
 	pDefs = append(pDefs, laneDef{string(models.ProspectStatusConverted), laneConverted, 0})
 
-	// Lead statuses are a fixed enum, plus the derived Converted lane (a Lead
-	// that became a Deal, shown here for the period it converted in, the same
-	// way Prospect's Converted lane works one stage earlier). No config row
-	// to hold a threshold, so they use the default.
-	lDefs := []laneDef{
-		{string(models.LeadStatusNew), laneOpen, models.DefaultStaleDays},
-		{string(models.LeadStatusContacted), laneOpen, models.DefaultStaleDays},
-		{string(models.LeadStatusQualified), laneOpen, models.DefaultStaleDays},
-		{string(models.LeadStatusNurturing), laneOpen, models.DefaultStaleDays},
-		{string(models.LeadStatusDisqualified), laneLost, 0},
-		{leadConvertedLane, laneConverted, 0},
+	// Lead lanes follow the Admin-configured LeadStage list, plus the derived
+	// Converted lane (a Lead that became a Deal, shown here for the period it
+	// converted in, the same way Prospect's Converted lane works one stage
+	// earlier; "Converted" is reserved as a stage name).
+	var lStages []models.LeadStage
+	if err := db.Where("is_active = ?", true).Order("sort_order, id").Find(&lStages).Error; err != nil {
+		return nil, Highlight{}, err
 	}
+	lDefs := make([]laneDef, 0, len(lStages)+1)
+	for _, s := range lStages {
+		kind := laneOpen
+		if s.IsDisqualifiedStage {
+			kind = laneLost
+		}
+		lDefs = append(lDefs, laneDef{s.Name, kind, staleDaysOrDefault(s.StaleDays)})
+	}
+	lDefs = append(lDefs, laneDef{leadConvertedLane, laneConverted, 0})
 
 	var dStages []models.PipelineStage
 	if err := db.Where("is_active = ?", true).Order("sort_order, id").Find(&dStages).Error; err != nil {

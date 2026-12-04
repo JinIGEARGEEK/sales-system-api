@@ -4,6 +4,11 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Configurable Lead statuses
+
+- **Added:** `GET/POST /admin/lead-stages`, `PATCH/DELETE /admin/lead-stages/:id` — Admins add, rename, reorder and deactivate Lead statuses (`LeadStage`, seeded with New/Contacted/Qualified/Nurturing/Disqualified). Flags carry the meaning that used to come from the names: `is_qualified_stage` (Convert target, "qualified" in reports), `is_disqualified_stage` (closed), `is_parked_stage` (not active work, like Nurturing).
+- **Changed:** Lead status validation, the default status, Convert, rep load for auto-assign, the Lead dashboard summary, Source Performance, open-record counts, the Overview Pipeline's Lead lanes (now with per-status `stale_days`) and `sort=status` all read the configured statuses. A rename carries Leads and status-matching scoring rules along. Tests: `tests/lead_stage_test.go`.
+
 ## Unreleased — Sign in with Google
 
 - **Added:** `POST /auth/google` `{ credential }` — signs in with a Google ID token (Google Identity Services). The token is verified locally against Google's published keys (`internal/googleauth`: signature, issuer, audience = `GOOGLE_CLIENT_ID`, expiry, verified email, `hd` = `GOOGLE_HOSTED_DOMAIN`). Only an existing, active user with that email (case-insensitive) gets in — no accounts are created; roles stay Admin-managed. Same response and rate limit as `/auth/login`. Refusals: `403 GOOGLE_ACCOUNT_NOT_REGISTERED` / `GOOGLE_DOMAIN_NOT_ALLOWED` / `GOOGLE_EMAIL_NOT_VERIFIED`, `401` for a bad token or inactive account, `503 GOOGLE_SIGNIN_DISABLED` when unset.

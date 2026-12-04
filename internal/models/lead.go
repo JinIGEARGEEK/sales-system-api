@@ -1,12 +1,14 @@
 package models
 
 import (
-	"slices"
 	"time"
 
 	"github.com/lib/pq"
 )
 
+// LeadStatus is a Lead's status: the name of an active LeadStage (Admin-
+// configurable, see LeadStage). The constants below are the seeded defaults
+// and the fallbacks used when no stage carries the matching flag.
 type LeadStatus string
 
 const (
@@ -18,15 +20,6 @@ const (
 	LeadStatusNurturing    LeadStatus = "Nurturing"
 	LeadStatusDisqualified LeadStatus = "Disqualified"
 )
-
-// ValidLeadStatuses is every LeadStatus, in lane order.
-var ValidLeadStatuses = []LeadStatus{
-	LeadStatusNew, LeadStatusContacted, LeadStatusQualified, LeadStatusNurturing, LeadStatusDisqualified,
-}
-
-func IsValidLeadStatus(s LeadStatus) bool {
-	return slices.Contains(ValidLeadStatuses, s)
-}
 
 // LeadSource is shared by Lead.source and Deal.channel (api-system-spec.md §3/§7.1).
 type LeadSource string

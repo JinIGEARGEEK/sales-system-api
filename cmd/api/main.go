@@ -331,6 +331,15 @@ func seedPipelineConfig(db *gorm.DB) {
 		log.Printf("Seeded %d default prospect sources", len(models.DefaultProspectSourceOptions))
 	}
 
+	var leadStageCount int64
+	db.Model(&models.LeadStage{}).Count(&leadStageCount)
+	if leadStageCount == 0 {
+		if err := db.Create(&models.DefaultLeadStages).Error; err != nil {
+			log.Fatalf("failed to seed default lead stages: %v", err)
+		}
+		log.Printf("Seeded %d default lead stages", len(models.DefaultLeadStages))
+	}
+
 	var prospectStageCount int64
 	db.Model(&models.ProspectStage{}).Count(&prospectStageCount)
 	if prospectStageCount == 0 {

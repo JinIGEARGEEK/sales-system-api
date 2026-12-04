@@ -1216,6 +1216,39 @@ definitions:
       updated_by:
         type: integer
     type: object
+  github_com_igeargeek_sales-system-api_internal_models.LeadStage:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      description:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      is_disqualified_stage:
+        type: boolean
+      is_parked_stage:
+        type: boolean
+      is_qualified_stage:
+        type: boolean
+      name:
+        type: string
+      sort_order:
+        type: integer
+      stale_days:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.LeadStatus:
     enum:
     - New
@@ -2863,6 +2896,21 @@ definitions:
         $ref: '#/definitions/internal_handlers.stageThresholds'
       weights:
         $ref: '#/definitions/internal_handlers.partNumbers'
+    type: object
+  internal_handlers.leadStageForm:
+    properties:
+      is_active:
+        type: boolean
+      is_disqualified_stage:
+        type: boolean
+      is_parked_stage:
+        type: boolean
+      is_qualified_stage:
+        type: boolean
+      name:
+        type: string
+      sort_order:
+        type: integer
     type: object
   internal_handlers.leadStatusForm:
     properties:
@@ -4604,6 +4652,117 @@ paths:
       summary: Update a lead source
       tags:
       - admin/lead-sources
+  /admin/lead-stages:
+    get:
+      description: Returns every configured Lead status (active + inactive), ordered
+        by sort_order.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStage'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List Lead statuses
+      tags:
+      - admin/lead-stages
+    post:
+      consumes:
+      - application/json
+      description: Admin-only. Name ≤ 16 characters, unique; "Converted" is reserved.
+        At most one of is_qualified_stage / is_disqualified_stage / is_parked_stage;
+        setting is_qualified_stage or is_disqualified_stage clears it from every other
+        status.
+      parameters:
+      - description: Status fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.leadStageForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStage'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a Lead status
+      tags:
+      - admin/lead-stages
+  /admin/lead-stages/{id}:
+    delete:
+      description: 'Admin-only. Soft-delete (is_active: false) — existing Leads keep
+        the name; new saves can''t pick it.'
+      parameters:
+      - description: Lead status ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Deactivate a Lead status
+      tags:
+      - admin/lead-stages
+    patch:
+      consumes:
+      - application/json
+      description: Admin-only. Same rules as Create. A rename carries over to every
+        Lead with that status and to lead-scoring criteria that match it.
+      parameters:
+      - description: Lead status ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Status fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.leadStageForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStage'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a Lead status
+      tags:
+      - admin/lead-stages
   /admin/notification-rules:
     get:
       description: Every workflow notification rule, active and inactive, ordered
@@ -8069,7 +8228,7 @@ paths:
         type: string
       - description: Sort field, prefix with - for descending (created_at, name, position,
           company_name, score, status; e.g. -score for highest score first, status
-          for New → Contacted → Qualified → Disqualified, newest first in each)
+          for the configured Lead status order, newest first in each)
         in: query
         name: sort
         type: string
@@ -8145,8 +8304,8 @@ paths:
             additionalProperties: true
             type: object
         "422":
-          description: status is not New/Contacted/Qualified/Disqualified, or assigned_to
-            is not an active sales user
+          description: status is not an active Lead status (GET /admin/lead-stages),
+            or assigned_to is not an active sales user
           schema:
             additionalProperties: true
             type: object
@@ -8253,8 +8412,8 @@ paths:
             additionalProperties: true
             type: object
         "422":
-          description: status is not New/Contacted/Qualified/Disqualified, or a changed
-            assigned_to is not an active sales user
+          description: status is not an active Lead status (GET /admin/lead-stages),
+            or a changed assigned_to is not an active sales user
           schema:
             additionalProperties: true
             type: object
@@ -8542,8 +8701,8 @@ paths:
             additionalProperties: true
             type: object
         "422":
-          description: status is not New/Contacted/Qualified/Disqualified, or position
-            out of range (±1e9)
+          description: status is not an active Lead status (GET /admin/lead-stages),
+            or position out of range (±1e9)
           schema:
             additionalProperties: true
             type: object

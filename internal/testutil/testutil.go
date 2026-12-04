@@ -275,6 +275,14 @@ func seedPipelineConfig(db *gorm.DB) {
 		}
 	}
 
+	var leadStageCount int64
+	db.Model(&models.LeadStage{}).Count(&leadStageCount)
+	if leadStageCount == 0 {
+		if err := db.Create(&models.DefaultLeadStages).Error; err != nil {
+			panic(fmt.Sprintf("testutil: seed lead stages: %v", err))
+		}
+	}
+
 	var prospectStageCount int64
 	db.Model(&models.ProspectStage{}).Count(&prospectStageCount)
 	if prospectStageCount == 0 {
