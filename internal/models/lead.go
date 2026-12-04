@@ -16,7 +16,8 @@ const (
 	LeadStatusContacted LeadStatus = "Contacted"
 	LeadStatusQualified LeadStatus = "Qualified"
 	// LeadStatusNurturing — no project now, but worth keeping warm for a
-	// later one (added 2026-12-03). Open, like New/Contacted/Qualified.
+	// later one (added 2026-12-03). Seeded as the parked status
+	// (LeadStage.IsParkedStage).
 	LeadStatusNurturing    LeadStatus = "Nurturing"
 	LeadStatusDisqualified LeadStatus = "Disqualified"
 )
