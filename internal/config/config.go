@@ -21,6 +21,9 @@ type Config struct {
 	DBName      string
 	DBSSLMode   string
 	JWTSecret   string
+	// JWTExpiryHr is how long a sign-in lasts (JWT_EXPIRY_HOURS, default
+	// DefaultJWTExpiryHours). Short on purpose: a stolen token skips Google's
+	// 2-Step Verification, so it should stop working within a day.
 	JWTExpiryHr int
 	CORSOrigins string // comma-separated allow-list; "*" (default) allows any origin
 
@@ -112,6 +115,10 @@ type Config struct {
 	GoogleCertsURL string
 }
 
+// DefaultJWTExpiryHours is the sign-in lifetime when JWT_EXPIRY_HOURS is
+// unset or invalid: users sign in with Google about once a day.
+const DefaultJWTExpiryHours = 24
+
 // Connection-pool defaults, used when the DB_* pool vars are unset.
 const (
 	DefaultDBMaxOpenConns    = 25
@@ -142,7 +149,7 @@ func Load() *Config {
 		DBName:      getEnv("DB_NAME", "sales_system"),
 		DBSSLMode:   getEnv("DB_SSLMODE", "disable"),
 		JWTSecret:   getEnv("JWT_SECRET", "change-me-in-production"),
-		JWTExpiryHr: getEnvInt("JWT_EXPIRY_HOURS", 720),
+		JWTExpiryHr: loadJWTExpiryHours(),
 		CORSOrigins: getEnv("CORS_ORIGINS", "*"),
 
 		SMTPHost:     getEnv("SMTP_HOST", ""),
@@ -230,6 +237,17 @@ func getEnvInt(key string, fallback int) int {
 	if err != nil || n < 0 {
 		log.Printf("config: invalid %s=%q, using default %d", key, v, fallback)
 		return fallback
+	}
+	return n
+}
+
+// loadJWTExpiryHours reads JWT_EXPIRY_HOURS like getEnvInt, but also refuses
+// 0, which would issue tokens that are already expired.
+func loadJWTExpiryHours() int {
+	n := getEnvInt("JWT_EXPIRY_HOURS", DefaultJWTExpiryHours)
+	if n < 1 {
+		log.Printf("config: invalid JWT_EXPIRY_HOURS=%d, using default %d", n, DefaultJWTExpiryHours)
+		return DefaultJWTExpiryHours
 	}
 	return n
 }

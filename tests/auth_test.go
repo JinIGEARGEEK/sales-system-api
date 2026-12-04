@@ -174,7 +174,7 @@ func TestLogout_InvalidatesExistingToken(t *testing.T) {
 // user (PUT /users/:id with status=inactive) invalidates that user's
 // already-issued tokens right away, not just at their next login attempt —
 // otherwise a deactivated/offboarded account's token stays fully valid for
-// its whole remaining lifetime (JWT_EXPIRY_HOURS, 30 days by default).
+// its whole remaining lifetime (JWT_EXPIRY_HOURS, 24 hours by default).
 func TestDeactivatedUser_TokenRejectedImmediately(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
