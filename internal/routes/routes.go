@@ -444,6 +444,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// only) — see leadH.UpdateStatus's doc comment for why this exists
 	// alongside the full-record PUT above.
 	leads.Patch("/:id/status", salesPipelineRoles, leadH.UpdateStatus)
+	// Marketing consent (PDPA) — the same handler as the Open API route; no
+	// ownership rule, so whoever hears "stop messaging me" can record it.
+	leads.Put("/:id/consent", salesPipelineRoles, consentH.Lead)
 	leads.Delete("/:id", salesPipelineRoles, leadH.Delete)
 	leads.Post("/:id/convert", salesPipelineRoles, leadH.Convert)
 	leads.Post("/:id/restore", managerRoles, leadH.Restore)
@@ -464,6 +467,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// only) — see prospectH.UpdateStatus's doc comment for why this exists
 	// alongside the full-record PUT above.
 	prospects.Patch("/:id/status", prospectH.UpdateStatus)
+	prospects.Put("/:id/consent", consentH.Prospect)
 	prospects.Delete("/:id", prospectH.Delete)
 	prospects.Post("/:id/convert", prospectH.Convert)
 	prospects.Post("/:id/restore", managerRoles, prospectH.Restore)
@@ -502,6 +506,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	contacts.Get("/export", managerRoles, exportH.Contacts)
 	contacts.Get("/:id", contactH.Get)
 	contacts.Put("/:id", contactH.Update)
+	contacts.Put("/:id/consent", consentH.Contact)
 	contacts.Delete("/:id", managerRoles, contactH.Delete)
 	contacts.Post("/:id/restore", managerRoles, contactH.Restore)
 	contacts.Post("/:id/merge", managerRoles, contactH.Merge)

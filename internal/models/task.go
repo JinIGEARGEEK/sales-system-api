@@ -35,6 +35,37 @@ func IsValidTaskPriority(p TaskPriority) bool {
 	return false
 }
 
+// TaskOutcome — how a finished follow-up went, picked when the Task is
+// marked done (PATCH /tasks/:id/toggle). Optional: nil means "done, outcome
+// not recorded". Campaign progress tallies these into a response rate.
+type TaskOutcome string
+
+const (
+	TaskOutcomeInterested    TaskOutcome = "interested"
+	TaskOutcomeNotNow        TaskOutcome = "not_now"
+	TaskOutcomeNotInterested TaskOutcome = "not_interested"
+	TaskOutcomeNoAnswer      TaskOutcome = "no_answer"
+	TaskOutcomeWrongContact  TaskOutcome = "wrong_contact"
+)
+
+// ValidTaskOutcomes lists every accepted TaskOutcome value, for handler-layer validation.
+var ValidTaskOutcomes = []TaskOutcome{TaskOutcomeInterested, TaskOutcomeNotNow, TaskOutcomeNotInterested, TaskOutcomeNoAnswer, TaskOutcomeWrongContact}
+
+func IsValidTaskOutcome(o TaskOutcome) bool {
+	for _, v := range ValidTaskOutcomes {
+		if v == o {
+			return true
+		}
+	}
+	return false
+}
+
+// IsReached reports whether the outcome means the target was actually
+// reached (they answered, whatever they said) — the response-rate numerator.
+func (o TaskOutcome) IsReached() bool {
+	return o == TaskOutcomeInterested || o == TaskOutcomeNotNow || o == TaskOutcomeNotInterested
+}
+
 // TaskRelatedType = ActivityRelatedType (api-system-spec.md §7.6).
 type TaskRelatedType = ActivityRelatedType
 
@@ -70,6 +101,8 @@ type Task struct {
 	// CampaignHandler.BulkCreateTasks) — nullable, since most tasks aren't
 	// created as part of a campaign.
 	CampaignID *uint `gorm:"index" json:"campaign_id"`
+	// Outcome is set only while Status is done (Toggle clears it on reopen).
+	Outcome *TaskOutcome `gorm:"type:varchar(16)" json:"outcome"`
 }
 
 func (Task) TableName() string { return "tasks" }

@@ -100,6 +100,37 @@ func dedupeCampaignTargets(targets []campaignTargetForm) []campaignTargetForm {
 	return out
 }
 
+// withoutOptedOut drops Lead/Contact targets whose marketing_consent is
+// false (an explicit opt-out). Companies carry no consent of their own.
+func (h *CampaignHandler) withoutOptedOut(targets []campaignTargetForm) ([]campaignTargetForm, error) {
+	ids := map[models.ActivityRelatedType][]uint{}
+	for _, t := range targets {
+		if t.RelatedType == models.RelatedTypeLead || t.RelatedType == models.RelatedTypeContact {
+			ids[t.RelatedType] = append(ids[t.RelatedType], t.RelatedID)
+		}
+	}
+	optedOut := map[campaignTargetForm]bool{}
+	for relatedType, table := range map[models.ActivityRelatedType]string{models.RelatedTypeLead: "leads", models.RelatedTypeContact: "contacts"} {
+		if len(ids[relatedType]) == 0 {
+			continue
+		}
+		var found []uint
+		if err := h.DB.Table(table).Where("id IN ? AND marketing_consent = false", ids[relatedType]).Pluck("id", &found).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range found {
+			optedOut[campaignTargetForm{RelatedType: relatedType, RelatedID: id}] = true
+		}
+	}
+	out := make([]campaignTargetForm, 0, len(targets))
+	for _, t := range targets {
+		if !optedOut[t] {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
 // BulkCreateTasks — POST /campaigns/:id/tasks. Creates one Task per target,
 // tagged with this campaign, in a single batch insert. Works identically
 // whether :id is a campaign just created for this call or an existing one
@@ -131,6 +162,17 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 	if form.Title == "" {
 		return utils.ValidationError(c, "title is required", map[string][]string{"title": {"required"}})
 	}
+	// PDPA: Leads/Contacts who opted out of marketing never get campaign
+	// outreach, whichever client sent them. The CRM already leaves them out
+	// and says so; this keeps the rule for API clients and stale screens.
+	targets, err := h.withoutOptedOut(form.Targets)
+	if err != nil {
+		return utils.Internal(c, "Failed to check marketing consent")
+	}
+	if len(targets) == 0 {
+		return utils.ValidationError(c, "every target opted out of marketing", map[string][]string{"targets": {"opted_out"}})
+	}
+	form.Targets = targets
 	if !models.IsValidTaskPriority(form.Priority) {
 		return utils.ValidationError(c, "priority is invalid", map[string][]string{"priority": {"invalid"}})
 	}
@@ -164,7 +206,7 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 			CampaignID:  &campaign.ID,
 		})
 	}
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		// Single batch insert (GORM batches a slice Create into one/few
 		// statements) instead of one round trip per target — matters once a
 		// campaign targets hundreds of records.
@@ -224,10 +266,124 @@ func (h *CampaignHandler) Progress(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to compute campaign progress")
 	}
 
+	outcomes, err := h.outcomeCounts(campaign.ID)
+	if err != nil {
+		return utils.Internal(c, "Failed to compute campaign progress")
+	}
+	deals, err := h.dealTotals(campaign)
+	if err != nil {
+		return utils.Internal(c, "Failed to compute campaign progress")
+	}
+
 	return utils.OK(c, fiber.Map{
-		"total":     total,
-		"done":      done,
-		"pending":   pending,
-		"converted": converted,
+		"total":          total,
+		"done":           done,
+		"pending":        pending,
+		"converted":      converted,
+		"outcomes":       outcomes,
+		"open_deals":     deals.OpenDeals,
+		"pipeline_value": deals.PipelineValue,
+		"won_deals":      deals.WonDeals,
+		"won_value":      deals.WonValue,
 	})
+}
+
+// outcomeCounts tallies this campaign's done Tasks by Outcome — every valid
+// outcome is present (0 when none), so clients needn't default missing keys.
+// Done tasks without an outcome aren't counted here.
+func (h *CampaignHandler) outcomeCounts(campaignID uint) (map[models.TaskOutcome]int64, error) {
+	var rows []struct {
+		Outcome models.TaskOutcome
+		Count   int64
+	}
+	err := h.DB.Model(&models.Task{}).
+		Select("outcome, COUNT(*) AS count").
+		Where("campaign_id = ? AND status = ? AND outcome IS NOT NULL", campaignID, models.TaskStatusDone).
+		Group("outcome").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[models.TaskOutcome]int64, len(models.ValidTaskOutcomes))
+	for _, o := range models.ValidTaskOutcomes {
+		counts[o] = 0
+	}
+	for _, row := range rows {
+		if _, ok := counts[row.Outcome]; ok {
+			counts[row.Outcome] = row.Count
+		}
+	}
+	return counts, nil
+}
+
+type campaignDealTotals struct {
+	OpenDeals     int64
+	PipelineValue float64
+	WonDeals      int64
+	WonValue      float64
+}
+
+// dealTotals sums the Deals this campaign's targets opened since it started:
+// count and pre-VAT value of the ones still open (pipeline) and the ones Won
+// (revenue). A Deal belongs to the campaign when its Company is a target's
+// Company (the same matching `converted` uses) or it was converted from a
+// targeted Lead. Each Deal counts once, however many targets point at it
+// (e.g. a Company and one of its Contacts), so value is never double counted.
+func (h *CampaignHandler) dealTotals(campaign models.Campaign) (campaignDealTotals, error) {
+	var totals campaignDealTotals
+
+	var companyIDs []uint
+	err := h.DB.Raw(`
+		SELECT related_id FROM tasks WHERE campaign_id = ? AND related_type = ?
+		UNION
+		SELECT leads.company_id FROM tasks JOIN leads ON leads.id = tasks.related_id
+			WHERE tasks.campaign_id = ? AND tasks.related_type = ? AND leads.deleted_at IS NULL AND leads.company_id IS NOT NULL
+		UNION
+		SELECT contacts.company_id FROM tasks JOIN contacts ON contacts.id = tasks.related_id
+			WHERE tasks.campaign_id = ? AND tasks.related_type = ? AND contacts.deleted_at IS NULL AND contacts.company_id IS NOT NULL`,
+		campaign.ID, models.RelatedTypeCompany,
+		campaign.ID, models.RelatedTypeLead,
+		campaign.ID, models.RelatedTypeContact,
+	).Scan(&companyIDs).Error
+	if err != nil {
+		return totals, err
+	}
+	var leadIDs []uint
+	if err := h.DB.Model(&models.Task{}).
+		Where("campaign_id = ? AND related_type = ?", campaign.ID, models.RelatedTypeLead).
+		Distinct().Pluck("related_id", &leadIDs).Error; err != nil {
+		return totals, err
+	}
+	if len(companyIDs) == 0 && len(leadIDs) == 0 {
+		return totals, nil
+	}
+
+	var rows []struct {
+		Status models.DealStatus
+		Count  int64
+		Value  float64
+	}
+	query := h.DB.Model(&models.Deal{}).
+		Select("status, COUNT(*) AS count, COALESCE(SUM(value), 0) AS value").
+		Where("created_at >= ?", campaign.CreatedAt).
+		Where("status IN ?", []models.DealStatus{models.DealStatusOpen, models.DealStatusWon})
+	switch {
+	case len(companyIDs) > 0 && len(leadIDs) > 0:
+		query = query.Where("(company_id IN ? OR lead_id IN ?)", companyIDs, leadIDs)
+	case len(companyIDs) > 0:
+		query = query.Where("company_id IN ?", companyIDs)
+	default:
+		query = query.Where("lead_id IN ?", leadIDs)
+	}
+	if err := query.Group("status").Scan(&rows).Error; err != nil {
+		return totals, err
+	}
+	for _, row := range rows {
+		switch row.Status {
+		case models.DealStatusOpen:
+			totals.OpenDeals, totals.PipelineValue = row.Count, row.Value
+		case models.DealStatusWon:
+			totals.WonDeals, totals.WonValue = row.Count, row.Value
+		}
+	}
+	return totals, nil
 }

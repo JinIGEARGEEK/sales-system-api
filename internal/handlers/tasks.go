@@ -165,10 +165,28 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 		return utils.Forbidden(c, "Not authorized to update this task")
 	}
 
+	// Optional body {"outcome": "..."} — how the follow-up went, recorded
+	// when this call marks the task done. Older clients send no body.
+	var form taskToggleForm
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&form); err != nil {
+			return utils.BadRequest(c, "Invalid request body")
+		}
+	}
+	if form.Outcome != nil && *form.Outcome != "" && !models.IsValidTaskOutcome(*form.Outcome) {
+		return utils.ValidationError(c, "outcome is invalid", map[string][]string{"outcome": {"invalid"}})
+	}
+
 	if task.Status == models.TaskStatusPending {
 		task.Status = models.TaskStatusDone
+		task.Outcome = nil
+		if form.Outcome != nil && *form.Outcome != "" {
+			task.Outcome = form.Outcome
+		}
 	} else {
 		task.Status = models.TaskStatusPending
+		// Reopened: the old outcome no longer describes it.
+		task.Outcome = nil
 	}
 	if err := h.DB.Save(&task).Error; err != nil {
 		return utils.Internal(c, "Failed to toggle task")
@@ -178,6 +196,10 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 		webhooks.Emit(h.DB, models.EventTaskCompleted, task)
 	}
 	return utils.OK(c, task)
+}
+
+type taskToggleForm struct {
+	Outcome *models.TaskOutcome `json:"outcome"`
 }
 
 type taskBulkIDsForm struct {

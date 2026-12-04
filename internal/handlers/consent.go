@@ -35,9 +35,20 @@ type consentForm struct {
 	Source string `json:"source"`
 }
 
-func (h *ConsentHandler) update(c *fiber.Ctx, model interface{}, notFound string) error {
+// update is shared by the Open API routes and the staff routes (PUT
+// /{contacts,prospects,leads}/:id/consent, the detail pages' consent
+// control). entityType names the audit-log entry each change writes, so
+// there's a who/when/what trail for PDPA.
+func (h *ConsentHandler) update(c *fiber.Ctx, model interface{}, entityType, notFound string) error {
 	if err := utils.FindByID(c, h.DB, model, notFound); err != nil {
 		return nil
+	}
+	var before struct {
+		ID               uint
+		MarketingConsent *bool
+	}
+	if err := h.DB.Model(model).Select("id, marketing_consent").Scan(&before).Error; err != nil {
+		return utils.Internal(c, "Failed to read consent")
 	}
 	var form consentForm
 	if err := c.BodyParser(&form); err != nil {
@@ -52,11 +63,12 @@ func (h *ConsentHandler) update(c *fiber.Ctx, model interface{}, notFound string
 	}
 
 	now := time.Now()
+	actorID := middleware.CurrentUserID(c)
 	updates := map[string]interface{}{
 		"marketing_consent":  *form.MarketingConsent,
 		"consent_updated_at": now,
 		"consent_source":     nil,
-		"updated_by":         middleware.CurrentUserID(c),
+		"updated_by":         actorID,
 	}
 	if form.Source != "" {
 		updates["consent_source"] = form.Source
@@ -66,7 +78,16 @@ func (h *ConsentHandler) update(c *fiber.Ctx, model interface{}, notFound string
 	} else {
 		updates["unsubscribed_at"] = now
 	}
-	if err := h.DB.Model(model).Updates(updates).Error; err != nil {
+	err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(model).Updates(updates).Error; err != nil {
+			return err
+		}
+		return utils.WriteAuditLog(tx, entityType, before.ID, "consent_updated",
+			models.JSONMap{"marketing_consent": before.MarketingConsent},
+			models.JSONMap{"marketing_consent": *form.MarketingConsent, "consent_source": updates["consent_source"]},
+			actorID)
+	})
+	if err != nil {
 		return utils.Internal(c, "Failed to update consent")
 	}
 	if err := h.DB.First(model, c.Params("id")).Error; err != nil {
@@ -89,7 +110,7 @@ func (h *ConsentHandler) update(c *fiber.Ctx, model interface{}, notFound string
 // @Failure 422 {object} map[string]interface{} "marketing_consent missing, or source too long"
 // @Router /open/contacts/{id}/consent [put]
 func (h *ConsentHandler) Contact(c *fiber.Ctx) error {
-	return h.update(c, &models.Contact{}, "Contact not found")
+	return h.update(c, &models.Contact{}, "contact", "Contact not found")
 }
 
 // Prospect godoc
@@ -106,7 +127,7 @@ func (h *ConsentHandler) Contact(c *fiber.Ctx) error {
 // @Failure 422 {object} map[string]interface{} "marketing_consent missing, or source too long"
 // @Router /open/prospects/{id}/consent [put]
 func (h *ConsentHandler) Prospect(c *fiber.Ctx) error {
-	return h.update(c, &models.Prospect{}, "Potential Customer not found")
+	return h.update(c, &models.Prospect{}, "prospect", "Potential Customer not found")
 }
 
 // Lead godoc
@@ -123,5 +144,5 @@ func (h *ConsentHandler) Prospect(c *fiber.Ctx) error {
 // @Failure 422 {object} map[string]interface{} "marketing_consent missing, or source too long"
 // @Router /open/leads/{id}/consent [put]
 func (h *ConsentHandler) Lead(c *fiber.Ctx) error {
-	return h.update(c, &models.Lead{}, "Lead not found")
+	return h.update(c, &models.Lead{}, "lead", "Lead not found")
 }
