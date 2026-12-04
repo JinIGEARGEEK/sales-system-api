@@ -76,7 +76,9 @@ type claims struct {
 }
 
 // Verify returns the identity in a valid token, or one of the Err* values
-// above (wrapped).
+// above (wrapped). With ErrEmailNotVerified and ErrDomainNotAllowed the
+// identity is returned too: the token is genuine, only not allowed in, and
+// the sign-in audit records which account it was.
 func (v *Verifier) Verify(ctx context.Context, token string) (*Identity, error) {
 	var c claims
 	_, err := jwt.ParseWithClaims(token, &c, func(t *jwt.Token) (any, error) {
@@ -94,13 +96,14 @@ func (v *Verifier) Verify(ctx context.Context, token string) (*Identity, error) 
 	if c.Issuer != "accounts.google.com" && c.Issuer != "https://accounts.google.com" {
 		return nil, fmt.Errorf("%w: issuer %q", ErrInvalidToken, c.Issuer)
 	}
+	id := &Identity{Subject: c.Subject, Email: strings.ToLower(c.Email), Name: c.Name}
 	if c.Email == "" || !truthy(c.EmailVerified) {
-		return nil, ErrEmailNotVerified
+		return id, ErrEmailNotVerified
 	}
 	if v.HostedDomain != "" && !strings.EqualFold(c.HostedDomain, v.HostedDomain) {
-		return nil, ErrDomainNotAllowed
+		return id, ErrDomainNotAllowed
 	}
-	return &Identity{Subject: c.Subject, Email: strings.ToLower(c.Email), Name: c.Name}, nil
+	return id, nil
 }
 
 func truthy(v any) bool {

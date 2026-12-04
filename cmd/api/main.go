@@ -92,9 +92,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("TRUSTED_PROXIES: %v", err)
 	}
-	if !cfg.PasswordLoginEnabled && cfg.GoogleClientID == "" {
-		log.Printf("WARNING: password sign-in is off and GOOGLE_CLIENT_ID is unset — nobody can sign in. " +
-			"Set GOOGLE_CLIENT_ID, or PASSWORD_LOGIN_ENABLED=true as a temporary way back in.")
+	for _, warning := range signInWarnings(cfg) {
+		log.Print(warning)
 	}
 	if len(cfg.TrustedProxies) > 0 {
 		log.Printf("trusting X-Forwarded-For from %s", strings.Join(cfg.TrustedProxies, ", "))
@@ -224,6 +223,24 @@ func missingVars(pairs ...string) []string {
 		}
 	}
 	return missing
+}
+
+// signInWarnings are the boot-log lines for a sign-in setup that needs
+// attention: nobody able to sign in, or email + password sign-in switched
+// on outside development. The latter is the emergency way back in (Google
+// sign-in down or misconfigured); it should be on only for as long as the
+// emergency lasts, so it's logged on every boot until it's turned off.
+func signInWarnings(cfg *config.Config) []string {
+	var warnings []string
+	if !cfg.PasswordLoginEnabled && cfg.GoogleClientID == "" {
+		warnings = append(warnings, "WARNING: password sign-in is off and GOOGLE_CLIENT_ID is unset — nobody can sign in. "+
+			"Set GOOGLE_CLIENT_ID, or PASSWORD_LOGIN_ENABLED=true as a temporary way back in.")
+	}
+	if cfg.PasswordLoginEnabled && cfg.AppEnv != "development" {
+		warnings = append(warnings, "WARNING: PASSWORD_LOGIN_ENABLED=true outside development — email + password sign-in is ON. "+
+			"This is the emergency way back in: unset it as soon as Google sign-in works again.")
+	}
+	return warnings
 }
 
 // localStorageWarning is the boot-log line for uploads that won't survive a

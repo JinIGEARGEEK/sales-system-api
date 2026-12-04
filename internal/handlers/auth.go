@@ -23,6 +23,10 @@ type AuthHandler struct {
 	// Google verifies "Sign in with Google" ID tokens; nil when
 	// GOOGLE_CLIENT_ID isn't set (Google sign-in off).
 	Google *googleauth.Verifier
+	// ClientIP resolves the caller's address for the sign-in audit — the
+	// login rate limiter's resolver (internal/clientip), so a client can't
+	// write its own IP into the log. nil falls back to the socket peer.
+	ClientIP func(*fiber.Ctx) string
 }
 
 func NewAuthHandler(db *gorm.DB, cfg *config.Config) *AuthHandler {
@@ -48,10 +52,14 @@ func passwordLoginDisabled(c *fiber.Ctx) error {
 
 // Login — POST /auth/login, api-system-spec.md §1.2.
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
+	var req loginRequest
 	if !h.Cfg.PasswordLoginEnabled {
+		// Still recorded: password attempts against a Google-only
+		// deployment are someone guessing, or someone with a stale page.
+		_ = c.BodyParser(&req)
+		h.auditSignIn(c, signInAttempt{method: signInMethodPassword, email: req.Email, reason: signInFailPasswordDisabled})
 		return passwordLoginDisabled(c)
 	}
-	var req loginRequest
 	if err := c.BodyParser(&req); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
@@ -63,25 +71,34 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	}
 
 	var user models.User
+	attempt := signInAttempt{method: signInMethodPassword, email: req.Email}
 	if err := h.DB.Where("email = ?", req.Email).First(&user).Error; err != nil {
+		attempt.reason = signInFailUnknownEmail
+		h.auditSignIn(c, attempt)
 		return utils.Unauthorized(c, "Invalid email or password")
 	}
+	attempt.user = &user
 	// Password before IsActive: checking IsActive first told anyone who
 	// knew just an email whether that account exists and is deactivated.
 	if !utils.CheckPassword(user.PasswordHash, req.Password) {
+		attempt.reason = signInFailWrongPassword
+		h.auditSignIn(c, attempt)
 		return utils.Unauthorized(c, "Invalid email or password")
 	}
 	if !user.IsActive {
+		attempt.reason = signInFailInactive
+		h.auditSignIn(c, attempt)
 		return utils.Unauthorized(c, "Account is inactive")
 	}
 
-	return h.startSession(c, &user)
+	return h.startSession(c, attempt)
 }
 
 // startSession issues an access token for a user who just proved who they
 // are (password or Google) and records the login — the response both
 // sign-in routes share: { access_token, user }.
-func (h *AuthHandler) startSession(c *fiber.Ctx, user *models.User) error {
+func (h *AuthHandler) startSession(c *fiber.Ctx, attempt signInAttempt) error {
+	user := attempt.user
 	token, err := utils.GenerateToken(h.Cfg.JWTSecret, h.Cfg.JWTExpiryHr, user.ID, user.Role, user.TokenVersion)
 	if err != nil {
 		return utils.Internal(c, "Failed to generate token")
@@ -94,6 +111,7 @@ func (h *AuthHandler) startSession(c *fiber.Ctx, user *models.User) error {
 	} else {
 		user.LatestLogin = &now
 	}
+	h.auditSignIn(c, attempt)
 
 	return utils.OK(c, fiber.Map{
 		"access_token": token,
@@ -146,26 +164,41 @@ func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
 	}
 
 	identity, err := h.Google.Verify(c.UserContext(), req.Credential)
+	attempt := signInAttempt{method: signInMethodGoogle}
+	if identity != nil {
+		attempt.email = identity.Email
+	}
 	switch {
 	case errors.Is(err, googleauth.ErrDomainNotAllowed):
+		attempt.reason = signInFailDomain
+		h.auditSignIn(c, attempt)
 		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_DOMAIN_NOT_ALLOWED",
 			fmt.Sprintf("Only %s Google accounts can sign in", h.Google.HostedDomain))
 	case errors.Is(err, googleauth.ErrEmailNotVerified):
+		attempt.reason = signInFailEmailNotVerified
+		h.auditSignIn(c, attempt)
 		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_EMAIL_NOT_VERIFIED", "This Google account's email isn't verified")
 	case err != nil:
 		log.Printf("google login: %v", err)
+		attempt.reason = signInFailInvalidToken
+		h.auditSignIn(c, attempt)
 		return utils.Unauthorized(c, "Google sign-in failed — try again")
 	}
 
 	var user models.User
 	if err := h.DB.Where("LOWER(email) = ?", identity.Email).First(&user).Error; err != nil {
+		attempt.reason = signInFailNotRegistered
+		h.auditSignIn(c, attempt)
 		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_ACCOUNT_NOT_REGISTERED",
 			fmt.Sprintf("No account uses %s — ask an Admin to add you", identity.Email))
 	}
+	attempt.user = &user
 	if !user.IsActive {
+		attempt.reason = signInFailInactive
+		h.auditSignIn(c, attempt)
 		return utils.Unauthorized(c, "Account is inactive")
 	}
-	return h.startSession(c, &user)
+	return h.startSession(c, attempt)
 }
 
 // bumpTokenVersion revokes every token already issued to user (see
