@@ -42,7 +42,7 @@ const swaggerUIHTML = `<!DOCTYPE html>
 // login rate limiter (see internal/clientip).
 func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storage, proxies *clientip.Resolver) {
 	authH := handlers.NewAuthHandler(db, cfg)
-	userH := handlers.NewUserHandler(db)
+	userH := handlers.NewUserHandler(db, cfg)
 	leadH := handlers.NewLeadHandler(db)
 	prospectH := handlers.NewProspectHandler(db)
 	companyH := handlers.NewCompanyHandler(db)
@@ -154,7 +154,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// RequirePasswordChanged too, same as `authed` below — otherwise an
 	// account still on an Admin-assigned password could download documents
 	// it can't reach through any /api/v1 route yet.
-	app.Use("/uploads", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db))
+	app.Use("/uploads", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db, cfg.PasswordLoginEnabled))
 	// Access follows the record the file belongs to (handlers.FileHandler).
 	app.Get("/uploads/:key", handlers.NewFileHandler(db, storage).Download)
 
@@ -392,7 +392,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	open.Put("/external-refs", scope(models.ScopeExternalRefsWrite), externalRefH.Upsert)
 	open.Delete("/external-refs/:id", scope(models.ScopeExternalRefsWrite), externalRefH.Delete)
 
-	authed := api.Group("", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db))
+	authed := api.Group("", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db, cfg.PasswordLoginEnabled))
 
 	authed.Post("/auth/logout", authH.Logout)
 	authed.Get("/auth/me", authH.Me)

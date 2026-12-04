@@ -83,8 +83,14 @@ var passwordChangeExemptPaths = map[string]bool{
 // for an account still on an Admin-assigned password, so "must change on first
 // login" is an actual server-side gate rather than a frontend redirect the
 // caller could just skip by hitting the API directly.
-func RequirePasswordChanged(db *gorm.DB) fiber.Handler {
+//
+// A no-op when password sign-in is off (passwordLogin false): those users
+// sign in with Google and have no password they could change.
+func RequirePasswordChanged(db *gorm.DB, passwordLogin bool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		if !passwordLogin {
+			return c.Next()
+		}
 		if passwordChangeExemptPaths[c.Path()] {
 			return c.Next()
 		}

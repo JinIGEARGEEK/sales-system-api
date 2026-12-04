@@ -73,7 +73,7 @@ jobs:
             -e DB_HOST=localhost -e DB_PORT=5432 -e DB_USER=postgres -e DB_PASSWORD=postgres -e DB_NAME=sales_system \
             -e JWT_SECRET=ci-smoke-test-secret \
             -e CORS_ORIGINS=http://localhost:3000 \
-            -e ADMIN_INITIAL_PASSWORD=ci-smoke-password \
+            -e INITIAL_ADMIN_EMAIL=ci-smoke@igeargeek.com \
             sales-system-api:ci
           # First boot runs every migration; give it up to 90s.
           for i in $(seq 1 45); do

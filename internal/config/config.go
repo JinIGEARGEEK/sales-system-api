@@ -71,12 +71,18 @@ type Config struct {
 	// instead — see defaultTrustedProxies.
 	TrustedProxies []string
 
-	// AdminInitialPassword, when set, is the password seedAdmin gives the
-	// first Admin (cmd/api/main.go) instead of a generated one, so a real
-	// deployment never has to print a credential into its logs. Only read
-	// while the users table is empty; the Admin still has to change it at
-	// first login.
-	AdminInitialPassword string
+	// InitialAdminEmail is the account seedInitialAdmin (cmd/api/main.go)
+	// creates as the first Admin when the users table is empty. It has no
+	// password: that person signs in with Google. Unset on an empty
+	// database means nobody can sign in until it's set.
+	InitialAdminEmail string
+
+	// PasswordLoginEnabled turns on email + password sign-in
+	// (PASSWORD_LOGIN_ENABLED). When it's off, POST /auth/login and
+	// /auth/change-password are refused, Admins can't assign passwords, and
+	// the must-change-password gate is skipped: everyone signs in with
+	// Google. Defaults to on only when APP_ENV=development.
+	PasswordLoginEnabled bool
 
 	// WebhookAllowPrivate lets outbound webhooks reach loopback/private
 	// addresses and plain-http URLs (WEBHOOK_ALLOW_PRIVATE_URLS). Defaults to
@@ -94,8 +100,8 @@ type Config struct {
 	DBDRegistryURL string
 
 	// GoogleClientID is the OAuth 2.0 Web client ID "Sign in with Google"
-	// tokens must be issued to. Empty turns Google sign-in off (the login
-	// page then shows only email + password).
+	// tokens must be issued to. Empty turns Google sign-in off, which with
+	// PasswordLoginEnabled also off leaves no way to sign in (main warns).
 	GoogleClientID string
 	// GoogleHostedDomain is the only Google Workspace domain allowed to sign
 	// in (the token's `hd` claim). Empty allows any Google account — still
@@ -119,8 +125,10 @@ func Load() *Config {
 
 	appEnv := getEnv("APP_ENV", "development")
 	webhookAllowPrivateDefault := "false"
+	passwordLoginDefault := "false"
 	if appEnv == "development" {
 		webhookAllowPrivateDefault = "true"
+		passwordLoginDefault = "true"
 	}
 
 	return &Config{
@@ -159,7 +167,8 @@ func Load() *Config {
 
 		TrustedProxies: loadTrustedProxies(),
 
-		AdminInitialPassword: getEnv("ADMIN_INITIAL_PASSWORD", ""),
+		InitialAdminEmail:    strings.TrimSpace(getEnv("INITIAL_ADMIN_EMAIL", "")),
+		PasswordLoginEnabled: getEnv("PASSWORD_LOGIN_ENABLED", passwordLoginDefault) == "true",
 
 		DBDRegistryURL:         getEnv("DBD_REGISTRY_URL", "https://openapi.dbd.go.th/api/v1/juristic_person"),
 		GoogleClientID:         getEnv("GOOGLE_CLIENT_ID", ""),

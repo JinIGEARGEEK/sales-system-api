@@ -92,6 +92,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("TRUSTED_PROXIES: %v", err)
 	}
+	if !cfg.PasswordLoginEnabled && cfg.GoogleClientID == "" {
+		log.Printf("WARNING: password sign-in is off and GOOGLE_CLIENT_ID is unset — nobody can sign in. " +
+			"Set GOOGLE_CLIENT_ID, or PASSWORD_LOGIN_ENABLED=true as a temporary way back in.")
+	}
 	if len(cfg.TrustedProxies) > 0 {
 		log.Printf("trusting X-Forwarded-For from %s", strings.Join(cfg.TrustedProxies, ", "))
 	}
@@ -113,7 +117,7 @@ func main() {
 		if err := database.AutoMigrate(db); err != nil {
 			return fmt.Errorf("failed to run migrations: %w", err)
 		}
-		seedAdmin(db, cfg)
+		seedInitialAdmin(db, cfg)
 		seedPipelineConfig(db)
 		seedLeadScoringCriteria(db)
 		seedAppSettings(db)
@@ -246,68 +250,45 @@ func localStorageWarning(cfg *config.Config, uploadDir, volumeMount string) stri
 		"set STORAGE_BACKEND=s3 (see biz_spec/s3-migration-plan.md) or mount a Railway Volume at that path", dir)
 }
 
-// seedAdmin creates the first Admin when the users table is empty. The
-// password is ADMIN_INITIAL_PASSWORD if set (never logged); otherwise it's
-// generated and printed once — to the log in development, else to stderr —
-// since there's no other way in on a fresh deploy. MustChangePassword
-// retires it at first login, and WithBootLock keeps it to one replica.
-func seedAdmin(db *gorm.DB, cfg *config.Config) {
+// seedInitialAdmin creates the first Admin, INITIAL_ADMIN_EMAIL, when the
+// users table is empty — the only way in on a fresh deploy, since Admins
+// create every other account. It has no password (an empty hash never
+// matches): that person signs in with Google, so no credential is generated,
+// stored or printed. WithBootLock keeps it to one replica.
+func seedInitialAdmin(db *gorm.DB, cfg *config.Config) {
 	var count int64
 	db.Model(&models.User{}).Count(&count)
 	if count > 0 {
 		return
 	}
 
-	const email = "admin@igeargeek.com"
-	password, fromEnv := cfg.AdminInitialPassword, cfg.AdminInitialPassword != ""
-	// Same minimum as change-password, so the seed can't be weaker than a
-	// password the Admin could set for themselves.
-	if fromEnv && len(password) < utils.MinPasswordLength {
-		log.Fatalf("ADMIN_INITIAL_PASSWORD must be at least %d characters", utils.MinPasswordLength)
+	email := strings.ToLower(cfg.InitialAdminEmail)
+	if email == "" {
+		if cfg.AppEnv != "development" { // development gets seedDemoData's Admin
+			log.Printf("WARNING: no users yet and INITIAL_ADMIN_EMAIL is unset — nobody can sign in. " +
+				"Set it to your Google Workspace address and restart.")
+		}
+		return
 	}
-	if !fromEnv {
-		password = utils.NewTempPassword()
-	}
-
-	hash, err := utils.HashPassword(password)
-	if err != nil {
-		log.Fatalf("failed to hash seed admin password: %v", err)
+	if !utils.IsValidCompanyEmail(email) {
+		log.Fatalf("INITIAL_ADMIN_EMAIL must be a valid @%s address", utils.AllowedEmailDomain)
 	}
 
 	admin := models.User{
-		FirstName:          "System",
-		LastName:           "Admin",
-		Email:              email,
-		PasswordHash:       hash,
-		Role:               models.RoleAdmin,
-		IsActive:           true,
-		MustChangePassword: true,
+		FirstName: "Admin",
+		Email:     email,
+		Role:      models.RoleAdmin,
+		IsActive:  true,
 	}
 	if err := db.Create(&admin).Error; err != nil {
-		log.Fatalf("failed to seed admin user: %v", err)
+		log.Fatalf("failed to seed initial admin user: %v", err)
 	}
-
-	switch {
-	case fromEnv:
-		log.Printf("Seeded initial admin user %s with the password from ADMIN_INITIAL_PASSWORD — it must be changed at first login", email)
-	case cfg.AppEnv == "development":
-		log.Printf("Seeded initial admin user — email: %s, password: %s (change this immediately)", email, password)
-	default:
-		log.Printf("Seeded initial admin user %s with a generated password — printed once to stderr below; set ADMIN_INITIAL_PASSWORD before a first boot to avoid this", email)
-		fmt.Fprintf(os.Stderr, "\n"+
-			"==================== ONE-TIME ADMIN CREDENTIAL ====================\n"+
-			"  email:    %s\n"+
-			"  password: %s\n"+
-			"  Printed only on the boot that created this account. Log in and\n"+
-			"  change it now (it's required at first login).\n"+
-			"====================================================================\n\n",
-			email, password)
-	}
+	log.Printf("Seeded initial Admin %s — sign in with Google", email)
 }
 
 // seedPipelineConfig inserts the default PipelineStage/LeadSourceOption/...
 // option rows if their tables are empty, same first-run-only idiom as
-// seedAdmin above.
+// seedInitialAdmin above.
 func seedPipelineConfig(db *gorm.DB) {
 	var stageCount int64
 	db.Model(&models.PipelineStage{}).Count(&stageCount)
@@ -452,7 +433,7 @@ func seedNotificationRules(db *gorm.DB) {
 }
 
 // seedAppSettings inserts the singleton AppSettings row (ID=1) if the table
-// is empty, same first-run-only idiom as seedAdmin/seedPipelineConfig above.
+// is empty, same first-run-only idiom as seedInitialAdmin/seedPipelineConfig above.
 func seedAppSettings(db *gorm.DB) {
 	var count int64
 	db.Model(&models.AppSettings{}).Count(&count)
@@ -469,10 +450,9 @@ func uintPtr(v uint) *uint           { return &v }
 func timePtr(v time.Time) *time.Time { return &v }
 
 // demoPassword is the login for every seedDemoData staff account — fixed
-// (not a random temp password like seedAdmin's) since the whole point of
-// this dev-only data is fast, frictionless visual checking, not exercising
-// the forced-password-change flow (already covered by the real Admin
-// account). Never used outside APP_ENV=development — see the guard in main().
+// since the whole point of this dev-only data is fast, frictionless visual
+// checking, not exercising the forced-password-change flow. Never used
+// outside APP_ENV=development — see the guard in main().
 const demoPassword = "Password123!"
 
 // seedDemoData populates a small, realistic chain of sample records —
@@ -492,12 +472,14 @@ func seedDemoData(db *gorm.DB) {
 		return
 	}
 
-	// Staff accounts — beyond the single seedAdmin Admin, so assignee
-	// dropdowns/filters have real people spread across roles to pick from.
+	// Staff accounts, so assignee dropdowns/filters have real people spread
+	// across roles to pick from — plus an Admin (last, after the indexed
+	// ones below) so development has one without Google sign-in set up.
 	staff := []models.User{
 		{FirstName: "Nina", LastName: "Sales Rep", Email: "sales.rep@igeargeek.com", Role: models.RoleSalesRep},
 		{FirstName: "Somsak", LastName: "Sales Manager", Email: "sales.manager@igeargeek.com", Role: models.RoleSalesManager},
 		{FirstName: "Ploy", LastName: "Marketing", Email: "marketing@igeargeek.com", Role: models.RoleMarketing},
+		{FirstName: "Dev", LastName: "Admin", Email: "dev.admin@igeargeek.com", Role: models.RoleAdmin},
 	}
 	hash, err := utils.HashPassword(demoPassword)
 	if err != nil {

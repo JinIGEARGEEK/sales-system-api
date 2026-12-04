@@ -8,17 +8,31 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/config"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
 type UserHandler struct {
-	DB *gorm.DB
+	DB  *gorm.DB
+	Cfg *config.Config
 }
 
-func NewUserHandler(db *gorm.DB) *UserHandler {
-	return &UserHandler{DB: db}
+func NewUserHandler(db *gorm.DB, cfg *config.Config) *UserHandler {
+	return &UserHandler{DB: db, Cfg: cfg}
+}
+
+// rejectPasswordWhileDisabled writes a 422 and returns utils.ErrHandled when
+// an Admin sends a password while PASSWORD_LOGIN_ENABLED is off — it could
+// never be used, so storing it would only be one more secret to leak.
+func (h *UserHandler) rejectPasswordWhileDisabled(c *fiber.Ctx, password string) error {
+	if password == "" || h.Cfg.PasswordLoginEnabled {
+		return nil
+	}
+	msg := "Password sign-in is turned off — users sign in with Google"
+	_ = utils.ValidationError(c, msg, map[string][]string{"password": {msg}})
+	return utils.ErrHandled
 }
 
 // List godoc
@@ -97,7 +111,7 @@ type userForm struct {
 
 // Create godoc
 // @Summary Create a user (Admin only)
-// @Description Admin only. Creates a user account; email must be on the allowed company domain. If password is omitted, a temporary password is generated and must_change_password is forced true. The response never includes password_hash (excluded via json:"-").
+// @Description Admin only. Creates a user account; email must be on the allowed company domain. If password is omitted, a temporary password is generated and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false) a password is refused with 422 and the account gets none — it signs in with Google. The response never includes password_hash (excluded via json:"-").
 // @Tags users
 // @Security BearerAuth
 // @Accept json
@@ -125,13 +139,23 @@ func (h *UserHandler) Create(c *fiber.Ctx) error {
 		return nil
 	}
 
-	password := form.Password
-	if password == "" {
-		password = utils.NewTempPassword()
+	if err := h.rejectPasswordWhileDisabled(c, form.Password); err != nil {
+		return nil
 	}
-	hash, err := utils.HashPassword(password)
-	if err != nil {
-		return utils.Internal(c, "Failed to hash password")
+	// No password at all while password sign-in is off: an empty hash never
+	// matches (utils.CheckPassword), so nothing can sign in with one even if
+	// it's turned back on — an Admin then sets one through Update.
+	hash, mustChange := "", false
+	if h.Cfg.PasswordLoginEnabled {
+		password := form.Password
+		if password == "" {
+			password = utils.NewTempPassword()
+		}
+		var err error
+		if hash, err = utils.HashPassword(password); err != nil {
+			return utils.Internal(c, "Failed to hash password")
+		}
+		mustChange = true
 	}
 
 	actorID := middleware.CurrentUserID(c)
@@ -144,7 +168,7 @@ func (h *UserHandler) Create(c *fiber.Ctx) error {
 		Role:               form.Role,
 		Notes:              form.Notes,
 		IsActive:           form.Status != "inactive",
-		MustChangePassword: true,
+		MustChangePassword: mustChange,
 	}
 	user.CreatedBy = &actorID
 	user.UpdatedBy = &actorID
@@ -197,7 +221,7 @@ type userWriteResponse struct {
 
 // Update godoc
 // @Summary Update a user (Admin only)
-// @Description Admin only. Full update; email must be on the allowed company domain and role one of the known roles. Password is only changed if provided (forces must_change_password true). Changing role, resetting the password, or deactivating signs the user out of every existing session (their tokens stop working immediately). The caller cannot change their own role or deactivate themselves (422), and the last active Admin cannot be demoted or deactivated (409). Role and is_active changes write role_changed/activated/deactivated audit entries. When the update deactivates the user or moves them to a role that can't own pipeline records (Production), the response adds open_records (their remaining open Deals/Leads/Prospects/pending Tasks); an optional reassign_to (an active sales-role user) first moves those records to that user in the same transaction, reported in reassigned. The response never includes password_hash (excluded via json:"-").
+// @Description Admin only. Full update; email must be on the allowed company domain and role one of the known roles. Password is only changed if provided (forces must_change_password true; refused with 422 while password sign-in is off). Changing role, resetting the password, or deactivating signs the user out of every existing session (their tokens stop working immediately). The caller cannot change their own role or deactivate themselves (422), and the last active Admin cannot be demoted or deactivated (409). Role and is_active changes write role_changed/activated/deactivated audit entries. When the update deactivates the user or moves them to a role that can't own pipeline records (Production), the response adds open_records (their remaining open Deals/Leads/Prospects/pending Tasks); an optional reassign_to (an active sales-role user) first moves those records to that user in the same transaction, reported in reassigned. The response never includes password_hash (excluded via json:"-").
 // @Tags users
 // @Security BearerAuth
 // @Accept json
@@ -227,6 +251,9 @@ func (h *UserHandler) Update(c *fiber.Ctx) error {
 		return nil
 	}
 	if err := validateUserRole(c, form.Role); err != nil {
+		return nil
+	}
+	if err := h.rejectPasswordWhileDisabled(c, form.Password); err != nil {
 		return nil
 	}
 

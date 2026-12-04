@@ -155,14 +155,26 @@ func validateModel(m *leadScoringModel) map[string][]string {
 		bad("band_style", "invalid")
 	}
 	st := m.Stages
-	if !(0 < st.Warm && st.Warm < st.Mql && st.Mql < st.Sql && st.Sql < st.Hot && st.Hot <= 100) {
+	if !ascendingThresholds(st.Warm, st.Mql, st.Sql, st.Hot) {
 		bad("stage_thresholds", "not_ascending")
 	}
 	g := m.Grades
-	if !(0 < g.C && g.C < g.B && g.B < g.A && g.A <= 100) {
+	if !ascendingThresholds(g.C, g.B, g.A) {
 		bad("grade_thresholds", "not_ascending")
 	}
 	return fields
+}
+
+// ascendingThresholds reports 0 < t[0] < t[1] < … ≤ 100.
+func ascendingThresholds(t ...int) bool {
+	prev := 0
+	for _, v := range t {
+		if v <= prev {
+			return false
+		}
+		prev = v
+	}
+	return prev <= 100
 }
 
 // Update godoc

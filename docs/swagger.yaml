@@ -13801,7 +13801,9 @@ paths:
       - application/json
       description: Admin only. Creates a user account; email must be on the allowed
         company domain. If password is omitted, a temporary password is generated
-        and must_change_password is forced true. The response never includes password_hash
+        and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false)
+        a password is refused with 422 and the account gets none — it signs in with
+        Google. The response never includes password_hash
         (excluded via json:"-").
       parameters:
       - description: User fields (first_name, last_name, email, tel, password, role,
@@ -13918,7 +13920,7 @@ paths:
       - application/json
       description: Admin only. Full update; email must be on the allowed company domain
         and role one of the known roles. Password is only changed if provided (forces
-        must_change_password true). Changing role, resetting the password, or deactivating
+        must_change_password true; refused with 422 while password sign-in is off). Changing role, resetting the password, or deactivating
         signs the user out of every existing session (their tokens stop working immediately).
         The caller cannot change their own role or deactivate themselves (422), and
         the last active Admin cannot be demoted or deactivated (409). Role and is_active

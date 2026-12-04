@@ -4,6 +4,13 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Google-only sign-in in production
+
+- **Added:** `PASSWORD_LOGIN_ENABLED` (default `true` in development, `false` elsewhere). When off: `POST /auth/login` and `POST /auth/change-password` → `403 PASSWORD_LOGIN_DISABLED`; `POST`/`PUT /users` refuse a `password` (`422`) and new users get no password and `must_change_password: false`; the `PASSWORD_CHANGE_REQUIRED` gate is skipped; `/auth/me` and sign-in responses report `must_change_password: false`.
+- **Added:** `GET /auth/google/config` also returns `password_login_enabled`, so the login page can hide the email + password form.
+- **Removed:** the seeded `admin@igeargeek.com` account and `ADMIN_INITIAL_PASSWORD`. **Added** `INITIAL_ADMIN_EMAIL`: on an empty `users` table that Google account becomes the first Admin, with no password. Development's demo data adds `dev.admin@igeargeek.com` (password `Password123!`) instead. Existing databases are untouched — deactivate an existing `admin@igeargeek.com` row in Users if it isn't a real Workspace account.
+- The server warns at boot when no sign-in method is on (password off and no `GOOGLE_CLIENT_ID`). Tests: `tests/password_login_disabled_test.go`.
+
 ## Unreleased — Storage review
 
 - **Refactored:** `internal/utils/storage.go` split per backend (`storage_local.go`, `storage_s3.go`, `storage_memory.go`); every backend's `Save` is now the shared `saveUpload` over its `PutKey`, which moved into the `Storage` interface (`utils.KeyWriter` and `uploads.BackupTarget` are gone — a backup target is any `Storage`).

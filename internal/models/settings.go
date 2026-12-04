@@ -10,7 +10,7 @@ import "time"
 // annual_revenue_progress_ratio (FR-CRM-091). Unlike PipelineStage/
 // LeadSourceOption (row-per-option config), this is a key-value-style
 // singleton: exactly one row ever exists, seeded on first run the same way
-// seedAdmin/seedPipelineConfig seed their tables in main.go.
+// seedInitialAdmin/seedPipelineConfig seed their tables in main.go.
 //
 // UpdatedAt is GORM's usual auto-managed-by-field-name column (no tag
 // needed) — surfaced in the API response so the Admin config UI can show
