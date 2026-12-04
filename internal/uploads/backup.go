@@ -7,14 +7,6 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// BackupTarget is where Backup copies to: listable, writable by key,
-// deletable (only used with Mirror).
-type BackupTarget interface {
-	List(ctx context.Context, fn func(utils.StoredObject) error) error
-	utils.KeyWriter
-	Delete(key string) error
-}
-
 // BackupReport is what one backup run did.
 type BackupReport struct {
 	SourceObjects int
@@ -35,7 +27,7 @@ type BackupReport struct {
 // are removed too, so a deleted file leaves the backup on the next run (what
 // a PDPA erasure needs). Run the plain copy often and the mirror on whatever
 // schedule your retention policy allows.
-func Backup(ctx context.Context, source utils.Storage, target BackupTarget, mirror bool) (BackupReport, error) {
+func Backup(ctx context.Context, source, target utils.Storage, mirror bool) (BackupReport, error) {
 	var rep BackupReport
 	have := map[string]int64{}
 	if err := target.List(ctx, func(o utils.StoredObject) error {
@@ -88,7 +80,7 @@ func Backup(ctx context.Context, source utils.Storage, target BackupTarget, mirr
 	return rep, nil
 }
 
-func copyObject(source utils.Storage, target utils.KeyWriter, o utils.StoredObject) error {
+func copyObject(source, target utils.Storage, o utils.StoredObject) error {
 	r, err := source.Open(o.Key)
 	if err != nil {
 		return err

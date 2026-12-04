@@ -5,21 +5,20 @@ import (
 	"fmt"
 	"mime"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
-	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
 // FileHandler serves stored uploads (GET /uploads/:key). A file is served
 // only through the record that points to it — an Attachment, an uploaded
-// Quote or a signed Contract — and only to someone who may see that record,
-// the same rule as the record's own read endpoint. A key no record points to
+// Quote or a signed Contract — and only to someone who may see that record:
+// the attachment rule (attachmentParentAccess) for the attachment's parent,
+// the quote, or the contract's deal. A key no record points to
 // (an orphan, or a guess) is a 404.
 type FileHandler struct {
 	DB      *gorm.DB
@@ -123,7 +122,10 @@ func (h *FileHandler) ownerOf(c *fiber.Ctx, fileURL, ext string) (*fileOwner, er
 		if quote.FileName != nil {
 			name = *quote.FileName
 		}
-		return &fileOwner{name: downloadName(name, fallback, ext), access: func() error { return h.dealRecordAccess(c, quote.DealID) }}, nil
+		return &fileOwner{
+			name:   downloadName(name, fallback, ext),
+			access: func() error { return attachmentParentAccess(c, h.DB, models.AttachmentRelatedQuote, quote.ID, false) },
+		}, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
@@ -133,24 +135,16 @@ func (h *FileHandler) ownerOf(c *fiber.Ctx, fileURL, ext string) (*fileOwner, er
 	err = h.DB.Select("id, deal_id").Where("signed_file_url = ?", fileURL).Take(&contract).Error
 	if err == nil {
 		return &fileOwner{
-			name:   downloadName("", fmt.Sprintf("contract-%d-signed", contract.ID), ext),
-			access: func() error { return h.dealRecordAccess(c, contract.DealID) },
+			name: downloadName("", fmt.Sprintf("contract-%d-signed", contract.ID), ext),
+			access: func() error {
+				return attachmentParentAccess(c, h.DB, models.AttachmentRelatedDeal, contract.DealID, false)
+			},
 		}, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 	return nil, errNoFileOwner
-}
-
-// dealRecordAccess is the read rule of a Quote's or Contract's own GET:
-// sales-pipeline roles only (Production 403), and the Deal must not be
-// deleted (404).
-func (h *FileHandler) dealRecordAccess(c *fiber.Ctx, dealID uint) error {
-	if !slices.Contains(models.SalesPipelineRoles, middleware.CurrentRole(c)) {
-		return errForbidden
-	}
-	return h.DB.Select("id").Take(&models.Deal{}, dealID).Error
 }
 
 // downloadName is the file name a download is saved as: the uploaded name,
@@ -174,41 +168,33 @@ func downloadName(name, fallback, ext string) string {
 	return name
 }
 
-// contentDisposition builds the header with the file name, RFC 2231/5987
-// encoded when it isn't plain ASCII (e.g. a Thai file name), plus an ASCII
-// fallback for old clients.
+// contentDisposition builds the header with the file name. A non-ASCII
+// name (e.g. Thai) goes in filename* (RFC 5987), with an ASCII stand-in in
+// filename for clients that don't read filename*.
 func contentDisposition(disposition, name string) string {
-	if v := mime.FormatMediaType(disposition, map[string]string{"filename": name}); v != "" && isASCII(name) {
-		return v
-	}
 	ascii := strings.Map(func(r rune) rune {
 		if r > 0x7e {
 			return '_'
 		}
 		return r
 	}, name)
-	plain := mime.FormatMediaType(disposition, map[string]string{"filename": ascii})
-	if plain == "" {
-		plain = disposition
+	header := mime.FormatMediaType(disposition, map[string]string{"filename": ascii})
+	if header == "" {
+		header = disposition
 	}
-	return plain + "; filename*=UTF-8''" + encodeRFC5987(name)
+	if ascii == name {
+		return header
+	}
+	return header + "; filename*=UTF-8''" + encodeRFC5987(name)
 }
 
-func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] > 0x7e {
-			return false
-		}
-	}
-	return true
-}
-
-// encodeRFC5987 percent-encodes s for a filename* parameter.
+// encodeRFC5987 percent-encodes s for a filename* value: everything but
+// RFC 5987's attr-char.
 func encodeRFC5987(s string) string {
-	const unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!#$&+^`|"
+	const attrChar = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$&+-.^_`|~"
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
-		if strings.IndexByte(unreserved, s[i]) >= 0 {
+		if strings.IndexByte(attrChar, s[i]) >= 0 {
 			b.WriteByte(s[i])
 		} else {
 			fmt.Fprintf(&b, "%%%02X", s[i])
