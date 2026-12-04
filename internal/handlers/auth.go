@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/igeargeek/sales-system-api/internal/config"
+	"github.com/igeargeek/sales-system-api/internal/googleauth"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -18,10 +20,17 @@ import (
 type AuthHandler struct {
 	DB  *gorm.DB
 	Cfg *config.Config
+	// Google verifies "Sign in with Google" ID tokens; nil when
+	// GOOGLE_CLIENT_ID isn't set (Google sign-in off).
+	Google *googleauth.Verifier
 }
 
 func NewAuthHandler(db *gorm.DB, cfg *config.Config) *AuthHandler {
-	return &AuthHandler{DB: db, Cfg: cfg}
+	h := &AuthHandler{DB: db, Cfg: cfg}
+	if cfg.GoogleClientID != "" {
+		h.Google = googleauth.New(cfg.GoogleClientID, cfg.GoogleHostedDomain, cfg.GoogleCertsURL)
+	}
+	return h
 }
 
 type loginRequest struct {
@@ -55,13 +64,20 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return utils.Unauthorized(c, "Account is inactive")
 	}
 
+	return h.startSession(c, &user)
+}
+
+// startSession issues an access token for a user who just proved who they
+// are (password or Google) and records the login — the response both
+// sign-in routes share: { access_token, user }.
+func (h *AuthHandler) startSession(c *fiber.Ctx, user *models.User) error {
 	token, err := utils.GenerateToken(h.Cfg.JWTSecret, h.Cfg.JWTExpiryHr, user.ID, user.Role, user.TokenVersion)
 	if err != nil {
 		return utils.Internal(c, "Failed to generate token")
 	}
 
 	now := time.Now()
-	if err := h.DB.Model(&user).Update("latest_login", &now).Error; err != nil {
+	if err := h.DB.Model(user).Update("latest_login", &now).Error; err != nil {
 		// Best-effort: don't fail the login over a bookkeeping write.
 		log.Printf("login: failed to record latest_login for user %d: %v", user.ID, err)
 	} else {
@@ -72,6 +88,61 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		"access_token": token,
 		"user":         user,
 	})
+}
+
+// GoogleConfig — GET /auth/google/config (no auth). What the login page
+// needs to render "Sign in with Google": whether it's on, the OAuth client
+// ID, and the Workspace domain (a hint for Google's account chooser). Served
+// from here so the client ID is configured once, on the API.
+func (h *AuthHandler) GoogleConfig(c *fiber.Ctx) error {
+	if h.Google == nil {
+		return utils.OK(c, fiber.Map{"enabled": false, "client_id": "", "hosted_domain": ""})
+	}
+	return utils.OK(c, fiber.Map{"enabled": true, "client_id": h.Google.ClientID, "hosted_domain": h.Google.HostedDomain})
+}
+
+type googleLoginRequest struct {
+	// Credential is the ID token Google Identity Services gave the browser.
+	Credential string `json:"credential"`
+}
+
+// GoogleLogin — POST /auth/google. Signs in an existing, active user whose
+// email matches a verified Google account in the allowed Workspace domain.
+// Never creates a user: accounts and roles stay Admin-managed (Admin → Users).
+// Same response as /auth/login.
+func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
+	if h.Google == nil {
+		return utils.ErrorResponse(c, fiber.StatusServiceUnavailable, "GOOGLE_SIGNIN_DISABLED", "Sign in with Google isn't set up")
+	}
+	var req googleLoginRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BadRequest(c, "Invalid request body")
+	}
+	if err := utils.RequireFields(c, utils.Field{Name: "credential", Value: req.Credential}); err != nil {
+		return err
+	}
+
+	identity, err := h.Google.Verify(c.UserContext(), req.Credential)
+	switch {
+	case errors.Is(err, googleauth.ErrDomainNotAllowed):
+		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_DOMAIN_NOT_ALLOWED",
+			fmt.Sprintf("Only %s Google accounts can sign in", h.Google.HostedDomain))
+	case errors.Is(err, googleauth.ErrEmailNotVerified):
+		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_EMAIL_NOT_VERIFIED", "This Google account's email isn't verified")
+	case err != nil:
+		log.Printf("google login: %v", err)
+		return utils.Unauthorized(c, "Google sign-in failed — try again")
+	}
+
+	var user models.User
+	if err := h.DB.Where("LOWER(email) = ?", identity.Email).First(&user).Error; err != nil {
+		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_ACCOUNT_NOT_REGISTERED",
+			fmt.Sprintf("No account uses %s — ask an Admin to add you", identity.Email))
+	}
+	if !user.IsActive {
+		return utils.Unauthorized(c, "Account is inactive")
+	}
+	return h.startSession(c, &user)
 }
 
 // bumpTokenVersion revokes every token already issued to user (see

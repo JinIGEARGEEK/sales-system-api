@@ -4,6 +4,12 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Sign in with Google
+
+- **Added:** `POST /auth/google` `{ credential }` — signs in with a Google ID token (Google Identity Services). The token is verified locally against Google's published keys (`internal/googleauth`: signature, issuer, audience = `GOOGLE_CLIENT_ID`, expiry, verified email, `hd` = `GOOGLE_HOSTED_DOMAIN`). Only an existing, active user with that email (case-insensitive) gets in — no accounts are created; roles stay Admin-managed. Same response and rate limit as `/auth/login`. Refusals: `403 GOOGLE_ACCOUNT_NOT_REGISTERED` / `GOOGLE_DOMAIN_NOT_ALLOWED` / `GOOGLE_EMAIL_NOT_VERIFIED`, `401` for a bad token or inactive account, `503 GOOGLE_SIGNIN_DISABLED` when unset.
+- **Added:** `GET /auth/google/config` (no auth) → `{ enabled, client_id, hosted_domain }`, so the client ID is configured once, on the API.
+- Email + password login is unchanged. Tests: `tests/google_login_test.go`.
+
 ## Unreleased — LINE ID on Leads and Contacts
 
 - **Added:** `Lead.line_id` and `Contact.line_id` — the same rules as `Prospect.line_id` (trimmed, blank = `null`, ≤ 64 → `422 too_long`, kept when a `PUT` omits it).
