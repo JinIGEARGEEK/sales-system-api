@@ -6141,6 +6141,18 @@
                     },
                     {
                         "type": "string",
+                        "description": "Filter by tag (case-insensitive)",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by score band, one or a comma list (e.g. hot,sql)",
+                        "name": "score_band",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Search by name, email, or company name",
                         "name": "search",
                         "in": "query"
@@ -6444,6 +6456,12 @@
                         "type": "integer",
                         "description": "Filter by Company ID",
                         "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by tag (case-insensitive)",
+                        "name": "tag",
                         "in": "query"
                     },
                     {
@@ -17171,6 +17189,14 @@
                     "description": "NotifiedAt is set once the due-date reminder (in-app notification, plus\nan email when SMTP is configured) has gone out for this task, so the\nbackground checker doesn't re-send it on every tick. Cleared when the\ndue date changes (TaskHandler.Update), so a snoozed task reminds again.",
                     "type": "string"
                 },
+                "outcome": {
+                    "description": "Outcome is set only while Status is done (Toggle clears it on reopen).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskOutcome"
+                        }
+                    ]
+                },
                 "overdue_notified_at": {
                     "description": "OverdueNotifiedAt is the same claim for the one \"still open a day after\nits due date\" in-app reminder (models.NotificationKindTaskOverdue).",
                     "type": "string"
@@ -17204,6 +17230,23 @@
                     "type": "string"
                 }
             }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.TaskOutcome": {
+            "type": "string",
+            "enum": [
+                "interested",
+                "not_now",
+                "not_interested",
+                "no_answer",
+                "wrong_contact"
+            ],
+            "x-enum-varnames": [
+                "TaskOutcomeInterested",
+                "TaskOutcomeNotNow",
+                "TaskOutcomeNotInterested",
+                "TaskOutcomeNoAnswer",
+                "TaskOutcomeWrongContact"
+            ]
         },
         "github_com_igeargeek_sales-system-api_internal_models.TaskPriority": {
             "type": "string",

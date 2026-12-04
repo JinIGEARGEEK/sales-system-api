@@ -168,7 +168,7 @@ func applyContactFilters(query *gorm.DB, c *fiber.Ctx) *gorm.DB {
 	return consentFilter(query, c, "contacts")
 }
 
-// consentFilter applies ?marketing_consent=true|false|unknown (models.
+// consentFilter applies ?marketing_consent=true|false|unknown|not_declined (models.
 // ConsentFields): opted in, opted out, or never recorded. Anything else is
 // ignored, like the other boolean filters here.
 func consentFilter(query *gorm.DB, c *fiber.Ctx, table string) *gorm.DB {
@@ -179,6 +179,10 @@ func consentFilter(query *gorm.DB, c *fiber.Ctx, table string) *gorm.DB {
 		return query.Where(table + ".marketing_consent = false")
 	case "unknown":
 		return query.Where(table + ".marketing_consent IS NULL")
+	case "not_declined":
+		// Agreed or never asked — everyone except an explicit opt-out
+		// (campaign audiences default to this).
+		return query.Where(table + ".marketing_consent IS DISTINCT FROM false")
 	}
 	return query
 }
@@ -402,6 +406,18 @@ func applyLeadLikeScopeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConve
 	}
 	if v := c.Query("company_id"); v != "" {
 		query = query.Where(table+".company_id = ?", v)
+	}
+	// Unlike Company/Contact tags (tagFilter), Lead/Prospect tags aren't
+	// lowercased on write, so match case-insensitively row by row — fine at
+	// this table size, and it's an opt-in filter.
+	if v := c.Query("tag"); v != "" {
+		query = query.Where("EXISTS (SELECT 1 FROM unnest("+table+".tags) AS tag WHERE LOWER(tag) = LOWER(?))", v)
+	}
+	// score_band=hot or a comma list (hot,sql) — Leads only, Prospects
+	// aren't scored. Values are whatever ScoreBand holds for the configured
+	// band style (cold…hot or a–d); unknown values simply match nothing.
+	if v := c.Query("score_band"); v != "" && table == "leads" {
+		query = query.Where("leads.score_band IN ?", strings.Split(v, ","))
 	}
 
 	sortField := strings.TrimPrefix(c.Query("sort"), "-")

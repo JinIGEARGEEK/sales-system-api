@@ -2059,6 +2059,11 @@ definitions:
           background checker doesn't re-send it on every tick. Cleared when the
           due date changes (TaskHandler.Update), so a snoozed task reminds again.
         type: string
+      outcome:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskOutcome'
+        description: Outcome is set only while Status is done (Toggle clears it on
+          reopen).
       overdue_notified_at:
         description: |-
           OverdueNotifiedAt is the same claim for the one "still open a day after
@@ -2085,6 +2090,20 @@ definitions:
       updated_at:
         type: string
     type: object
+  github_com_igeargeek_sales-system-api_internal_models.TaskOutcome:
+    enum:
+    - interested
+    - not_now
+    - not_interested
+    - no_answer
+    - wrong_contact
+    type: string
+    x-enum-varnames:
+    - TaskOutcomeInterested
+    - TaskOutcomeNotNow
+    - TaskOutcomeNotInterested
+    - TaskOutcomeNoAnswer
+    - TaskOutcomeWrongContact
   github_com_igeargeek_sales-system-api_internal_models.TaskPriority:
     enum:
     - low
@@ -8232,6 +8251,14 @@ paths:
         in: query
         name: company_id
         type: integer
+      - description: Filter by tag (case-insensitive)
+        in: query
+        name: tag
+        type: string
+      - description: Filter by score band, one or a comma list (e.g. hot,sql)
+        in: query
+        name: score_band
+        type: string
       - description: Search by name, email, or company name
         in: query
         name: search
@@ -8840,6 +8867,10 @@ paths:
         in: query
         name: company_id
         type: integer
+      - description: Filter by tag (case-insensitive)
+        in: query
+        name: tag
+        type: string
       - description: Search by name, email, or company name
         in: query
         name: search
