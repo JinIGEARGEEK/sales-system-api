@@ -428,15 +428,17 @@ func applyLeadLikeSort(query *gorm.DB, c *fiber.Ctx, table string, needsCompanyJ
 	if sortField == "company_name" {
 		return query
 	}
-	// sort=status groups Leads by their workflow order — New, Contacted,
-	// Qualified, Nurturing, Disqualified (reversed for -status) — newest first within
-	// each group. Not alphabetical: "Contacted" would come before "New".
+	// sort=status groups Leads by their workflow order — the Admin-configured
+	// LeadStage sort order (New, Contacted, Qualified, Nurturing, Disqualified
+	// by default; reversed for -status), a status with no stage row last —
+	// newest first within each group. Not alphabetical: "Contacted" would
+	// come before "New".
 	if sort := c.Query("sort"); table == "leads" && (sort == "status" || sort == "-status") {
 		dir := " ASC"
 		if sort == "-status" {
 			dir = " DESC"
 		}
-		return query.Order("CASE leads.status WHEN 'New' THEN 1 WHEN 'Contacted' THEN 2 WHEN 'Qualified' THEN 3 WHEN 'Nurturing' THEN 4 WHEN 'Disqualified' THEN 5 ELSE 6 END" + dir).
+		return query.Order("COALESCE((SELECT lead_stages.sort_order FROM lead_stages WHERE lead_stages.name = leads.status AND lead_stages.deleted_at IS NULL LIMIT 1), 2147483647)" + dir).
 			Order("leads.created_at DESC").Order("leads.id DESC")
 	}
 	// Only Leads carry a score. sort=-score is the lead priority order:

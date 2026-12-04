@@ -2,6 +2,7 @@ package utils
 
 import (
 	"gorm.io/gorm"
+	"slices"
 
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
@@ -41,6 +42,69 @@ func DisqualifiedProspectStage(db *gorm.DB) models.ProspectStatus {
 		return models.ProspectStatusDisqualified
 	}
 	return models.ProspectStatus(stage.Name)
+}
+
+// DefaultLeadStage is a new Lead's status: the first active stage with no
+// special meaning (not qualified/disqualified/parked) by sort order, else
+// the seeded "New".
+func DefaultLeadStage(db *gorm.DB) models.LeadStatus {
+	var stage models.LeadStage
+	err := db.Where("is_active = ? AND is_qualified_stage = ? AND is_disqualified_stage = ? AND is_parked_stage = ?", true, false, false, false).
+		Order("sort_order, id").First(&stage).Error
+	if err != nil {
+		return models.LeadStatusNew
+	}
+	return models.LeadStatus(stage.Name)
+}
+
+// QualifiedLeadStage is the stage flagged is_qualified_stage (where Convert
+// moves a Lead), else the seeded "Qualified".
+func QualifiedLeadStage(db *gorm.DB) models.LeadStatus {
+	var stage models.LeadStage
+	if err := db.Where("is_qualified_stage = ?", true).Order("id").First(&stage).Error; err != nil {
+		return models.LeadStatusQualified
+	}
+	return models.LeadStatus(stage.Name)
+}
+
+// DisqualifiedLeadStage is the stage flagged is_disqualified_stage, else the
+// seeded "Disqualified" — so a renamed Disqualified stage still counts as closed.
+func DisqualifiedLeadStage(db *gorm.DB) models.LeadStatus {
+	var stage models.LeadStage
+	if err := db.Where("is_disqualified_stage = ?", true).Order("id").First(&stage).Error; err != nil {
+		return models.LeadStatusDisqualified
+	}
+	return models.LeadStatus(stage.Name)
+}
+
+// InactiveWorkLeadStages are the statuses that aren't a rep's active work:
+// the qualified and disqualified stages plus every parked one (Nurturing).
+func InactiveWorkLeadStages(db *gorm.DB) []models.LeadStatus {
+	var names []string
+	db.Model(&models.LeadStage{}).
+		Where("is_qualified_stage OR is_disqualified_stage OR is_parked_stage").
+		Pluck("name", &names)
+	out := []models.LeadStatus{QualifiedLeadStage(db), DisqualifiedLeadStage(db)}
+	for _, n := range names {
+		if !slices.Contains(out, models.LeadStatus(n)) {
+			out = append(out, models.LeadStatus(n))
+		}
+	}
+	if len(names) == 0 {
+		out = append(out, models.LeadStatusNurturing)
+	}
+	return out
+}
+
+// IsActiveLeadStage reports whether name matches an active LeadStage row.
+// Empty is allowed through (each caller decides what it means).
+func IsActiveLeadStage(db *gorm.DB, name string) bool {
+	if name == "" {
+		return true
+	}
+	var count int64
+	db.Model(&models.LeadStage{}).Where("name = ? AND is_active = ?", name, true).Count(&count)
+	return count > 0
 }
 
 // IsActivePipelineStage reports whether name matches an active PipelineStage

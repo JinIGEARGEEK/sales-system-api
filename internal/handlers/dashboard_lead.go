@@ -59,14 +59,18 @@ func (h *DashboardHandler) LeadSummary(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to compute lead status breakdown")
 	}
 
+	// By meaning, not name — statuses are Admin-configurable (LeadStage).
+	newStage := string(utils.DefaultLeadStage(h.DB))
+	qualifiedStage := string(utils.QualifiedLeadStage(h.DB))
+	disqualifiedStage := string(utils.DisqualifiedLeadStage(h.DB))
 	var newCount, qualifiedCount, disqualifiedCount int64
 	for _, row := range statusRows {
 		switch row.Status {
-		case string(models.LeadStatusNew):
+		case newStage:
 			newCount = row.Count
-		case string(models.LeadStatusQualified):
+		case qualifiedStage:
 			qualifiedCount = row.Count
-		case string(models.LeadStatusDisqualified):
+		case disqualifiedStage:
 			disqualifiedCount = row.Count
 		}
 	}

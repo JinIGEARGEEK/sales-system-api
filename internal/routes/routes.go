@@ -78,6 +78,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadSourceH := handlers.NewLeadSourceHandler(db)
 	prospectSourceH := handlers.NewProspectSourceHandler(db)
 	prospectStageH := handlers.NewProspectStageHandler(db)
+	leadStageH := handlers.NewLeadStageHandler(db)
 	industryOptionH := handlers.NewIndustryOptionHandler(db)
 	companySizeOptionH := handlers.NewCompanySizeOptionHandler(db)
 	revenueSizeOptionH := handlers.NewRevenueSizeOptionHandler(db)
@@ -706,6 +707,14 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospectStages.Post("/", prospectStageH.Create)
 	prospectStages.Patch("/:id", prospectStageH.Update)
 	prospectStages.Delete("/:id", prospectStageH.Delete)
+
+	// Lead statuses — Admin-configurable (see LeadStage's doc); the list is
+	// open to every role since Lead forms and boards need it.
+	authed.Get("/admin/lead-stages", leadStageH.List)
+	leadStages := authed.Group("/admin/lead-stages", adminOnly)
+	leadStages.Post("/", leadStageH.Create)
+	leadStages.Patch("/:id", leadStageH.Update)
+	leadStages.Delete("/:id", leadStageH.Delete)
 
 	// Company industry / size / revenue size.
 	authed.Get("/admin/industries", industryOptionH.List)

@@ -1112,6 +1112,171 @@
                 }
             }
         },
+        "/admin/lead-stages": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns every configured Lead status (active + inactive), ordered by sort_order.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/lead-stages"
+                ],
+                "summary": "List Lead statuses",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStage"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Name ≤ 16 characters, unique; \"Converted\" is reserved. At most one of is_qualified_stage / is_disqualified_stage / is_parked_stage; setting is_qualified_stage or is_disqualified_stage clears it from every other status.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/lead-stages"
+                ],
+                "summary": "Create a Lead status",
+                "parameters": [
+                    {
+                        "description": "Status fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadStageForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStage"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/lead-stages/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Soft-delete (is_active: false) — existing Leads keep the name; new saves can't pick it.",
+                "tags": [
+                    "admin/lead-stages"
+                ],
+                "summary": "Deactivate a Lead status",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead status ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admin-only. Same rules as Create. A rename carries over to every Lead with that status and to lead-scoring criteria that match it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin/lead-stages"
+                ],
+                "summary": "Update a Lead status",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead status ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Status fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadStageForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStage"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/admin/notification-rules": {
             "get": {
                 "security": [
@@ -5982,7 +6147,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Sort field, prefix with - for descending (created_at, name, position, company_name, score, status; e.g. -score for highest score first, status for New → Contacted → Qualified → Disqualified, newest first in each)",
+                        "description": "Sort field, prefix with - for descending (created_at, name, position, company_name, score, status; e.g. -score for highest score first, status for the configured Lead status order, newest first in each)",
                         "name": "sort",
                         "in": "query"
                     },
@@ -6084,7 +6249,7 @@
                         }
                     },
                     "422": {
-                        "description": "status is not New/Contacted/Qualified/Disqualified, or assigned_to is not an active sales user",
+                        "description": "status is not an active Lead status (GET /admin/lead-stages), or assigned_to is not an active sales user",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -6452,7 +6617,7 @@
                         }
                     },
                     "422": {
-                        "description": "status is not New/Contacted/Qualified/Disqualified, or a changed assigned_to is not an active sales user",
+                        "description": "status is not an active Lead status (GET /admin/lead-stages), or a changed assigned_to is not an active sales user",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -6888,7 +7053,7 @@
                         }
                     },
                     "422": {
-                        "description": "status is not New/Contacted/Qualified/Disqualified, or position out of range (±1e9)",
+                        "description": "status is not an active Lead status (GET /admin/lead-stages), or position out of range (±1e9)",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -15975,6 +16140,56 @@
                 }
             }
         },
+        "github_com_igeargeek_sales-system-api_internal_models.LeadStage": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "is_disqualified_stage": {
+                    "type": "boolean"
+                },
+                "is_parked_stage": {
+                    "type": "boolean"
+                },
+                "is_qualified_stage": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "stale_days": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.LeadStatus": {
             "type": "string",
             "enum": [
@@ -18105,6 +18320,29 @@
                 },
                 "weights": {
                     "$ref": "#/definitions/internal_handlers.partNumbers"
+                }
+            }
+        },
+        "internal_handlers.leadStageForm": {
+            "type": "object",
+            "properties": {
+                "is_active": {
+                    "type": "boolean"
+                },
+                "is_disqualified_stage": {
+                    "type": "boolean"
+                },
+                "is_parked_stage": {
+                    "type": "boolean"
+                },
+                "is_qualified_stage": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
                 }
             }
         },

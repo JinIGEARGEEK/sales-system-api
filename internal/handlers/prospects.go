@@ -543,7 +543,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			// role_title display a since-deactivated option instead of
 			// silently blanking it.
 			Name: prospect.Name, CompanyID: &company.ID, Email: prospect.Email, Phone: prospect.Phone, LineID: prospect.LineID,
-			Source: models.LeadSource(prospect.Source), Status: models.LeadStatusNew, AssignedTo: req.Lead.AssignedTo,
+			Source: models.LeadSource(prospect.Source), Status: utils.DefaultLeadStage(tx), AssignedTo: req.Lead.AssignedTo,
 			ProspectID: &prospect.ID,
 			// The person's marketing consent follows them to the Lead.
 			ConsentFields: prospect.ConsentFields,

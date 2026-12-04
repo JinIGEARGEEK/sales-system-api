@@ -115,6 +115,46 @@ type ProspectStage struct {
 
 func (ProspectStage) TableName() string { return "prospect_stages" }
 
+// LeadStage is an Admin-configurable Lead status — replaces the hardcoded
+// LeadStatus enum as the source of truth (New/Contacted/Qualified/Nurturing/
+// Disqualified by default, plus whatever an Admin adds, renames, reorders or
+// deactivates). Leads store the status by name (leads.status, varchar(16)),
+// so a rename carries over to them (LeadStageHandler.Update).
+//
+// The three flags carry the meaning code used to read off literal names, so
+// a rename keeps the rules working. At most one of them per stage:
+//   - IsQualifiedStage: where Convert moves a Lead, and what reports count as
+//     qualified (at most one stage).
+//   - IsDisqualifiedStage: closed / lost (at most one stage).
+//   - IsParkedStage: not active work — e.g. Nurturing — so it doesn't count
+//     toward a rep's open-Lead load (any number of stages).
+//
+// "Converted" is reserved: the Overview Pipeline's derived lane for Leads
+// that became Deals, never a status a Lead is set to.
+type LeadStage struct {
+	AuditedModel
+	Name                string  `gorm:"not null;uniqueIndex" json:"name"`
+	SortOrder           int     `gorm:"not null;default:0;index" json:"sort_order"`
+	IsActive            bool    `gorm:"not null;default:true;index" json:"is_active"`
+	IsQualifiedStage    bool    `gorm:"not null;default:false" json:"is_qualified_stage"`
+	IsDisqualifiedStage bool    `gorm:"not null;default:false" json:"is_disqualified_stage"`
+	IsParkedStage       bool    `gorm:"not null;default:false" json:"is_parked_stage"`
+	StaleDays           *int    `json:"stale_days"`
+	Description         *string `json:"description"`
+}
+
+func (LeadStage) TableName() string { return "lead_stages" }
+
+// DefaultLeadStages is the retired LeadStatus enum, seeded verbatim on first
+// run so existing Leads validate unchanged.
+var DefaultLeadStages = []LeadStage{
+	{Name: string(LeadStatusNew), SortOrder: 0, IsActive: true},
+	{Name: string(LeadStatusContacted), SortOrder: 1, IsActive: true},
+	{Name: string(LeadStatusQualified), SortOrder: 2, IsActive: true, IsQualifiedStage: true},
+	{Name: string(LeadStatusNurturing), SortOrder: 3, IsActive: true, IsParkedStage: true},
+	{Name: string(LeadStatusDisqualified), SortOrder: 4, IsActive: true, IsDisqualifiedStage: true},
+}
+
 // DefaultPipelineStages is the hardcoded stage list being retired — seeded
 // verbatim (same order, same names) on first run so existing Deals validate
 // unchanged. Kept here (not in database package) so handlers/seed code share

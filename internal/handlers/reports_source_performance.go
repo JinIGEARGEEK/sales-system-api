@@ -55,7 +55,7 @@ func (h *ReportHandler) fetchSourcePerformance(c *fiber.Ctx, window utils.DateRa
 			COUNT(DISTINCT leads.id) FILTER (WHERE leads.status = ? OR leads.converted_deal_id IS NOT NULL) as qualified,
 			COUNT(DISTINCT deals.id) FILTER (WHERE deals.status = ?) as deals_won,
 			COALESCE(SUM(deals.value) FILTER (WHERE deals.status = ?), 0) as won_value`,
-			models.LeadStatusQualified, models.DealStatusWon, models.DealStatusWon).
+			utils.QualifiedLeadStage(h.DB), models.DealStatusWon, models.DealStatusWon).
 		Joins("LEFT JOIN deals ON (deals.id = leads.converted_deal_id OR deals.lead_id = leads.id) AND deals.deleted_at IS NULL").
 		Where("leads.deleted_at IS NULL").
 		Group("leads.source")
