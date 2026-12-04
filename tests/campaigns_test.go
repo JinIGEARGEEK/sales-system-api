@@ -36,6 +36,26 @@ func TestCampaign_CreateAndList(t *testing.T) {
 	require.Len(t, list.Data, 1)
 }
 
+// TestCampaign_CreateAcceptsEveryOfferedType guards the type list the app
+// offers (and the varchar(16) column fitting each key), plus the retired
+// new_channel that older Open API clients may still send.
+func TestCampaign_CreateAcceptsEveryOfferedType(t *testing.T) {
+	app, db := testutil.App(t)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+
+	types := append(append([]models.CampaignType{}, models.ValidCampaignTypes...), models.CampaignTypeNewChannel)
+	for _, campaignType := range types {
+		req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/campaigns", map[string]interface{}{
+			"name": "Campaign " + string(campaignType), "type": campaignType,
+		}, rep.ID, rep.Role)
+		var created struct {
+			Data models.Campaign `json:"data"`
+		}
+		require.Equal(t, fiber.StatusCreated, doJSON(t, app, req, &created).StatusCode, campaignType)
+		require.Equal(t, campaignType, created.Data.Type)
+	}
+}
+
 // TestCampaign_CreateRejectsInvalidType guards the type enum check.
 func TestCampaign_CreateRejectsInvalidType(t *testing.T) {
 	app, db := testutil.App(t)

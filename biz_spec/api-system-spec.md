@@ -776,7 +776,16 @@ interface Task {
 Named, dated batches of outreach Tasks (win-back/upsell pushes) — `FR-CRM-110`/`111`. `internal/models/campaign.go`, `internal/handlers/campaigns.go`.
 
 ```ts
-type CampaignType = 'win_back'   // extensible — only one type exists so far
+type CampaignType =
+  | 'win_back'        // Win-Back (ดึงลูกค้าเก่ากลับมา)
+  | 'upsell'          // Upsell (ขายเพิ่ม)
+  | 'cross_sell'      // Cross-Sell (ขายสินค้าที่เกี่ยวข้อง)
+  | 'renewal'         // Renewal (ต่ออายุ)
+  | 're_engagement'   // Re-Engagement (กระตุ้นลูกค้าที่เงียบหาย)
+  | 'lead_nurturing'  // Lead Nurturing (ติดตามลีด)
+  | 'promotion'       // Promotion (โปรโมชัน)
+  | 'event_follow_up' // Event/Webinar Follow-up (ติดตามหลังงาน)
+  | 'new_channel'     // retired 2026-12-05: still accepted and kept on old campaigns, not offered
 
 interface Campaign {
   id: number

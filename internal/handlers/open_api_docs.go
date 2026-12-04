@@ -596,7 +596,7 @@ func (OpenAPIDocs) CampaignsList() {}
 
 // CampaignsCreate godoc
 // @Summary Create a campaign (Open API)
-// @Description Body: {"name": "...", "type": "win_back|upsell|new_channel"}. Needs the campaigns:write scope. See docs/OPEN_API_GUIDE.md.
+// @Description Body: {"name": "...", "type": "win_back|upsell|cross_sell|renewal|re_engagement|lead_nurturing|promotion|event_follow_up"}. Needs the campaigns:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json
