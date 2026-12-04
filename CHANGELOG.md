@@ -11,10 +11,18 @@ Entries before this file existed are reconstructed from git/PR history — going
 - **Removed:** the seeded `admin@igeargeek.com` account and `ADMIN_INITIAL_PASSWORD`. **Added** `INITIAL_ADMIN_EMAIL`: on an empty `users` table that Google account becomes the first Admin, with no password. Development's demo data adds `dev.admin@igeargeek.com` (password `Password123!`) instead. Existing databases are untouched — deactivate an existing `admin@igeargeek.com` row in Users if it isn't a real Workspace account.
 - The server warns at boot when no sign-in method is on (password off and no `GOOGLE_CLIENT_ID`). Tests: `tests/password_login_disabled_test.go`.
 
+## Unreleased — Storage review
+
+- **Refactored:** `internal/utils/storage.go` split per backend (`storage_local.go`, `storage_s3.go`, `storage_memory.go`); every backend's `Save` is now the shared `saveUpload` over its `PutKey`, which moved into the `Storage` interface (`utils.KeyWriter` and `uploads.BackupTarget` are gone — a backup target is any `Storage`).
+- **Refactored:** downloads of uploaded Quotes and signed Contracts use the same access rule as attachments (`attachmentParentAccess` with a `quote` / `deal` parent) instead of a separate copy of it; same responses as before. Simpler `Content-Disposition` building.
+- **Fixed:** a missing `S3_*` / `BACKUP_S3_*` variable now names every missing one, in a fixed order (it named one at random).
+- **Docs:** README deploy step 4 rewritten (S3 or a volume) plus a new "Uploaded files" section; `s3-migration-plan.md` status brought up to date; spec §6 storage bullets refreshed.
+
 ## Unreleased — Configurable Lead statuses
 
 - **Added:** `GET/POST /admin/lead-stages`, `PATCH/DELETE /admin/lead-stages/:id` — Admins add, rename, reorder and deactivate Lead statuses (`LeadStage`, seeded with New/Contacted/Qualified/Nurturing/Disqualified). Flags carry the meaning that used to come from the names: `is_qualified_stage` (Convert target, "qualified" in reports), `is_disqualified_stage` (closed), `is_parked_stage` (not active work, like Nurturing).
 - **Changed:** Lead status validation, the default status, Convert, rep load for auto-assign, the Lead dashboard summary, Source Performance, open-record counts, the Overview Pipeline's Lead lanes (now with per-status `stale_days`) and `sort=status` all read the configured statuses. A rename carries Leads and status-matching scoring rules along. Tests: `tests/lead_stage_test.go`.
+- **Refactored (2026-12-04):** the Deal/Potential Customer/Lead stage handlers share `checkStageBody` (name taken, `stale_days`, `description`) instead of three copies; a stage name already in use now answers `422` with the message "Name already in use" (same `fields.name`). The default Lead status falls back to the first active status when none is plain. Test: `TestLeadStages_DefaultStatus`.
 
 ## Unreleased — Sign in with Google
 
