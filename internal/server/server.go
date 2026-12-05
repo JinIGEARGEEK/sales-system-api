@@ -25,7 +25,7 @@ import (
 )
 
 // BodyLimit is the largest request body accepted. Fiber's default is 4MB,
-// which made utils.MaxUploadSize (10MB) unreachable: a 5MB PDF was cut off
+// which made utils.MaxUploadSize (then 10MB, now 20MB) unreachable: a 5MB PDF was cut off
 // with a bare 413 before the handler's own size check could run. Sized at
 // MaxUploadSize plus 1MB for the multipart envelope (boundaries, part
 // headers, the other form fields sent alongside the file), so the handler

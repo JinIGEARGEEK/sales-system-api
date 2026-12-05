@@ -171,7 +171,7 @@ const maxAttachmentCaptionLen = 255
 
 // Create godoc
 // @Summary Create an attachment (Admin/Sales Rep/Sales Manager/Marketing)
-// @Description Two shapes: multipart upload of 1–5 files as repeated `file` parts, each up to 10MB (related_type, related_id, category and optional caption form fields apply to all; one file returns the attachment object, several return an array in upload order, all or none are saved), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).
+// @Description Two shapes: multipart upload of 1–5 files as repeated `file` parts, each up to 20MB (related_type, related_id, category and optional caption form fields apply to all; one file returns the attachment object, several return an array in upload order, all or none are saved), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).
 // @Tags attachments
 // @Security BearerAuth
 // @Accept json
@@ -181,7 +181,7 @@ const maxAttachmentCaptionLen = 255
 // @Failure 400 {object} map[string]interface{} "Invalid body, or unsupported file type"
 // @Failure 403 {object} map[string]interface{} "Not authorized to attach to this record"
 // @Failure 404 {object} map[string]interface{} "Related record not found"
-// @Failure 413 {object} map[string]interface{} "A file exceeds 10MB"
+// @Failure 413 {object} map[string]interface{} "A file exceeds 20MB"
 // @Failure 422 {object} map[string]interface{} "Missing fields, unknown related_type, more than 5 files, or external_url not http(s)"
 // @Router /attachments [post]
 func (h *AttachmentHandler) Create(c *fiber.Ctx) error {

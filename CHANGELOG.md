@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — 20 MB per uploaded file
+
+- **Changed:** the per-file upload limit is 20 MB (was 10 MB) for attachments, job-closure evidence, quote PDFs and signed contracts (`utils.MaxUploadSize`). Still up to 5 files per request where several are taken. The request body limit follows: 5 × 20 MB + 1 MB = 101 MB. A reverse proxy in front of the API needs to allow that body size too (e.g. nginx `client_max_body_size 101m`). CSV/XLSX imports keep their own 10 MB limit.
+
 ## Unreleased — Production merged into Operation
 
 - **Changed:** the Production role is retired. Operation could already do everything Production could (a Project's status/reference, closing jobs) plus Tasks and Project attachments, so the two are now one role. `POST`/`PUT /users` with `role: "Production"` is a `422` (`fields.role`).

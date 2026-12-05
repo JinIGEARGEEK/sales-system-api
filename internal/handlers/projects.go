@@ -353,7 +353,7 @@ func requireCompletionEvidence(c *fiber.Ctx) error {
 
 // Complete godoc
 // @Summary Close a job: mark a project Completed with a note and evidence
-// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 10MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles and Operation (whoever confirms the work is done; a team with no Operation users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
+// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 20MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles and Operation (whoever confirms the work is done; a team with no Operation users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
 // @Tags projects
 // @Security BearerAuth
 // @Accept multipart/form-data
@@ -365,7 +365,7 @@ func requireCompletionEvidence(c *fiber.Ctx) error {
 // @Failure 400 {object} map[string]interface{} "Unsupported file type"
 // @Failure 404 {object} map[string]interface{} "Project not found"
 // @Failure 409 {object} map[string]interface{} "Already Completed, or Cancelled"
-// @Failure 413 {object} map[string]interface{} "File exceeds 10MB limit"
+// @Failure 413 {object} map[string]interface{} "File exceeds 20MB limit"
 // @Failure 422 {object} map[string]interface{} "note missing, or more than 5 files"
 // @Router /projects/{id}/complete [post]
 func (h *ProjectHandler) Complete(c *fiber.Ctx) error {
