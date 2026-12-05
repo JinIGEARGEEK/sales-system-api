@@ -106,7 +106,10 @@ func validateContactCompany(c *fiber.Ctx, db *gorm.DB, companyID uint) error {
 // Returns utils.ErrHandled (see its doc) if invalid — the caller should
 // `return nil`, not `return err`, exactly like every other validateX helper
 // in this codebase (see validateDealRequiredFields, deals.go).
-func validateContactForm(c *fiber.Ctx, db *gorm.DB, form contactForm, requireCompanyID bool) (models.ActiveArchivedStatus, error) {
+// storedRoleTitle is the Contact's saved job title on Update (nil on
+// Create): an unchanged one isn't re-checked, so a since-deactivated title
+// doesn't block editing the rest of the Contact.
+func validateContactForm(c *fiber.Ctx, db *gorm.DB, form contactForm, requireCompanyID bool, storedRoleTitle *string) (models.ActiveArchivedStatus, error) {
 	if requireCompanyID {
 		if form.Name == "" || form.CompanyID == 0 {
 			_ = utils.ValidationError(c, "company_id and name are required", map[string][]string{
@@ -127,7 +130,7 @@ func validateContactForm(c *fiber.Ctx, db *gorm.DB, form contactForm, requireCom
 		_ = utils.ValidationError(c, "phone is not a valid phone number", map[string][]string{"phone": {"invalid"}})
 		return "", utils.ErrHandled
 	}
-	if !utils.IsActiveJobTitle(db, form.RoleTitle) {
+	if (storedRoleTitle == nil || form.RoleTitle != *storedRoleTitle) && !utils.IsActiveJobTitle(db, form.RoleTitle) {
 		_ = utils.ValidationError(c, "role_title is not a valid active job title", map[string][]string{"role_title": {"invalid"}})
 		return "", utils.ErrHandled
 	}
@@ -159,7 +162,7 @@ func (h *ContactHandler) Create(c *fiber.Ctx) error {
 	if err := c.BodyParser(&form); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
-	status, err := validateContactForm(c, h.DB, form, true)
+	status, err := validateContactForm(c, h.DB, form, true, nil)
 	if err != nil {
 		return nil
 	}
@@ -248,7 +251,7 @@ func (h *ContactHandler) Update(c *fiber.Ctx) error {
 	if err := c.BodyParser(&form); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
-	status, err := validateContactForm(c, h.DB, form, false)
+	status, err := validateContactForm(c, h.DB, form, false, &contact.RoleTitle)
 	if err != nil {
 		return nil
 	}

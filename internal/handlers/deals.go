@@ -235,10 +235,6 @@ func validateDealValueAndDate(c *fiber.Ctx, form dealForm) error {
 // has been written.
 func validateNewDealForm(c *fiber.Ctx, db *gorm.DB, form dealForm) (utils.StageFlags, error) {
 	to := utils.LookupStageFlags(db, form.Stage)
-	if !CanWrite(c, form.AssignedTo) {
-		_ = utils.Forbidden(c, "Cannot assign a deal to another sales rep")
-		return to, utils.ErrHandled
-	}
 	if err := validateAssignee(db, form.AssignedTo); err != nil {
 		_ = respondAssigneeErr(c, err)
 		return to, utils.ErrHandled
@@ -349,6 +345,7 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&deal).Error; err != nil {
 		return utils.Internal(c, "Failed to create deal")
 	}
+	auditOwnerOnCreate(h.DB, "deal", deal.ID, deal.AssignedTo, middleware.CurrentUserID(c))
 	emitDealCreated(h.DB, deal)
 	return utils.Created(c, deal)
 }
@@ -425,13 +422,10 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	if !to.Terminal() {
 		form.Status = status
 	}
-	// A Sales Rep may keep or claim the deal, not unassign it or hand it on.
+	// Whoever may edit the deal may hand it on (audited "reassigned" below).
 	// An unchanged assignee isn't re-validated, so a deal still owned by a
 	// since-deactivated user stays editable.
 	assigneeChanged := !sameAssignee(deal.AssignedTo, form.AssignedTo)
-	if !CanSetAssignee(c, deal.AssignedTo, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a deal to another sales rep or unassign it")
-	}
 	if assigneeChanged {
 		if err := validateAssignee(h.DB, form.AssignedTo); err != nil {
 			return respondAssigneeErr(c, err)

@@ -7,15 +7,18 @@ type PaymentMethod string
 const (
 	PaymentMethodCash     PaymentMethod = "cash"
 	PaymentMethodTransfer PaymentMethod = "transfer"
-	PaymentMethodCard     PaymentMethod = "card"
-	PaymentMethodOther    PaymentMethod = "other"
+	// PromptPay and cheque (เช็ค): everyday Thai B2B methods (2026-12-05).
+	PaymentMethodPromptPay PaymentMethod = "promptpay"
+	PaymentMethodCheque    PaymentMethod = "cheque"
+	PaymentMethodCard      PaymentMethod = "card"
+	PaymentMethodOther     PaymentMethod = "other"
 )
 
 // ValidPaymentMethods lists every accepted PaymentMethod value, for
 // handler-layer validation — a fixed accounting-category enum, not an
 // open-ended list.
 var ValidPaymentMethods = []PaymentMethod{
-	PaymentMethodCash, PaymentMethodTransfer, PaymentMethodCard, PaymentMethodOther,
+	PaymentMethodCash, PaymentMethodTransfer, PaymentMethodPromptPay, PaymentMethodCheque, PaymentMethodCard, PaymentMethodOther,
 }
 
 func IsValidPaymentMethod(m PaymentMethod) bool {

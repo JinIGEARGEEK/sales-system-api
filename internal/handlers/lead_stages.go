@@ -23,8 +23,8 @@ func NewLeadStageHandler(db *gorm.DB) *LeadStageHandler {
 	return &LeadStageHandler{DB: db}
 }
 
-// leads.status is varchar(16).
-const maxLeadStageNameLen = 16
+// leads.status is varchar(25) (16 until 2026-12-05).
+const maxLeadStageNameLen = 25
 
 // List godoc
 // @Summary List Lead statuses
@@ -97,7 +97,7 @@ func claimUniqueLeadStageFlags(tx *gorm.DB, stage *models.LeadStage, excludeID u
 
 // Create godoc
 // @Summary Create a Lead status
-// @Description Admin-only. Name ≤ 16 characters, unique; "Converted" is reserved. At most one of is_qualified_stage / is_disqualified_stage / is_parked_stage; setting is_qualified_stage or is_disqualified_stage clears it from every other status.
+// @Description Admin-only. Name ≤ 25 characters, unique; "Converted" is reserved. At most one of is_qualified_stage / is_disqualified_stage / is_parked_stage; setting is_qualified_stage or is_disqualified_stage clears it from every other status.
 // @Tags admin/lead-stages
 // @Security BearerAuth
 // @Accept json

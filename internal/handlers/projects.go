@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -13,11 +15,12 @@ import (
 )
 
 type ProjectHandler struct {
-	DB *gorm.DB
+	DB      *gorm.DB
+	Storage utils.Storage
 }
 
-func NewProjectHandler(db *gorm.DB) *ProjectHandler {
-	return &ProjectHandler{DB: db}
+func NewProjectHandler(db *gorm.DB, storage utils.Storage) *ProjectHandler {
+	return &ProjectHandler{DB: db, Storage: storage}
 }
 
 // ListForCompany godoc
@@ -176,6 +179,9 @@ func newProjectFromForm(form projectForm, companyID uint) models.Project {
 // saveNewProject stamps created_by/updated_by and persists project, writing
 // the standard Created/Internal response — shared by Create and CreateOpen.
 func (h *ProjectHandler) saveNewProject(c *fiber.Ctx, project models.Project) error {
+	if project.Status == models.ProjectStatusCompleted {
+		return requireCompletionEvidence(c)
+	}
 	actorID := middleware.CurrentUserID(c)
 	project.CreatedBy = &actorID
 	project.UpdatedBy = &actorID
@@ -262,10 +268,10 @@ func (h *ProjectHandler) Update(c *fiber.Ctx) error {
 		return utils.BadRequest(c, "Invalid request body")
 	}
 
-	if middleware.CurrentRole(c) == models.RoleProduction {
+	if slices.Contains(models.ProjectFieldLimitedRoles, middleware.CurrentRole(c)) {
 		for key := range raw {
 			if !productionAllowedKeys[key] {
-				return utils.Forbidden(c, "Production may only update status and production_reference")
+				return utils.Forbidden(c, "Production and Operation may only update status and production_reference")
 			}
 		}
 
@@ -313,6 +319,16 @@ func (h *ProjectHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
+	// Completed only through Complete (note + evidence); leaving Completed
+	// reopens the job.
+	if project.Status == models.ProjectStatusCompleted && oldStatus != models.ProjectStatusCompleted {
+		return requireCompletionEvidence(c)
+	}
+	if oldStatus == models.ProjectStatusCompleted && project.Status != models.ProjectStatusCompleted {
+		project.CompletedAt = nil
+		project.CompletedBy = nil
+	}
+
 	actorID := middleware.CurrentUserID(c)
 	project.UpdatedBy = &actorID
 
@@ -321,6 +337,95 @@ func (h *ProjectHandler) Update(c *fiber.Ctx) error {
 		models.JSONMap{"status": oldStatus}, models.JSONMap{"status": project.Status}, actorID)
 	if err != nil {
 		return utils.Internal(c, "Failed to update project")
+	}
+	webhooks.Emit(h.DB, models.EventProjectUpdated, project)
+	return utils.OK(c, project)
+}
+
+// requireCompletionEvidence is the 422 for setting a Project to Completed by
+// a plain create/update: a job is closed through POST /projects/:id/complete,
+// with a note and an evidence file.
+func requireCompletionEvidence(c *fiber.Ctx) error {
+	return utils.ValidationError(c, "a project is completed by closing the job with a note and an evidence file", map[string][]string{
+		"status": {"requires_completion_evidence"},
+	})
+}
+
+// Complete godoc
+// @Summary Close a job: mark a project Completed with a note and evidence
+// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence file (completion_file_url/completion_file_name). The note is required, the file optional (without one, evidence from an earlier closure is kept). Open to the Sales roles, Production and Operation (whoever confirms the work is done; a team with no Production users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
+// @Tags projects
+// @Security BearerAuth
+// @Accept multipart/form-data
+// @Produce json
+// @Param id path int true "Project ID"
+// @Param note formData string true "What was delivered / how it was confirmed"
+// @Param file formData file false "Optional evidence: signed delivery/acceptance document, photos, ..."
+// @Success 200 {object} models.Project
+// @Failure 400 {object} map[string]interface{} "Unsupported file type"
+// @Failure 404 {object} map[string]interface{} "Project not found"
+// @Failure 409 {object} map[string]interface{} "Already Completed, or Cancelled"
+// @Failure 413 {object} map[string]interface{} "File exceeds 10MB limit"
+// @Failure 422 {object} map[string]interface{} "note missing"
+// @Router /projects/{id}/complete [post]
+func (h *ProjectHandler) Complete(c *fiber.Ctx) error {
+	var project models.Project
+	if err := utils.FindByID(c, h.DB, &project, "Project not found"); err != nil {
+		return nil
+	}
+	switch project.Status {
+	case models.ProjectStatusCompleted:
+		return utils.Conflict(c, "this project is already completed")
+	case models.ProjectStatusCancelled:
+		return utils.Conflict(c, "a cancelled project can't be completed; reopen it first")
+	}
+
+	note := strings.TrimSpace(c.FormValue("note"))
+	fh, fileErr := c.FormFile("file")
+	fields := map[string][]string{}
+	if note == "" {
+		fields["note"] = []string{"required"}
+	}
+	if len(fields) > 0 {
+		return utils.ValidationError(c, "closing a job needs a note", fields)
+	}
+
+	// The evidence file is optional (small service jobs often have none).
+	// Without one, evidence from an earlier closure of this job is kept.
+	var fileURL, fileName string
+	if fileErr == nil {
+		key, _, err := h.Storage.Save(fh)
+		if err != nil {
+			return utils.RespondUploadError(c, err)
+		}
+		fileURL, fileName = utils.UploadURL(key), fh.Filename
+	}
+
+	now := time.Now()
+	actorID := middleware.CurrentUserID(c)
+	oldStatus := project.Status
+	previousFile := project.CompletionFileURL
+	project.Status = models.ProjectStatusCompleted
+	project.CompletionNote = note
+	if fileURL != "" {
+		project.CompletionFileURL = &fileURL
+		project.CompletionFileName = &fileName
+	}
+	project.CompletedAt = &now
+	project.CompletedBy = &actorID
+	project.UpdatedBy = &actorID
+
+	err := utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Save(&project).Error },
+		true, "project", project.ID, "status_changed",
+		models.JSONMap{"status": oldStatus}, models.JSONMap{"status": project.Status, "completion_note": note}, actorID)
+	if err != nil {
+		if fileURL != "" {
+			removeUpload(h.Storage, &fileURL) // not saved: no record points to it
+		}
+		return utils.Internal(c, "Failed to complete project")
+	}
+	if fileURL != "" && previousFile != nil && *previousFile != fileURL {
+		removeUpload(h.Storage, previousFile) // an earlier closure's evidence, replaced
 	}
 	webhooks.Emit(h.DB, models.EventProjectUpdated, project)
 	return utils.OK(c, project)

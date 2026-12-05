@@ -42,7 +42,7 @@ type Prospect struct {
 	// LineID — the contact's LINE ID (optional, free text).
 	LineID     *string        `json:"line_id"`
 	Source     ProspectSource `gorm:"type:varchar(64);index" json:"source"`
-	Status     ProspectStatus `gorm:"type:varchar(16);default:'New';index" json:"status"`
+	Status     ProspectStatus `gorm:"type:varchar(25);default:'New';index" json:"status"`
 	Notes      string         `json:"notes"`
 	AssignedTo *uint          `gorm:"index" json:"assigned_to"`
 	Tags       pq.StringArray `gorm:"type:text[];index:idx_prospects_tags,type:gin" json:"tags"`

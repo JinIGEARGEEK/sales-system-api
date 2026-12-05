@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"log"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
@@ -43,12 +44,18 @@ var errInvalidAssignee = errors.New("assigned_to must be an active user in a sal
 // validateAssignee checks that id (when set) is an existing, active user whose
 // role may own pipeline records (models.SalesPipelineRoles). nil is valid.
 func validateAssignee(db *gorm.DB, id *uint) error {
+	return validateAssigneeIn(db, id, models.SalesPipelineRoles)
+}
+
+// validateAssigneeIn is validateAssignee for a given role set (Tasks also
+// take Operation: models.TaskAssigneeRoles).
+func validateAssigneeIn(db *gorm.DB, id *uint, roles []models.Role) error {
 	if id == nil {
 		return nil
 	}
 	var n int64
 	if err := db.Model(&models.User{}).
-		Where("id = ? AND is_active = ? AND role IN ?", *id, true, models.SalesPipelineRoles).
+		Where("id = ? AND is_active = ? AND role IN ?", *id, true, roles).
 		Count(&n).Error; err != nil {
 		return err
 	}
@@ -66,14 +73,32 @@ func respondAssigneeErr(c *fiber.Ctx, err error) error {
 	return utils.Internal(c, "Failed to validate assignee")
 }
 
-// CanSetAssignee is the PUT-time rule for changing a record's assigned_to:
-// Admin/Sales Manager may set anything; anyone else may leave it unchanged
-// or claim it for themselves, but not hand it to someone else or unassign it.
-func CanSetAssignee(c *fiber.Ctx, current, next *uint) bool {
-	if middleware.IsManager(c) || sameAssignee(current, next) {
-		return true
+// Handing work on (2026-12-05): whoever may write a record (CanWrite on its
+// current owner) may give it to any active user who can own it
+// (validateAssignee), or unassign it; before, only Admin/Sales Manager could
+// assign to someone else. Every owner change is audited ("reassigned", see
+// auditOwnerChange) so a hand-off can be traced.
+
+// auditOwnerChange writes a "reassigned" audit row when a write changed a
+// record's assigned_to (before → after). No row when nothing changed.
+func auditOwnerChange(db *gorm.DB, entityType string, entityID uint, before, after *uint, actorID uint) error {
+	if sameAssignee(before, after) {
+		return nil
 	}
-	return next != nil && *next == middleware.CurrentUserID(c)
+	return utils.WriteAuditLog(db, entityType, entityID, "reassigned",
+		models.JSONMap{"assigned_to": before}, models.JSONMap{"assigned_to": after}, actorID)
+}
+
+// auditOwnerOnCreate audits a new record created for someone other than its
+// creator (a hand-off at creation). Creating one for yourself or unassigned
+// isn't logged. A failure is logged, not returned: the record is saved.
+func auditOwnerOnCreate(db *gorm.DB, entityType string, entityID uint, owner *uint, actorID uint) {
+	if owner == nil || *owner == actorID {
+		return
+	}
+	if err := auditOwnerChange(db, entityType, entityID, nil, owner, actorID); err != nil {
+		log.Printf("audit %s %d assignment: %v", entityType, entityID, err)
+	}
 }
 
 // sameAssignee reports whether two nullable assigned_to values are equal.
@@ -81,24 +106,24 @@ func sameAssignee(a, b *uint) bool {
 	return utils.UintPtrEqual(a, b)
 }
 
-// checkNewAssignee applies the incoming-assignee rules a write that sets
-// assigned_to shares: CanWrite on next (a Sales Rep may assign only to
-// themselves or leave it unassigned; 403 with forbiddenMsg), then, when
-// next differs from current, validateAssignee (422 on assigned_to). An
+// checkNewAssignee applies the incoming-assignee rule a write that sets
+// assigned_to shares: when next differs from current, validateAssignee (422
+// on assigned_to). Anyone may hand a record on (see auditOwnerChange). An
 // unchanged assignee isn't re-validated, so a record still owned by a
 // since-deactivated user stays editable. Pass current nil on a create.
 //
 // Returns utils.ErrHandled once a response is written; the caller should
 // `return nil`.
 func checkNewAssignee(c *fiber.Ctx, db *gorm.DB, current, next *uint, forbiddenMsg string) error {
-	if !CanWrite(c, next) {
-		_ = utils.Forbidden(c, forbiddenMsg)
-		return utils.ErrHandled
-	}
+	return checkNewAssigneeIn(c, db, current, next, forbiddenMsg, models.SalesPipelineRoles)
+}
+
+// checkNewAssigneeIn is checkNewAssignee for a given assignee role set.
+func checkNewAssigneeIn(c *fiber.Ctx, db *gorm.DB, current, next *uint, forbiddenMsg string, roles []models.Role) error {
 	if sameAssignee(current, next) {
 		return nil
 	}
-	if err := validateAssignee(db, next); err != nil {
+	if err := validateAssigneeIn(db, next, roles); err != nil {
 		_ = respondAssigneeErr(c, err)
 		return utils.ErrHandled
 	}

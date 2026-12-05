@@ -25,9 +25,11 @@ func dealPutBody(deal *models.Deal, assignedTo *uint) map[string]interface{} {
 func badAssignees(t *testing.T, db *gorm.DB) map[string]uint {
 	t.Helper()
 	production := testutil.CreateUser(t, db, models.RoleProduction)
+	// Operation can be assigned Tasks, never a Deal/Lead/Prospect.
+	operation := testutil.CreateUser(t, db, models.RoleOperation)
 	inactive := testutil.CreateUser(t, db, models.RoleSalesRep)
 	require.NoError(t, db.Model(inactive).Update("is_active", false).Error)
-	return map[string]uint{"production": production.ID, "inactive": inactive.ID, "missing": 99999}
+	return map[string]uint{"production": production.ID, "operation": operation.ID, "inactive": inactive.ID, "missing": 99999}
 }
 
 func assertAssigneeRejected(t *testing.T, resp *http.Response, body sessionErrBody, name string) {
@@ -90,38 +92,29 @@ func TestDealUpdate_UnchangedStaleAssigneeStillEditable(t *testing.T) {
 	assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
 }
 
-// TestDealUpdate_SalesRepCannotUnassignOrHandOff — on PUT a Sales Rep may
-// keep their deal or claim an unassigned one, but not unassign it or give
-// it to someone else (403).
-func TestDealUpdate_SalesRepCannotUnassignOrHandOff(t *testing.T) {
+// TestDealUpdate_SalesRepHandsOff (2026-12-05; was "cannot hand off"): a
+// Sales Rep may give their deal to another rep, and the hand-off is
+// audited. Once it's someone else's, it isn't theirs to edit any more.
+func TestDealUpdate_SalesRepHandsOff(t *testing.T) {
 	app, db := testutil.App(t)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 	other := testutil.CreateUser(t, db, models.RoleSalesRep)
 	own := seedDeal(t, db, &rep.ID)
 
-	req := testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(own.ID), dealPutBody(own, nil), rep.ID, rep.Role)
-	assert.Equal(t, http.StatusForbidden, doJSON(t, app, req, nil).StatusCode, "unassign")
-	req = testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(own.ID), dealPutBody(own, &other.ID), rep.ID, rep.Role)
-	assert.Equal(t, http.StatusForbidden, doJSON(t, app, req, nil).StatusCode, "hand off")
+	req := testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(own.ID), dealPutBody(own, &other.ID), rep.ID, rep.Role)
+	require.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode, "hand off")
 
 	var stored models.Deal
 	require.NoError(t, db.First(&stored, own.ID).Error)
 	require.NotNil(t, stored.AssignedTo)
-	assert.Equal(t, rep.ID, *stored.AssignedTo)
+	assert.Equal(t, other.ID, *stored.AssignedTo)
+
+	var entry models.AuditLogEntry
+	require.NoError(t, db.Where("entity_type = ? AND entity_id = ? AND action = ?", "deal", own.ID, "reassigned").First(&entry).Error)
+	assert.Equal(t, rep.ID, entry.ActorID)
 
 	req = testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(own.ID), dealPutBody(own, &rep.ID), rep.ID, rep.Role)
-	assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode, "keep")
-
-	unassigned := seedDeal(t, db, nil)
-	req = testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(unassigned.ID), dealPutBody(unassigned, nil), rep.ID, rep.Role)
-	assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode, "edit unassigned, leaving it unassigned")
-	req = testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(unassigned.ID), dealPutBody(unassigned, &rep.ID), rep.ID, rep.Role)
-	assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode, "claim")
-
-	// A manager may still unassign.
-	manager := testutil.CreateUser(t, db, models.RoleSalesManager)
-	req = testutil.AuthRequest(t, http.MethodPut, "/api/v1/deals/"+itoa(own.ID), dealPutBody(own, nil), manager.ID, manager.Role)
-	assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode, "manager unassign")
+	assert.Equal(t, http.StatusForbidden, doJSON(t, app, req, nil).StatusCode, "no longer theirs")
 }
 
 // TestDealUpdate_AuditsValueCompanyAndOwner — PUT writes an "updated" row for

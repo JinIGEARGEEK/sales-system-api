@@ -31,3 +31,45 @@ func ExtractDomain(website string) string {
 	s = strings.TrimSuffix(s, ".")
 	return s
 }
+
+// sharedWebsiteHosts are platforms many unrelated businesses use as their
+// "website" (a Facebook page, LINE OA, a marketplace shop, a free site
+// builder). Their host says nothing about which company it is, so it is
+// never used as a company's identity: two shops on facebook.com are not
+// duplicates. Subdomains match too (m.facebook.com, shop.wixsite.com).
+var sharedWebsiteHosts = []string{
+	"facebook.com", "fb.com", "fb.me", "instagram.com", "tiktok.com", "youtube.com", "youtu.be",
+	"x.com", "twitter.com", "linkedin.com", "line.me", "lin.ee", "linktr.ee",
+	"shopee.co.th", "shopee.com", "lazada.co.th", "lazada.com",
+	"wixsite.com", "wix.com", "blogspot.com", "wordpress.com", "sites.google.com",
+	"google.com", "goo.gl", "business.site", "linkin.bio", "bit.ly",
+}
+
+// IsSharedWebsiteHost reports whether domain (from ExtractDomain) is one of
+// sharedWebsiteHosts or a subdomain of one.
+func IsSharedWebsiteHost(domain string) bool {
+	for _, h := range sharedWebsiteHosts {
+		if domain == h || strings.HasSuffix(domain, "."+h) {
+			return true
+		}
+	}
+	return false
+}
+
+// CompanyDomain is the Company.Domain stored for a website: ExtractDomain,
+// blank for a shared host (IsSharedWebsiteHost), so the one-company-per-
+// domain rule and import/merge matching only ever apply to a company's own
+// domain.
+func CompanyDomain(website string) string {
+	d := ExtractDomain(website)
+	if IsSharedWebsiteHost(d) {
+		return ""
+	}
+	return d
+}
+
+// SharedWebsiteHosts returns a copy of the shared-host list (for clearing
+// Company.Domain on rows stored before the list existed).
+func SharedWebsiteHosts() []string {
+	return append([]string(nil), sharedWebsiteHosts...)
+}

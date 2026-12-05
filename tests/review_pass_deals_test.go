@@ -284,10 +284,11 @@ func TestLeadConvert_DealValidation(t *testing.T) {
 		resp, _ = convert(admin.ID, admin.Role, map[string]interface{}{"deal": map[string]interface{}{"expected_close_date": "soon"}})
 		assert.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 	})
-	t.Run("sales rep cannot assign to another rep", func(t *testing.T) {
+	t.Run("sales rep may assign the new deal to another rep", func(t *testing.T) {
 		resp, lead := convert(rep.ID, rep.Role, map[string]interface{}{"deal": map[string]interface{}{"assigned_to": other.ID}})
-		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
-		assert.Nil(t, dealFor(lead))
+		assert.Equal(t, http.StatusOK, resp.StatusCode)
+		require.NotNil(t, dealFor(lead))
+		assert.Equal(t, other.ID, *dealFor(lead).AssignedTo)
 	})
 	t.Run("missing company or contact is 404", func(t *testing.T) {
 		resp, _ := convert(admin.ID, admin.Role, map[string]interface{}{"company_id": 999999})

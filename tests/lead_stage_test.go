@@ -67,7 +67,7 @@ func TestLeadStages_Validation(t *testing.T) {
 		return doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/admin/lead-stages", body, admin.ID, admin.Role), nil).StatusCode
 	}
 	assert.Equal(t, http.StatusUnprocessableEntity, post(map[string]interface{}{"name": "Converted"}), "reserved for the Overview lane")
-	assert.Equal(t, http.StatusUnprocessableEntity, post(map[string]interface{}{"name": "A name way too long"}), "leads.status is varchar(16)")
+	assert.Equal(t, http.StatusUnprocessableEntity, post(map[string]interface{}{"name": "A status name far too long"}), "leads.status is varchar(25)")
 	assert.Equal(t, http.StatusUnprocessableEntity, post(map[string]interface{}{"name": "Contacted"}), "duplicate")
 	assert.Equal(t, http.StatusUnprocessableEntity, post(map[string]interface{}{"name": "Both", "is_qualified_stage": true, "is_parked_stage": true}), "one meaning per status")
 }
@@ -216,4 +216,19 @@ func TestLeadStages_DefaultStatus(t *testing.T) {
 
 	require.NoError(t, db.Model(&models.LeadStage{}).Where("name = ?", "Contacted").Update("is_active", false).Error)
 	assert.Equal(t, "Qualified", create(), "no plain status left: the first active one")
+}
+
+// Names up to 25 characters (2026-12-05; was 16) work end to end, on a Lead.
+func TestLeadStages_TwentyFiveCharacterName(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	name := "Waiting for customer call" // 25 characters
+	require.Len(t, []rune(name), 25)
+	restoreLeadStages(t, db, name)
+	resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/admin/lead-stages", map[string]interface{}{"name": name, "sort_order": 3}, admin.ID, admin.Role), nil)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	resp = doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/leads", map[string]interface{}{
+		"name": "Pat Doe", "source": "Website", "status": name,
+	}, admin.ID, admin.Role), nil)
+	assert.Equal(t, http.StatusCreated, resp.StatusCode)
 }

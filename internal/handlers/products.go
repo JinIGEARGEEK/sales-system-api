@@ -279,7 +279,7 @@ func applyRenewalFields(c *fiber.Ctx, record *models.CustomerProduct, renewalDat
 		if billingCycle == nil || *billingCycle == "" {
 			record.BillingCycle = nil
 		} else if !models.IsValidBillingCycle(*billingCycle) {
-			_ = utils.ValidationError(c, "billing_cycle is invalid", map[string][]string{"billing_cycle": {"must be monthly, yearly or one_time"}})
+			_ = utils.ValidationError(c, "billing_cycle is invalid", map[string][]string{"billing_cycle": {"must be monthly, quarterly, half_yearly, yearly or one_time"}})
 			return false
 		} else {
 			bc := *billingCycle
@@ -298,7 +298,7 @@ func applyRenewalFields(c *fiber.Ctx, record *models.CustomerProduct, renewalDat
 
 // AddForCompany godoc
 // @Summary Add/link a Product to a Company
-// @Description Manually adds a Customer-Product record (a Product linked to a Company as a customer), or changes its status, independent of a Deal. FR-CRM-065. source_deal_id, if given, must reference a Deal belonging to this Company. start_date defaults to now when omitted; end_date is optional (RFC 3339 or YYYY-MM-DD, 422 if unparseable); status defaults to "Interested". Optional renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle (monthly|yearly|one_time), price (>= 0) — renewal_date drives the customer_product_renewal notification rule.
+// @Description Manually adds a Customer-Product record (a Product linked to a Company as a customer), or changes its status, independent of a Deal. FR-CRM-065. source_deal_id, if given, must reference a Deal belonging to this Company. start_date defaults to now when omitted; end_date is optional (RFC 3339 or YYYY-MM-DD, 422 if unparseable); status defaults to "Interested". Optional renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle (monthly|quarterly|half_yearly|yearly|one_time), price (>= 0) — renewal_date drives the customer_product_renewal notification rule.
 // @Tags products
 // @Security BearerAuth
 // @Accept json

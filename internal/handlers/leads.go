@@ -243,9 +243,6 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	if form.Name == "" {
 		return utils.ValidationError(c, "name is required", map[string][]string{"name": {"required"}})
 	}
-	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a lead to another sales rep")
-	}
 	if !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active lead source", map[string][]string{"source": {"invalid"}})
 	}
@@ -302,6 +299,7 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&lead).Error; err != nil {
 		return utils.Internal(c, "Failed to create lead")
 	}
+	auditOwnerOnCreate(h.DB, "lead", lead.ID, lead.AssignedTo, middleware.CurrentUserID(c))
 	h.rescoreCompanies(lead.ID, lead.CompanyID)
 	webhooks.Emit(h.DB, models.EventLeadCreated, lead)
 	return utils.Created(c, lead)
@@ -482,17 +480,18 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if err := c.BodyParser(&form); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
-	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a lead to another sales rep")
-	}
 	// An unchanged source isn't re-validated, so a Lead converted from a
 	// Prospect (carrying a Prospect-only source like "Marketing Campaign")
 	// or one whose source was since deactivated stays editable.
 	if form.Source != lead.Source && !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active lead source", map[string][]string{"source": {"invalid"}})
 	}
-	if err := validateLeadStatus(c, h.DB, form.Status); err != nil {
-		return nil
+	// Same for an unchanged status: one an Admin deactivated since doesn't
+	// block editing the rest of the Lead.
+	if form.Status != lead.Status {
+		if err := validateLeadStatus(c, h.DB, form.Status); err != nil {
+			return nil
+		}
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
 		return nil
@@ -517,6 +516,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	// Captured before the mutation: the form resubmits the full Lead on
 	// every save, so this is how a real status change is told apart.
 	oldStatus := lead.Status
+	oldAssignee := lead.AssignedTo
 	oldCompanyID := lead.CompanyID
 	if form.Status == "" {
 		form.Status = lead.Status // omitted keeps the stored status, not ""
@@ -551,6 +551,9 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	// mirrors ProspectHandler.Update/DealHandler.Update's same treatment.
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&lead).Error; err != nil {
+			return err
+		}
+		if err := auditOwnerChange(tx, "lead", lead.ID, oldAssignee, lead.AssignedTo, middleware.CurrentUserID(c)); err != nil {
 			return err
 		}
 		return utils.LogStatusChangeActivity(tx, "Lead", oldStatus, lead.Status, lead.CompanyID, oldCompanyID, middleware.CurrentUserID(c))

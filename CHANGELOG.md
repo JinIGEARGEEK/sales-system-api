@@ -4,6 +4,26 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Operation role, more flexible rules
+
+- **Changed:** hand-offs. Whoever may edit a Deal, Lead, Prospect or Task may assign it to another user (or unassign it) on create and update, and a campaign run's tasks may go to any active sales user; this used to be Admin/Sales Manager only (`403`). Every owner change writes a `reassigned` audit row, including a record created for someone else; the campaign run's audit row now records `assigned_to`. Tests: `tests/assignee_validation_test.go`, `tests/tasks_bulk_test.go`, `tests/operation_role_test.go`.
+- **Changed:** catalog Products can be created, edited and deactivated by Admin, Sales Manager and Marketing (`models.ProductCatalogRoles`; was Admin only), on the staff and `/open` routes.
+- **Added:** `AppSettings.campaign_max_targets` (1 to 5000, default 200; AutoMigrate adds the column): `POST /campaigns/:id/tasks` is `422` (`targets: too_many`) above it.
+- **Changed:** Lead and Prospect status names may be up to 25 characters (were 16); `leads.status`/`prospects.status` are widened to `varchar(25)` at startup.
+- **Changed:** `POST /projects/:id/complete` no longer requires a `file`; the note is still required. Without a file, evidence from an earlier closure of the job is kept.
+
+- **Added:** role `Operation` (internal delivery staff). Like Production it may `PATCH` only a Project's `status`/`production_reference`, and it may close a job (`POST /projects/:id/complete`) and attach files, but only to a Project (`POST /attachments` with another `related_type` is `403`). Unlike Production it can be assigned a Task (`models.TaskAssigneeRoles`) and works its own Tasks. It can't own a Deal/Lead/Prospect (`422` on `assigned_to`) and has no pipeline access. Demo user `operation@igeargeek.com`. Tests: `tests/operation_role_test.go`, `tests/assignee_validation_test.go`.
+- **Added:** payment methods `promptpay` and `cheque`; customer-product billing cycles `quarterly` and `half_yearly`.
+- **Changed:** a website on a shared platform host (Facebook, LINE OA, Shopee/Lazada, Wix, Blogspot, Linktree...) no longer counts as the company's domain, so two companies with Facebook pages aren't duplicates (`409`) and import/merge don't match on it. Stored `domain` values on those hosts are cleared at startup.
+- **Changed:** contact phone accepts an extension and more than one number ("02-123-4567 ต่อ 101", "ext. 12", "02-xxx, 081-xxx"); still needs 6+ digits, max 40 characters.
+- **Fixed:** a record still holding an option an Admin has since deactivated can be edited again: an unchanged Lead status, Prospect source/status, Contact job title and Company size/revenue size are no longer re-checked against the active list (a changed one still is). Tests: `tests/retired_option_test.go`.
+- **Fixed:** the older quote PDF layout printed a fractional quantity (0.5) rounded; it now prints it as entered.
+
+## Unreleased — Close a job with evidence
+
+- **Added:** `POST /projects/:id/complete` (multipart `note` required, `file` optional): marks a Project Completed with a closing note and an evidence file, and records `completed_at`/`completed_by`. Open to the Sales roles, Production and Operation, so a team without Production users can close its own jobs. New Project columns `completion_note`, `completion_file_url`, `completion_file_name`, `completed_at`, `completed_by` (AutoMigrate adds them).
+- **Changed:** creating or `PATCH`ing a Project straight to `Completed` is now `422` (`fields.status: ["requires_completion_evidence"]`). Reopening (any other status) clears `completed_at`/`completed_by`; the last note and file stay. Projects already Completed are untouched. Swagger annotations added; `docs/swagger.*` not regenerated (swag isn't installed here). Tests: `tests/project_completion_test.go`.
+
 ## Unreleased — Edit activity notes
 
 - **Added:** `PUT /activities/:id` — the author (only) edits an activity's type, subject, notes and @mentions; the record it's on and its date stay. A newly @mentioned teammate is notified; one already mentioned isn't notified again. Activities now return `created_by_id` and `edited_at` (new column, `null` until edited; AutoMigrate adds it). Tests: `tests/activity_edit_test.go`.

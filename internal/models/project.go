@@ -34,6 +34,17 @@ type Project struct {
 	ExpectedStartDate    *time.Time `json:"expected_start_date"`
 	ProductionReference  *string    `json:"production_reference"`
 	Notes                string     `json:"notes"`
+	// Job closure (2026-12-05): a Project becomes Completed only through
+	// POST /projects/:id/complete, which needs a note and an evidence file
+	// (a signed delivery/acceptance document, handover photos, ...) from
+	// whoever did the work. Works whether the closer is Production or, in a
+	// team with no Production users, Sales. Reopening (any other status)
+	// clears CompletedAt/CompletedBy; the last note and file stay as history.
+	CompletionNote     string     `json:"completion_note"`
+	CompletionFileURL  *string    `json:"completion_file_url"`
+	CompletionFileName *string    `json:"completion_file_name"`
+	CompletedAt        *time.Time `json:"completed_at"`
+	CompletedBy        *uint      `json:"completed_by"`
 }
 
 func (Project) TableName() string { return "projects" }

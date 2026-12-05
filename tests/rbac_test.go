@@ -394,4 +394,18 @@ func TestRBAC_ProductCatalogWritesAdminOnly(t *testing.T) {
 		resp = doJSON(t, app, req, nil)
 		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	})
+
+	// 2026-12-05: Sales Manager and Marketing manage the catalog too;
+	// Operation (like Sales Rep and Production) doesn't.
+	for _, role := range []models.Role{models.RoleSalesManager, models.RoleMarketing, models.RoleOperation, models.RoleProduction} {
+		user := testutil.CreateUser(t, db, role)
+		req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/products", map[string]interface{}{
+			"name": "Package " + string(role), "category": "",
+		}, user.ID, user.Role)
+		want := http.StatusForbidden
+		if role == models.RoleSalesManager || role == models.RoleMarketing {
+			want = http.StatusCreated
+		}
+		assert.Equal(t, want, doJSON(t, app, req, nil).StatusCode, "%s create", role)
+	}
 }

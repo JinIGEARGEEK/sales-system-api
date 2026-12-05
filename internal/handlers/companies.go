@@ -257,6 +257,11 @@ func validateCompanyForm(c *fiber.Ctx, db *gorm.DB, form companyForm, current *m
 		_ = utils.ValidationError(c, "website is not a valid domain/URL", map[string][]string{"website": {"invalid"}})
 		return companyFormResult{}, utils.ErrHandled
 	}
+	// A Facebook page, LINE OA, marketplace shop... is many companies' host:
+	// stored blank so it is neither a duplicate nor a dedupe key.
+	if utils.IsSharedWebsiteHost(domain) {
+		domain = ""
+	}
 	branchCode, ok := normalizeFiveDigitCode(form.BranchCode)
 	if !ok {
 		_ = utils.ValidationError(c, "branch_code must be 5 digits", map[string][]string{"branch_code": {"invalid"}})
@@ -292,11 +297,13 @@ func validateCompanyForm(c *fiber.Ctx, db *gorm.DB, form companyForm, current *m
 		}
 	}
 	taxID := normalizeTaxIDField(form.TaxID)
-	if !utils.IsActiveCompanySize(db, form.Size) {
+	// An unchanged size/revenue size isn't re-checked on Update: one an
+	// Admin deactivated since doesn't block editing the rest of the Company.
+	if (current == nil || form.Size != current.Size) && !utils.IsActiveCompanySize(db, form.Size) {
 		_ = utils.ValidationError(c, "size is not a valid active company size", map[string][]string{"size": {"invalid"}})
 		return companyFormResult{}, utils.ErrHandled
 	}
-	if !utils.IsActiveRevenueSize(db, form.RevenueSize) {
+	if (current == nil || form.RevenueSize != current.RevenueSize) && !utils.IsActiveRevenueSize(db, form.RevenueSize) {
 		_ = utils.ValidationError(c, "revenue_size is not a valid active revenue size", map[string][]string{"revenue_size": {"invalid"}})
 		return companyFormResult{}, utils.ErrHandled
 	}

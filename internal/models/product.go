@@ -47,11 +47,14 @@ type BillingCycle string
 
 const (
 	BillingCycleMonthly BillingCycle = "monthly"
-	BillingCycleYearly  BillingCycle = "yearly"
-	BillingCycleOneTime BillingCycle = "one_time"
+	// Quarterly and half-yearly MA contracts (2026-12-05).
+	BillingCycleQuarterly  BillingCycle = "quarterly"
+	BillingCycleHalfYearly BillingCycle = "half_yearly"
+	BillingCycleYearly     BillingCycle = "yearly"
+	BillingCycleOneTime    BillingCycle = "one_time"
 )
 
-var ValidBillingCycles = []BillingCycle{BillingCycleMonthly, BillingCycleYearly, BillingCycleOneTime}
+var ValidBillingCycles = []BillingCycle{BillingCycleMonthly, BillingCycleQuarterly, BillingCycleHalfYearly, BillingCycleYearly, BillingCycleOneTime}
 
 // IsValidBillingCycle accepts "" (unset) plus each ValidBillingCycles value.
 func IsValidBillingCycle(b BillingCycle) bool {

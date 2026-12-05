@@ -94,7 +94,7 @@ func paymentsExportQuery(c *fiber.Ctx, db *gorm.DB) (*gorm.DB, error) {
 // @Param date_to query string false "paid_at on or before this day (YYYY-MM-DD, server-local, inclusive)"
 // @Param deal_id query int false "Only this Deal's payments"
 // @Param company_id query int false "Only payments on this Company's Deals"
-// @Param method query string false "cash, transfer, card or other"
+// @Param method query string false "cash, transfer, promptpay, cheque, card or other"
 // @Success 200 {file} file "CSV export"
 // @Failure 403 {object} map[string]interface{} "Not Admin/Sales Manager"
 // @Failure 422 {object} map[string]interface{} "Invalid date_from/date_to (or date_to before date_from), deal_id, company_id or method"

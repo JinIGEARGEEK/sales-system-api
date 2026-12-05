@@ -62,6 +62,10 @@ type AppSettings struct {
 	// Admins and Sales Managers (internal/notifier/weekly_digest.go). On by
 	// default; it only ever sends when SMTP is configured.
 	WeeklyDigestEnabled bool `gorm:"not null;default:true" json:"weekly_digest_enabled"`
+	// CampaignMaxTargets — the most people one campaign run may create tasks
+	// for (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to
+	// MaxCampaignTargetsLimit; 200 by default (2026-12-05; was fixed at 200).
+	CampaignMaxTargets int `gorm:"not null;default:200" json:"campaign_max_targets"`
 	// LastWeeklyDigestAt — when the digest last went out; server-set only,
 	// so a restart mid-Monday can't send the same week twice.
 	LastWeeklyDigestAt *time.Time `json:"last_weekly_digest_at"`
@@ -107,6 +111,10 @@ type CompanyProfile struct {
 
 func (AppSettings) TableName() string { return "app_settings" }
 
+// MaxCampaignTargetsLimit caps AppSettings.CampaignMaxTargets: one run
+// creates one task per target in a single transaction.
+const MaxCampaignTargetsLimit = 5000
+
 // DefaultAppSettings is the seed row inserted on first run if app_settings is
 // empty — mirrors DefaultPipelineStages/DefaultLeadSourceOptions.
 var DefaultAppSettings = AppSettings{
@@ -114,6 +122,7 @@ var DefaultAppSettings = AppSettings{
 	QuarterlySalesTarget:           3000000,
 	AnnualRevenueGoal:              12000000,
 	LeadScoringMqlThreshold:        50,
+	CampaignMaxTargets:             200,
 	LeadScoreFitWeight:             40,
 	LeadScoreBehaviorWeight:        35,
 	LeadScoreIntentWeight:          15,

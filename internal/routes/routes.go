@@ -67,7 +67,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	campaignH := handlers.NewCampaignHandler(db)
 	contractH := handlers.NewContractHandler(db, storage)
 	productH := handlers.NewProductHandler(db)
-	projectH := handlers.NewProjectHandler(db)
+	projectH := handlers.NewProjectHandler(db, storage)
 	exportH := handlers.NewExportHandler(db)
 	reportH := handlers.NewReportHandler(db)
 	auditLogH := handlers.NewAuditLogHandler(db)
@@ -239,8 +239,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// managerRoles (Admin/Sales Manager) — also declared here for the Open
 	// API's /reports, which carry the staff reports' gate.
 	managerRoles := middleware.RequireRoles(models.RoleAdmin, models.RoleSalesManager)
-	// adminOnly — declared here too so /open product writes carry the staff
-	// /products routes' Admin gate.
+	// catalogRoles (Admin/Sales Manager/Marketing): catalog Product writes,
+	// staff and /open alike.
+	catalogRoles := middleware.RequireRoles(models.ProductCatalogRoles...)
 	adminOnly := middleware.RequireRoles(models.RoleAdmin)
 
 	// Official-registry lookups/refreshes (staff and /open alike) each cost a
@@ -299,11 +300,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// the staff-facing /products routes use, same as Company/Contact above.
 	openProducts := open.Group("/products")
 	openProducts.Get("/", scope(models.ScopeProductsRead), productH.List)
-	// Writes are Admin-only, as on the staff routes: products:write alone
-	// doesn't let a non-Admin's key edit the catalogue.
-	openProducts.Post("/", adminOnly, scope(models.ScopeProductsWrite), idempotency, productH.Create)
+	// Writes carry the staff routes' catalogRoles gate: products:write alone
+	// doesn't let a Sales Rep's key edit the catalogue.
+	openProducts.Post("/", catalogRoles, scope(models.ScopeProductsWrite), idempotency, productH.Create)
 	openProducts.Get("/:id", scope(models.ScopeProductsRead), productH.Get)
-	openProducts.Patch("/:id", adminOnly, scope(models.ScopeProductsWrite), productH.Update)
+	openProducts.Patch("/:id", catalogRoles, scope(models.ScopeProductsWrite), productH.Update)
 
 	// Customer-Product link status (delivery/installation progress) — same
 	// salesPipelineRoles gate as the staff route.
@@ -553,7 +554,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// (mirrors Activity's CanWrite pattern).
 	attachments := authed.Group("/attachments")
 	attachments.Get("/", attachmentH.List)
-	attachments.Post("/", salesPipelineRoles, attachmentH.Create)
+	// Operation only onto a Project (checked in Create).
+	attachments.Post("/", middleware.RequireRoles(models.AttachmentUploadRoles...), attachmentH.Create)
 	attachments.Delete("/:id", attachmentH.Delete)
 
 	// Tags — shared taxonomy used across Companies/Deals/Contacts; List stays
@@ -621,14 +623,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	campaigns.Post("/:id/tasks", campaignH.BulkCreateTasks)
 	campaigns.Get("/:id/progress", campaignH.Progress)
 
-	// Products — spec §8.2: catalog writes are Admin only. List is open to
-	// every role, since Deal/Quote line-item forms need the catalog.
+	// Products: catalog writes are Admin/Sales Manager/Marketing
+	// (models.ProductCatalogRoles; Admin only until 2026-12-05). List is open
+	// to every role, since Deal/Quote line-item forms need the catalog.
 	products := authed.Group("/products")
 	products.Get("/", productH.List)
-	products.Post("/", adminOnly, productH.Create)
+	products.Post("/", catalogRoles, productH.Create)
 	products.Get("/export", managerRoles, exportH.Products)
-	products.Patch("/:id", adminOnly, productH.Update)
-	products.Patch("/:id/deactivate", adminOnly, productH.Deactivate)
+	products.Patch("/:id", catalogRoles, productH.Update)
+	products.Patch("/:id/deactivate", catalogRoles, productH.Deactivate)
 
 	// Customer-Product link — salesPipelineRoles, same as AddForCompany.
 	authed.Patch("/customer-products/:id", salesPipelineRoles, productH.UpdateCustomerProduct)
@@ -637,6 +640,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/projects", projectH.List)
 	authed.Get("/projects/export", managerRoles, exportH.Projects)
 	authed.Patch("/projects/:id", projectH.Update)
+	// Closing a job (note + evidence): Sales roles and Production.
+	authed.Post("/projects/:id/complete", middleware.RequireRoles(models.ProjectCloseRoles...), projectH.Complete)
 
 	// Reports — Sales Manager/Admin only.
 	reports := authed.Group("/reports", managerRoles)

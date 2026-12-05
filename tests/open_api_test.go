@@ -525,8 +525,9 @@ func TestOpenAPI_ProductCreateGetUpdateList(t *testing.T) {
 }
 
 // TestOpenAPI_ProductWritesNeedAdminOwner: products:write alone doesn't let
-// a non-Admin's key change the catalogue — the staff /products writes are
-// Admin-only, and a scope never grants more than the owner's role.
+// a key change the catalogue unless its owner may (the staff /products
+// writes' ProductCatalogRoles), since a scope never grants more than the
+// owner's role.
 func TestOpenAPI_ProductWritesNeedAdminOwner(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -535,7 +536,7 @@ func TestOpenAPI_ProductWritesNeedAdminOwner(t *testing.T) {
 	require.NoError(t, db.Create(&product).Error)
 	body := map[string]interface{}{"name": "Changed", "category": "Software", "price": 1.0}
 
-	for _, role := range []models.Role{models.RoleSalesManager, models.RoleSalesRep, models.RoleMarketing, models.RoleProduction} {
+	for _, role := range []models.Role{models.RoleSalesRep, models.RoleProduction, models.RoleOperation} {
 		owner := testutil.CreateUser(t, db, role)
 		key := createAPIKey(t, app, admin.ID, owner.ID) // legacy scopes: includes products:write
 		resp := doJSON(t, app, openRequest(t, http.MethodPost, "/api/v1/open/products", body, key), nil)
