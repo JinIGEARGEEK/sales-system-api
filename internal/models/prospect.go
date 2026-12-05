@@ -35,6 +35,8 @@ type ProspectSource string
 type Prospect struct {
 	AuditedModel
 	ConsentFields
+	// AdAttribution: the ad campaign / UTM tags it came from (ad_campaign.go).
+	AdAttribution
 	Name      string `gorm:"not null" json:"name"`
 	CompanyID *uint  `gorm:"index" json:"company_id,omitempty"`
 	Email     string `json:"email"`

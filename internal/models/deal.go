@@ -140,6 +140,8 @@ func StageDefaultForecastCategory(stage DealStage) ForecastCategory {
 // Delete/bulk-archive is recoverable via trash/restore instead of permanent.
 type Deal struct {
 	AuditedModel
+	// AdAttribution: the ad campaign / UTM tags it came from (ad_campaign.go).
+	AdAttribution
 	CompanyID         uint           `gorm:"not null;index" json:"company_id"`
 	ContactID         uint           `gorm:"not null;index" json:"contact_id"`
 	Title             string         `gorm:"not null" json:"title"`

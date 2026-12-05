@@ -98,6 +98,8 @@ type prospectForm struct {
 	Tags             []string             `json:"tags"`
 	BusinessUnit     *models.BusinessUnit `json:"business_unit"`
 	BusinessUnitItem *string              `json:"business_unit_item"`
+	// Ad attribution (optional; omitted keeps it on update).
+	attributionForm
 }
 
 // Create godoc
@@ -145,6 +147,10 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, nil, true, models.AdAttribution{})
+	if err != nil {
+		return nil
+	}
 	if err := rejectDuplicate(c, h.DB, &models.Prospect{}, "prospect", form.Email, form.Phone); err != nil {
 		return nil
 	}
@@ -154,6 +160,7 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 		Source: form.Source, Status: form.Status, Notes: form.Notes, AssignedTo: form.AssignedTo,
 		Tags:         pq.StringArray(form.Tags),
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
+		AdAttribution: attribution,
 	}
 	if prospect.Status == "" {
 		prospect.Status = utils.DefaultProspectStage(h.DB)
@@ -237,6 +244,12 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	// Omitted attribution keys keep the stored values.
+	keys, _ := bodyKeys(c)
+	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, keys, false, prospect.AdAttribution)
+	if err != nil {
+		return nil
+	}
 	// Only a changed owner is checked — see LeadHandler.Update.
 	if !utils.UintPtrEqual(form.AssignedTo, prospect.AssignedTo) {
 		if err := validateAssignee(h.DB, form.AssignedTo); err != nil {
@@ -261,6 +274,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if bodyHas(c, "line_id") {
 		prospect.LineID = lineID
 	}
+	prospect.AdAttribution = attribution
 	if oldStatus != prospect.Status {
 		prospect.MarkStageEntered(string(oldStatus))
 		// No drag geometry on the edit form — append to the new lane's end.
@@ -473,6 +487,9 @@ type prospectConvertRequest struct {
 	ContactID   *uint  `json:"contact_id"`
 	Lead        struct {
 		AssignedTo *uint `json:"assigned_to"`
+		// Ad attribution for the new Lead; each omitted key is copied from
+		// the Potential Customer.
+		attributionForm
 	} `json:"lead"`
 }
 
@@ -510,12 +527,16 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
+	attribution, err := resolveAttribution(c, h.DB, req.Lead.attributionForm, nestedBodyKeys(c, "lead"), false, prospect.AdAttribution)
+	if err != nil {
+		return nil
+	}
 
 	var company models.Company
 	var contact models.Contact
 	var lead models.Lead
 
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		// Locked re-read + re-check — see LeadHandler.Convert.
 		if err := lockForConvert(tx, &prospect, prospect.ID); err != nil {
 			return err
@@ -553,6 +574,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			// Lead→Deal's Convert, which lets the frontend form override
 			// them), so the Prospect's own tag just passes straight through.
 			BusinessUnit: prospect.BusinessUnit, BusinessUnitItem: prospect.BusinessUnitItem,
+			AdAttribution: attribution,
 		}
 		if lead.AssignedTo == nil {
 			lead.AssignedTo = prospect.AssignedTo

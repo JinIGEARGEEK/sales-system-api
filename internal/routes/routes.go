@@ -65,6 +65,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	paymentInstallmentH := handlers.NewPaymentInstallmentHandler(db)
 	taskH := handlers.NewTaskHandler(db)
 	campaignH := handlers.NewCampaignHandler(db)
+	adCampaignH := handlers.NewAdCampaignHandler(db)
 	contractH := handlers.NewContractHandler(db, storage)
 	productH := handlers.NewProductHandler(db)
 	projectH := handlers.NewProjectHandler(db, storage)
@@ -623,6 +624,22 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	campaigns.Post("/:id/tasks", campaignH.BulkCreateTasks)
 	campaigns.Get("/:id/progress", campaignH.Progress)
 
+	// Ad campaigns (paid ads) and their monthly spend: read by the Sales
+	// roles (record forms pick one), written by Admin/Sales Manager/
+	// Marketing. Production/Operation: neither. Not on the Open API.
+	adCampaignRead := middleware.RequireRoles(models.AdCampaignReadRoles...)
+	adCampaignWrite := middleware.RequireRoles(models.AdCampaignWriteRoles...)
+	adCampaigns := authed.Group("/ad-campaigns")
+	adCampaigns.Get("/", adCampaignRead, adCampaignH.List)
+	adCampaigns.Post("/", adCampaignWrite, adCampaignH.Create)
+	// Static route before "/:id".
+	adCampaigns.Post("/spend/import", adCampaignWrite, adCampaignH.ImportSpend)
+	adCampaigns.Get("/:id", adCampaignRead, adCampaignH.Get)
+	adCampaigns.Put("/:id", adCampaignWrite, adCampaignH.Update)
+	adCampaigns.Delete("/:id", adCampaignWrite, adCampaignH.Delete)
+	adCampaigns.Put("/:id/spend", adCampaignWrite, adCampaignH.UpsertSpend)
+	adCampaigns.Delete("/:id/spend/:month", adCampaignWrite, adCampaignH.DeleteSpend)
+
 	// Products: catalog writes are Admin/Sales Manager/Marketing
 	// (models.ProductCatalogRoles; Admin only until 2026-12-05). List is open
 	// to every role, since Deal/Quote line-item forms need the catalog.
@@ -642,6 +659,22 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Patch("/projects/:id", projectH.Update)
 	// Closing a job (note + evidence): Sales roles and Production.
 	authed.Post("/projects/:id/complete", middleware.RequireRoles(models.ProjectCloseRoles...), projectH.Complete)
+
+	// Ad performance — Admin/Sales Manager/Marketing. Registered before the
+	// managerRoles /reports group: that group's gate is prefix middleware
+	// and would 403 Marketing otherwise.
+	adReportRoles := middleware.RequireRoles(models.AdReportRoles...)
+	// Marketing's own funnel report — deliberately NOT under the `reports`
+	// group below (Sales Manager/Admin only): Marketing has no access to any
+	// Deal/Lead-derived report, but does need visibility into its own
+	// Prospect-source conversion, the one funnel it actually owns. Sales Rep
+	// is included too: the same salesPipelineRoles as /prospects. Registered
+	// BEFORE that group: its managerRoles middleware covers every /reports/*
+	// path registered after it, which 403'd Marketing here until 2026-12-05.
+	authed.Get("/reports/prospect-source-conversion", salesPipelineRoles, reportH.ProspectSourceConversion)
+	authed.Get("/reports/prospect-source-conversion/export", salesPipelineRoles, reportH.ProspectSourceConversionExport)
+	authed.Get("/reports/ad-performance", adReportRoles, reportH.AdPerformance)
+	authed.Get("/reports/ad-performance/export", adReportRoles, reportH.AdPerformanceExport)
 
 	// Reports — Sales Manager/Admin only.
 	reports := authed.Group("/reports", managerRoles)
@@ -666,15 +699,6 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	reports.Get("/projects-at-risk", reportH.ProjectsAtRisk)
 	reports.Get("/projects-at-risk/export", reportH.ProjectsAtRiskExport)
 	reports.Get("/sales-cycle", reportH.SalesCycle)
-
-	// Marketing's own funnel report — deliberately NOT under the `reports`
-	// group above (Sales Manager/Admin only): Marketing has no access to any
-	// Deal/Lead-derived report, but does need visibility into its own
-	// Prospect-source conversion, the one funnel it actually owns. Sales Rep
-	// is included too: the same salesPipelineRoles as /prospects.
-	prospectReports := authed.Group("/reports", salesPipelineRoles)
-	prospectReports.Get("/prospect-source-conversion", reportH.ProspectSourceConversion)
-	prospectReports.Get("/prospect-source-conversion/export", reportH.ProspectSourceConversionExport)
 
 	// Audit log — read-only (NFR-007). Full/unrestricted browsing (any
 	// entity_type, actor_id, date range) stays Admin-only; List itself

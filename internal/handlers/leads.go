@@ -140,6 +140,8 @@ type leadForm struct {
 	Location         *string `json:"location"`
 	BudgetIdentified *bool   `json:"budget_identified"`
 	SalesReady       *bool   `json:"sales_ready"`
+	// Ad attribution (optional; omitted keeps it on update).
+	attributionForm
 }
 
 // applyScoringInputs copies the optional scoring fields present in the form.
@@ -282,11 +284,16 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, nil, true, models.AdAttribution{})
+	if err != nil {
+		return nil
+	}
 	lead := models.Lead{
 		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone, LineID: lineID,
 		Source: form.Source, Status: form.Status, Notes: form.Notes, AssignedTo: form.AssignedTo,
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
 		ReferredByType: form.ReferredByType, ReferredByID: form.ReferredByID,
+		AdAttribution: attribution,
 	}
 	if lead.Status == "" {
 		lead.Status = utils.DefaultLeadStage(h.DB)
@@ -526,6 +533,13 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	// Omitted attribution keys keep the stored values.
+	keys, _ := bodyKeys(c)
+	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, keys, false, lead.AdAttribution)
+	if err != nil {
+		return nil
+	}
+	lead.AdAttribution = attribution
 	lead.Name, lead.CompanyID, lead.Email, lead.Phone = form.Name, form.CompanyID, form.Email, form.Phone
 	if bodyHas(c, "line_id") {
 		lead.LineID = lineID
@@ -828,6 +842,11 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	// The Lead's ad attribution carries over; a key sent in `deal` wins.
+	attribution, err := resolveAttribution(c, h.DB, req.Deal.attributionForm, nestedBodyKeys(c, "deal"), false, lead.AdAttribution)
+	if err != nil {
+		return nil
+	}
 
 	var company models.Company
 	var contact models.Contact
@@ -864,6 +883,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 			AssignedTo: form.AssignedTo, Channel: form.Channel,
 			BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
 			LeadID: &lead.ID, CustomFields: customFields,
+			AdAttribution: attribution,
 		}
 		if deal.Title == "" {
 			deal.Title = lead.Name

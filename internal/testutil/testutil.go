@@ -102,6 +102,8 @@ var tables = []string{
 	// (entity, key) is uniqueIndex'd, and a test's required definition
 	// would make every later test's Deal/Company/Contact create 422.
 	"custom_field_definitions",
+	"ad_spends",
+	"ad_campaigns",
 }
 
 var (
