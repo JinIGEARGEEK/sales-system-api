@@ -183,6 +183,8 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.WebhookSubscription{},
 		&models.WebhookDelivery{},
 		&models.CustomFieldDefinition{},
+		&models.AdCampaign{},
+		&models.AdSpend{},
 	); err != nil {
 		return err
 	}
@@ -227,6 +229,11 @@ func AutoMigrate(db *gorm.DB) error {
 	}
 	if err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_companies_industry_lower ON companies (LOWER(industry))`).Error; err != nil {
 		return fmt.Errorf("create companies industry lower index: %w", err)
+	}
+	// An Ad campaign's utm_campaign is unique case-insensitively among live
+	// campaigns (the handler answers 409 first; this backs it up).
+	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_campaigns_utm_campaign_unique ON ad_campaigns (LOWER(TRIM(utm_campaign))) WHERE deleted_at IS NULL AND utm_campaign <> ''`).Error; err != nil {
+		return fmt.Errorf("create ad_campaigns utm_campaign unique index: %w", err)
 	}
 
 	// Lead.CompanyID (FK) replaces the old free-text CompanyName column —

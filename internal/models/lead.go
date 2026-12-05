@@ -38,6 +38,8 @@ const (
 type Lead struct {
 	AuditedModel
 	ConsentFields
+	// AdAttribution: the ad campaign / UTM tags it came from (ad_campaign.go).
+	AdAttribution
 	Name string `gorm:"not null" json:"name"`
 	// CompanyID is a real FK to Company, as on Deal/Contact, but nullable:
 	// a Lead can exist before a company is picked. See

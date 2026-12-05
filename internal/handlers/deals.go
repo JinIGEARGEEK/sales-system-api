@@ -73,6 +73,9 @@ type dealFields struct {
 	BusinessUnitItem  *string              `json:"business_unit_item"`
 	// LostReason is required once stage or status is Lost.
 	LostReason *models.LostReason `json:"lost_reason"`
+	// Ad attribution (optional; omitted keeps it on update, and on Lead
+	// Convert copies the Lead's).
+	attributionForm
 }
 
 type dealForm struct {
@@ -315,6 +318,10 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, nil, true, models.AdAttribution{})
+	if err != nil {
+		return nil
+	}
 
 	deal := models.Deal{
 		CompanyID: form.CompanyID, ContactID: form.ContactID, Title: form.Title, Value: form.Value,
@@ -324,6 +331,7 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 		Probability: form.Probability, LostReason: form.LostReason,
 		ForecastCategory: form.ForecastCategory,
 		CustomFields:     customFields,
+		AdAttribution:    attribution,
 	}
 	// The default stage is never Won/Lost, matching an empty stage's flags.
 	if deal.Stage == "" {
@@ -465,6 +473,12 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	// Omitted attribution keys keep the stored values.
+	keys, _ := bodyKeys(c)
+	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, keys, false, deal.AdAttribution)
+	if err != nil {
+		return nil
+	}
 	unwinReason, forcedUnwin, err := guardLeavingWon(c, h.DB, &deal, status == models.DealStatusWon)
 	if err != nil {
 		return nil
@@ -489,6 +503,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	deal.Probability, deal.LostReason = form.Probability, form.LostReason
 	deal.ForecastCategory = form.ForecastCategory
 	deal.CustomFields = customFields
+	deal.AdAttribution = attribution
 	if clearLostReason {
 		deal.LostReason = nil
 	}

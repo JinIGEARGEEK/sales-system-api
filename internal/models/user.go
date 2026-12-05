@@ -49,6 +49,15 @@ var ProjectFieldLimitedRoles = []Role{RoleProduction, RoleOperation}
 // Admin only): not Sales Rep, Operation or Production.
 var ProductCatalogRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
 
+// AdCampaignReadRoles may list and read Ad campaigns (record forms' pickers
+// need them); AdCampaignWriteRoles may create/edit/delete them and record or
+// import their spend (2026-12-05). Production/Operation have neither.
+var AdCampaignReadRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing}
+var AdCampaignWriteRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
+
+// AdReportRoles may read the ad performance report.
+var AdReportRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
+
 var ProjectCloseRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleProduction, RoleOperation}
 
 // TaskAssigneeRoles may be assigned a Task: the Sales roles plus Operation
