@@ -8,6 +8,399 @@
     },
     "basePath": "/api/v1",
     "paths": {
+        "/ad-campaigns": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every live ad campaign, unpaginated: active first, then newest start_date, then newest created. Each row carries total_spend (sum of its monthly spend). Filters: platform, status, search (name or utm_campaign, case-insensitive).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "List ad campaigns (Admin/Sales Rep/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "facebook, google, tiktok, line, linkedin or other",
+                        "name": "platform",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "active or ended",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search name / utm_campaign",
+                        "name": "search",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "name (required, ≤255), platform (facebook/google/tiktok/line/linkedin/other), utm_campaign (optional, ≤255, unique case-insensitively among live campaigns: 409 with fields.utm_campaign [\"duplicate\"] and duplicate_of), start_date/end_date (YYYY-MM-DD; end_date before start_date is 422), budget (≥0, satang-rounded), status (active (default) or ended), notes. Audited (ad_campaign/created).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Create an ad campaign (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Ad campaign fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.adCampaignForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign"
+                        }
+                    },
+                    "409": {
+                        "description": "utm_campaign already used by another campaign",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/ad-campaigns/spend/import": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {rows: [{campaign, date, amount}]} (1 to 5000 rows). campaign matches a live ad campaign by utm_campaign, then by name (case-insensitive, trimmed; a name shared by several campaigns matches none). date is YYYY-MM, YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows are summed per (campaign, month) and each sum replaces that month's amount, so re-importing the same export is idempotent. All in one transaction. Returns months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign | invalid_date | invalid_amount}].",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Import ad spend from a platform export (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Rows to import",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.adSpendImportForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.adSpendImportResult"
+                        }
+                    },
+                    "422": {
+                        "description": "rows missing or more than 5000",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/ad-campaigns/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The campaign plus spend (its AdSpend rows, newest month first) and total_spend.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Get an ad campaign with its monthly spend (Admin/Sales Rep/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Ad campaign ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign"
+                        }
+                    },
+                    "404": {
+                        "description": "Ad campaign not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Full update with Create's body and rules (an omitted status keeps the stored one). Records attributed to the campaign keep their link. Audited (ad_campaign/updated).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Update an ad campaign (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Ad campaign ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Ad campaign fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.adCampaignForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign"
+                        }
+                    },
+                    "404": {
+                        "description": "Ad campaign not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "utm_campaign already used by another campaign",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Soft delete. Prospects/Leads/Deals keep their ad_campaign_id; the campaign leaves the list, pickers and the ad performance report. Audited (ad_campaign/deleted).",
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Delete an ad campaign (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Ad campaign ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Ad campaign not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/ad-campaigns/{id}/spend": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {month: 'YYYY-MM', amount: number ≥ 0 (satang-rounded)}. Sets that month's amount (creates or replaces it). Returns the campaign with spend and total_spend. Audited (ad_campaign/spend_updated).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Set an ad campaign's spend for a month (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Ad campaign ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Month and amount",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.adSpendForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign"
+                        }
+                    },
+                    "404": {
+                        "description": "Ad campaign not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "month not YYYY-MM, or amount missing/negative",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/ad-campaigns/{id}/spend/{month}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes that month's row (no row is fine). Audited (ad_campaign/spend_deleted) when a row existed.",
+                "tags": [
+                    "ad-campaigns"
+                ],
+                "summary": "Remove an ad campaign's spend for a month (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Ad campaign ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM",
+                        "name": "month",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Ad campaign not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "month not YYYY-MM",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/admin/api-keys": {
             "get": {
                 "security": [
@@ -12816,6 +13209,110 @@
                 }
             }
         },
+        "/reports/ad-performance": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Per live ad campaign (platform filter optional), in the date window: spend (monthly spend of every month the window touches; all months without a window), leads (Potential Customers created with the campaign + Leads created with it that did not come from a Potential Customer conversion), qualified_leads (of those, reached the Qualified Lead stage or converted to a Deal; a Potential Customer counts through the Lead it became), deals (Deals with the campaign created in the window), won_deals, won_value (pre-VAT), cost_per_lead, cost_per_won_deal and roas (won_value / spend), null when the divisor is 0. Every campaign is listed, zeros included, by spend desc then name; totals add the rows up. Money is satang-rounded. date_from/date_to are YYYY-MM-DD, inclusive; malformed or reversed → 422.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "summary": "Ad performance report (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Inclusive lower bound (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inclusive upper bound (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "facebook, google, tiktok, line, linkedin or other",
+                        "name": "platform",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.adPerformanceReport"
+                        }
+                    },
+                    "422": {
+                        "description": "Malformed or reversed date range",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/ad-performance/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "CSV download of GET /reports/ad-performance (same params), one line per campaign plus a Total line. Null cost/ROAS figures are blank.",
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "summary": "Export the ad performance report as CSV (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Inclusive lower bound (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inclusive upper bound (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Platform filter",
+                        "name": "platform",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "CSV export",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "422": {
+                        "description": "Malformed or reversed date range",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/reports/contracts-stuck": {
             "get": {
                 "security": [
@@ -14893,6 +15390,116 @@
                 "ActivityTypeNote"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.AdCampaign": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "platform": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform"
+                },
+                "spend": {
+                    "description": "Spend is filled only on GET /ad-campaigns/:id (and the spend writes'\nresponses), newest month first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdSpend"
+                    }
+                },
+                "start_date": {
+                    "description": "StartDate/EndDate are date-only 'YYYY-MM-DD' strings end to end.",
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus"
+                },
+                "total_spend": {
+                    "description": "TotalSpend is the sum of the campaign's AdSpend rows; computed, never\nstored.",
+                    "type": "number"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "utm_campaign": {
+                    "description": "UTMCampaign is the utm_campaign value the campaign's ad links carry\n(\"\" = none). Unique case-insensitively among non-deleted campaigns\n(handler check plus idx_ad_campaigns_utm_campaign_unique); records\narriving with it are linked automatically.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus": {
+            "type": "string",
+            "enum": [
+                "active",
+                "ended"
+            ],
+            "x-enum-varnames": [
+                "AdCampaignStatusActive",
+                "AdCampaignStatusEnded"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.AdPlatform": {
+            "type": "string",
+            "enum": [
+                "facebook",
+                "google",
+                "tiktok",
+                "line",
+                "linkedin",
+                "other"
+            ],
+            "x-enum-varnames": [
+                "AdPlatformFacebook",
+                "AdPlatformGoogle",
+                "AdPlatformTikTok",
+                "AdPlatformLine",
+                "AdPlatformLinkedIn",
+                "AdPlatformOther"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.AdSpend": {
+            "type": "object",
+            "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "month": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.AppSettings": {
             "type": "object",
             "properties": {
@@ -15722,6 +16329,9 @@
         "github_com_igeargeek_sales-system-api_internal_models.Deal": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -15733,6 +16343,10 @@
                 },
                 "channel": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource"
+                },
+                "click_id": {
+                    "description": "ClickID is the ad click's gclid / fbclid / ...",
+                    "type": "string"
                 },
                 "company_id": {
                     "type": "integer"
@@ -15822,6 +16436,21 @@
                 },
                 "updated_by": {
                     "type": "integer"
+                },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
                 },
                 "value": {
                     "type": "number"
@@ -15978,6 +16607,9 @@
         "github_com_igeargeek_sales-system-api_internal_models.Lead": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -15996,6 +16628,10 @@
                     "type": "string"
                 },
                 "classification": {
+                    "type": "string"
+                },
+                "click_id": {
+                    "description": "ClickID is the ad click's gclid / fbclid / ...",
                     "type": "string"
                 },
                 "company_id": {
@@ -16136,6 +16772,21 @@
                 },
                 "updated_by": {
                     "type": "integer"
+                },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
                 }
             }
         },
@@ -16825,6 +17476,9 @@
         "github_com_igeargeek_sales-system-api_internal_models.Prospect": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -16837,6 +17491,10 @@
                     ]
                 },
                 "business_unit_item": {
+                    "type": "string"
+                },
+                "click_id": {
+                    "description": "ClickID is the ad click's gclid / fbclid / ...",
                     "type": "string"
                 },
                 "company_id": {
@@ -16919,6 +17577,21 @@
                 },
                 "updated_by": {
                     "type": "integer"
+                },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
                 }
             }
         },
@@ -17591,6 +18264,200 @@
                 }
             }
         },
+        "internal_handlers.adCampaignForm": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "type": "number"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "platform": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus"
+                },
+                "utm_campaign": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.adPerformanceCounts": {
+            "type": "object",
+            "properties": {
+                "cost_per_lead": {
+                    "description": "Derived: null when the divisor is 0.",
+                    "type": "number"
+                },
+                "cost_per_won_deal": {
+                    "type": "number"
+                },
+                "deals": {
+                    "type": "integer"
+                },
+                "leads": {
+                    "type": "integer"
+                },
+                "qualified_leads": {
+                    "type": "integer"
+                },
+                "roas": {
+                    "type": "number"
+                },
+                "spend": {
+                    "type": "number"
+                },
+                "won_deals": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.adPerformanceReport": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.adPerformanceRow"
+                    }
+                },
+                "totals": {
+                    "$ref": "#/definitions/internal_handlers.adPerformanceCounts"
+                }
+            }
+        },
+        "internal_handlers.adPerformanceRow": {
+            "type": "object",
+            "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
+                "cost_per_lead": {
+                    "description": "Derived: null when the divisor is 0.",
+                    "type": "number"
+                },
+                "cost_per_won_deal": {
+                    "type": "number"
+                },
+                "deals": {
+                    "type": "integer"
+                },
+                "leads": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "platform": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform"
+                },
+                "qualified_leads": {
+                    "type": "integer"
+                },
+                "roas": {
+                    "type": "number"
+                },
+                "spend": {
+                    "type": "number"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus"
+                },
+                "won_deals": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.adSpendForm": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "month": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.adSpendImportForm": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.adSpendImportRow"
+                    }
+                }
+            }
+        },
+        "internal_handlers.adSpendImportResult": {
+            "type": "object",
+            "properties": {
+                "months_updated": {
+                    "type": "integer"
+                },
+                "rows_used": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.adSpendImportSkip"
+                    }
+                }
+            }
+        },
+        "internal_handlers.adSpendImportRow": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "campaign": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "date": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "internal_handlers.adSpendImportSkip": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                },
+                "row": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_handlers.apiKeyForm": {
             "type": "object",
             "properties": {
@@ -18025,6 +18892,9 @@
         "internal_handlers.dealDetail": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -18036,6 +18906,10 @@
                 },
                 "channel": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource"
+                },
+                "click_id": {
+                    "description": "ClickID is the ad click's gclid / fbclid / ...",
+                    "type": "string"
                 },
                 "company_id": {
                     "type": "integer"
@@ -18126,6 +19000,21 @@
                 "updated_by": {
                     "type": "integer"
                 },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
+                },
                 "value": {
                     "type": "number"
                 },
@@ -18145,6 +19034,9 @@
         "internal_handlers.dealFields": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -18156,6 +19048,9 @@
                 },
                 "channel": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource"
+                },
+                "click_id": {
+                    "type": "string"
                 },
                 "expected_close_date": {
                     "type": "string"
@@ -18174,6 +19069,21 @@
                 "title": {
                     "type": "string"
                 },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
+                },
                 "value": {
                     "type": "number"
                 }
@@ -18182,6 +19092,9 @@
         "internal_handlers.dealForm": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -18193,6 +19106,9 @@
                 },
                 "channel": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource"
+                },
+                "click_id": {
+                    "type": "string"
                 },
                 "company_id": {
                     "type": "integer"
@@ -18224,6 +19140,21 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStatus"
                 },
                 "title": {
+                    "type": "string"
+                },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
                     "type": "string"
                 },
                 "value": {
@@ -18405,6 +19336,9 @@
         "internal_handlers.leadForm": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -18424,6 +19358,9 @@
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadClassification"
                         }
                     ]
+                },
+                "click_id": {
+                    "type": "string"
                 },
                 "company_id": {
                     "type": "integer"
@@ -18468,6 +19405,21 @@
                 },
                 "status": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus"
+                },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
                 }
             }
         },
@@ -19162,8 +20114,29 @@
                 "lead": {
                     "type": "object",
                     "properties": {
+                        "ad_campaign_id": {
+                            "type": "integer"
+                        },
                         "assigned_to": {
                             "type": "integer"
+                        },
+                        "click_id": {
+                            "type": "string"
+                        },
+                        "utm_campaign": {
+                            "type": "string"
+                        },
+                        "utm_content": {
+                            "type": "string"
+                        },
+                        "utm_medium": {
+                            "type": "string"
+                        },
+                        "utm_source": {
+                            "type": "string"
+                        },
+                        "utm_term": {
+                            "type": "string"
                         }
                     }
                 }
@@ -19172,6 +20145,9 @@
         "internal_handlers.prospectForm": {
             "type": "object",
             "properties": {
+                "ad_campaign_id": {
+                    "type": "integer"
+                },
                 "assigned_to": {
                     "type": "integer"
                 },
@@ -19179,6 +20155,9 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit"
                 },
                 "business_unit_item": {
+                    "type": "string"
+                },
+                "click_id": {
                     "type": "string"
                 },
                 "company_id": {
@@ -19212,6 +20191,21 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "utm_campaign": {
+                    "type": "string"
+                },
+                "utm_content": {
+                    "type": "string"
+                },
+                "utm_medium": {
+                    "type": "string"
+                },
+                "utm_source": {
+                    "type": "string"
+                },
+                "utm_term": {
+                    "type": "string"
                 }
             }
         },

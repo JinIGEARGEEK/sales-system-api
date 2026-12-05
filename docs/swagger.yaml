@@ -120,6 +120,92 @@ definitions:
     - ActivityTypeEmail
     - ActivityTypeMeeting
     - ActivityTypeNote
+  github_com_igeargeek_sales-system-api_internal_models.AdCampaign:
+    properties:
+      budget:
+        type: number
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      end_date:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      notes:
+        type: string
+      platform:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform'
+      spend:
+        description: |-
+          Spend is filled only on GET /ad-campaigns/:id (and the spend writes'
+          responses), newest month first.
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdSpend'
+        type: array
+      start_date:
+        description: StartDate/EndDate are date-only 'YYYY-MM-DD' strings end to end.
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus'
+      total_spend:
+        description: |-
+          TotalSpend is the sum of the campaign's AdSpend rows; computed, never
+          stored.
+        type: number
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      utm_campaign:
+        description: |-
+          UTMCampaign is the utm_campaign value the campaign's ad links carry
+          ("" = none). Unique case-insensitively among non-deleted campaigns
+          (handler check plus idx_ad_campaigns_utm_campaign_unique); records
+          arriving with it are linked automatically.
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus:
+    enum:
+    - active
+    - ended
+    type: string
+    x-enum-varnames:
+    - AdCampaignStatusActive
+    - AdCampaignStatusEnded
+  github_com_igeargeek_sales-system-api_internal_models.AdPlatform:
+    enum:
+    - facebook
+    - google
+    - tiktok
+    - line
+    - linkedin
+    - other
+    type: string
+    x-enum-varnames:
+    - AdPlatformFacebook
+    - AdPlatformGoogle
+    - AdPlatformTikTok
+    - AdPlatformLine
+    - AdPlatformLinkedIn
+    - AdPlatformOther
+  github_com_igeargeek_sales-system-api_internal_models.AdSpend:
+    properties:
+      ad_campaign_id:
+        type: integer
+      amount:
+        type: number
+      id:
+        type: integer
+      month:
+        type: string
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.AppSettings:
     properties:
       annual_revenue_goal:
@@ -794,6 +880,8 @@ definitions:
     - CustomerProductChurned
   github_com_igeargeek_sales-system-api_internal_models.Deal:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       business_unit:
@@ -802,6 +890,9 @@ definitions:
         type: string
       channel:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource'
+      click_id:
+        description: ClickID is the ad click's gclid / fbclid / ...
+        type: string
       company_id:
         type: integer
       contact_id:
@@ -881,6 +972,16 @@ definitions:
         type: string
       updated_by:
         type: integer
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
       value:
         type: number
       value_quote_id:
@@ -1001,6 +1102,8 @@ definitions:
     type: object
   github_com_igeargeek_sales-system-api_internal_models.Lead:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       budget_identified:
@@ -1017,6 +1120,9 @@ definitions:
       business_unit_item:
         type: string
       classification:
+        type: string
+      click_id:
+        description: ClickID is the ad click's gclid / fbclid / ...
         type: string
       company_id:
         description: |-
@@ -1152,6 +1258,16 @@ definitions:
         type: string
       updated_by:
         type: integer
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
     type: object
   github_com_igeargeek_sales-system-api_internal_models.LeadClassification:
     enum:
@@ -1683,6 +1799,8 @@ definitions:
     - ProjectStatusCancelled
   github_com_igeargeek_sales-system-api_internal_models.Prospect:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       business_unit:
@@ -1693,6 +1811,9 @@ definitions:
           lightweight tag of which Project or Product this Prospect is interested
           in, not a real FK. Carried over automatically to the Lead on conversion.
       business_unit_item:
+        type: string
+      click_id:
+        description: ClickID is the ad click's gclid / fbclid / ...
         type: string
       company_id:
         type: integer
@@ -1760,6 +1881,16 @@ definitions:
         type: string
       updated_by:
         type: integer
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
     type: object
   github_com_igeargeek_sales-system-api_internal_models.ProspectStage:
     properties:
@@ -2309,6 +2440,133 @@ definitions:
       name:
         type: string
     type: object
+  internal_handlers.adCampaignForm:
+    properties:
+      budget:
+        type: number
+      end_date:
+        type: string
+      name:
+        type: string
+      notes:
+        type: string
+      platform:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform'
+      start_date:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus'
+      utm_campaign:
+        type: string
+    type: object
+  internal_handlers.adPerformanceCounts:
+    properties:
+      cost_per_lead:
+        description: 'Derived: null when the divisor is 0.'
+        type: number
+      cost_per_won_deal:
+        type: number
+      deals:
+        type: integer
+      leads:
+        type: integer
+      qualified_leads:
+        type: integer
+      roas:
+        type: number
+      spend:
+        type: number
+      won_deals:
+        type: integer
+      won_value:
+        type: number
+    type: object
+  internal_handlers.adPerformanceReport:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/internal_handlers.adPerformanceRow'
+        type: array
+      totals:
+        $ref: '#/definitions/internal_handlers.adPerformanceCounts'
+    type: object
+  internal_handlers.adPerformanceRow:
+    properties:
+      ad_campaign_id:
+        type: integer
+      cost_per_lead:
+        description: 'Derived: null when the divisor is 0.'
+        type: number
+      cost_per_won_deal:
+        type: number
+      deals:
+        type: integer
+      leads:
+        type: integer
+      name:
+        type: string
+      platform:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform'
+      qualified_leads:
+        type: integer
+      roas:
+        type: number
+      spend:
+        type: number
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaignStatus'
+      won_deals:
+        type: integer
+      won_value:
+        type: number
+    type: object
+  internal_handlers.adSpendForm:
+    properties:
+      amount:
+        type: number
+      month:
+        type: string
+    type: object
+  internal_handlers.adSpendImportForm:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/internal_handlers.adSpendImportRow'
+        type: array
+    type: object
+  internal_handlers.adSpendImportResult:
+    properties:
+      months_updated:
+        type: integer
+      rows_used:
+        type: integer
+      skipped:
+        items:
+          $ref: '#/definitions/internal_handlers.adSpendImportSkip'
+        type: array
+    type: object
+  internal_handlers.adSpendImportRow:
+    properties:
+      amount:
+        items:
+          type: integer
+        type: array
+      campaign:
+        items:
+          type: integer
+        type: array
+      date:
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_handlers.adSpendImportSkip:
+    properties:
+      reason:
+        type: string
+      row:
+        type: integer
+    type: object
   internal_handlers.apiKeyForm:
     properties:
       name:
@@ -2614,6 +2872,8 @@ definitions:
     type: object
   internal_handlers.dealDetail:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       business_unit:
@@ -2622,6 +2882,9 @@ definitions:
         type: string
       channel:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource'
+      click_id:
+        description: ClickID is the ad click's gclid / fbclid / ...
+        type: string
       company_id:
         type: integer
       contact_id:
@@ -2701,6 +2964,16 @@ definitions:
         type: string
       updated_by:
         type: integer
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
       value:
         type: number
       value_quote_id:
@@ -2725,6 +2998,8 @@ definitions:
     type: object
   internal_handlers.dealFields:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       business_unit:
@@ -2733,6 +3008,8 @@ definitions:
         type: string
       channel:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource'
+      click_id:
+        type: string
       expected_close_date:
         type: string
       lost_reason:
@@ -2743,11 +3020,23 @@ definitions:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStage'
       title:
         type: string
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
       value:
         type: number
     type: object
   internal_handlers.dealForm:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       business_unit:
@@ -2756,6 +3045,8 @@ definitions:
         type: string
       channel:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource'
+      click_id:
+        type: string
       company_id:
         type: integer
       contact_id:
@@ -2775,6 +3066,16 @@ definitions:
       status:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStatus'
       title:
+        type: string
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
         type: string
       value:
         type: number
@@ -2902,6 +3203,8 @@ definitions:
     type: object
   internal_handlers.leadForm:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       budget_identified:
@@ -2918,6 +3221,8 @@ definitions:
           manual override (a rep marking a Lead "sales-ready"); any other value
           (including empty) falls back to the auto-computed mql/none result from
           computeAndClassify, so a client can't accidentally set "mql" directly.
+      click_id:
+        type: string
       company_id:
         type: integer
       email:
@@ -2954,6 +3259,16 @@ definitions:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource'
       status:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus'
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
     type: object
   internal_handlers.leadScoringModel:
     properties:
@@ -3429,17 +3744,35 @@ definitions:
         type: integer
       lead:
         properties:
+          ad_campaign_id:
+            type: integer
           assigned_to:
             type: integer
+          click_id:
+            type: string
+          utm_campaign:
+            type: string
+          utm_content:
+            type: string
+          utm_medium:
+            type: string
+          utm_source:
+            type: string
+          utm_term:
+            type: string
         type: object
     type: object
   internal_handlers.prospectForm:
     properties:
+      ad_campaign_id:
+        type: integer
       assigned_to:
         type: integer
       business_unit:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit'
       business_unit_item:
+        type: string
+      click_id:
         type: string
       company_id:
         type: integer
@@ -3469,6 +3802,16 @@ definitions:
         items:
           type: string
         type: array
+      utm_campaign:
+        type: string
+      utm_content:
+        type: string
+      utm_medium:
+        type: string
+      utm_source:
+        type: string
+      utm_term:
+        type: string
     type: object
   internal_handlers.prospectStageForm:
     properties:
@@ -4026,6 +4369,279 @@ info:
   title: Sales System API
   version: "1.0"
 paths:
+  /ad-campaigns:
+    get:
+      description: 'Every live ad campaign, unpaginated: active first, then newest
+        start_date, then newest created. Each row carries total_spend (sum of its
+        monthly spend). Filters: platform, status, search (name or utm_campaign, case-insensitive).'
+      parameters:
+      - description: facebook, google, tiktok, line, linkedin or other
+        in: query
+        name: platform
+        type: string
+      - description: active or ended
+        in: query
+        name: status
+        type: string
+      - description: Search name / utm_campaign
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List ad campaigns (Admin/Sales Rep/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+    post:
+      consumes:
+      - application/json
+      description: 'name (required, ≤255), platform (facebook/google/tiktok/line/linkedin/other),
+        utm_campaign (optional, ≤255, unique case-insensitively among live campaigns:
+        409 with fields.utm_campaign ["duplicate"] and duplicate_of), start_date/end_date
+        (YYYY-MM-DD; end_date before start_date is 422), budget (≥0, satang-rounded),
+        status (active (default) or ended), notes. Audited (ad_campaign/created).'
+      parameters:
+      - description: Ad campaign fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.adCampaignForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign'
+        "409":
+          description: utm_campaign already used by another campaign
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create an ad campaign (Admin/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+  /ad-campaigns/{id}:
+    delete:
+      description: Soft delete. Prospects/Leads/Deals keep their ad_campaign_id; the
+        campaign leaves the list, pickers and the ad performance report. Audited (ad_campaign/deleted).
+      parameters:
+      - description: Ad campaign ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Ad campaign not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete an ad campaign (Admin/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+    get:
+      description: The campaign plus spend (its AdSpend rows, newest month first)
+        and total_spend.
+      parameters:
+      - description: Ad campaign ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign'
+        "404":
+          description: Ad campaign not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get an ad campaign with its monthly spend (Admin/Sales Rep/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+    put:
+      consumes:
+      - application/json
+      description: Full update with Create's body and rules (an omitted status keeps
+        the stored one). Records attributed to the campaign keep their link. Audited
+        (ad_campaign/updated).
+      parameters:
+      - description: Ad campaign ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Ad campaign fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.adCampaignForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign'
+        "404":
+          description: Ad campaign not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: utm_campaign already used by another campaign
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update an ad campaign (Admin/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+  /ad-campaigns/{id}/spend:
+    put:
+      consumes:
+      - application/json
+      description: 'Body {month: ''YYYY-MM'', amount: number ≥ 0 (satang-rounded)}.
+        Sets that month''s amount (creates or replaces it). Returns the campaign with
+        spend and total_spend. Audited (ad_campaign/spend_updated).'
+      parameters:
+      - description: Ad campaign ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Month and amount
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.adSpendForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdCampaign'
+        "404":
+          description: Ad campaign not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: month not YYYY-MM, or amount missing/negative
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set an ad campaign's spend for a month (Admin/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+  /ad-campaigns/{id}/spend/{month}:
+    delete:
+      description: Deletes that month's row (no row is fine). Audited (ad_campaign/spend_deleted)
+        when a row existed.
+      parameters:
+      - description: Ad campaign ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: YYYY-MM
+        in: path
+        name: month
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Ad campaign not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: month not YYYY-MM
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Remove an ad campaign's spend for a month (Admin/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
+  /ad-campaigns/spend/import:
+    post:
+      consumes:
+      - application/json
+      description: 'Body {rows: [{campaign, date, amount}]} (1 to 5000 rows). campaign
+        matches a live ad campaign by utm_campaign, then by name (case-insensitive,
+        trimmed; a name shared by several campaigns matches none). date is YYYY-MM,
+        YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows
+        are summed per (campaign, month) and each sum replaces that month''s amount,
+        so re-importing the same export is idempotent. All in one transaction. Returns
+        months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign
+        | invalid_date | invalid_amount}].'
+      parameters:
+      - description: Rows to import
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.adSpendImportForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.adSpendImportResult'
+        "422":
+          description: rows missing or more than 5000
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Import ad spend from a platform export (Admin/Sales Manager/Marketing)
+      tags:
+      - ad-campaigns
   /admin/api-keys:
     get:
       description: Returns every API key's metadata — never the raw secret, which
@@ -12930,6 +13546,83 @@ paths:
       summary: Export a quote as PDF
       tags:
       - quotes
+  /reports/ad-performance:
+    get:
+      description: 'Per live ad campaign (platform filter optional), in the date window:
+        spend (monthly spend of every month the window touches; all months without
+        a window), leads (Potential Customers created with the campaign + Leads created
+        with it that did not come from a Potential Customer conversion), qualified_leads
+        (of those, reached the Qualified Lead stage or converted to a Deal; a Potential
+        Customer counts through the Lead it became), deals (Deals with the campaign
+        created in the window), won_deals, won_value (pre-VAT), cost_per_lead, cost_per_won_deal
+        and roas (won_value / spend), null when the divisor is 0. Every campaign is
+        listed, zeros included, by spend desc then name; totals add the rows up. Money
+        is satang-rounded. date_from/date_to are YYYY-MM-DD, inclusive; malformed
+        or reversed → 422.'
+      parameters:
+      - description: Inclusive lower bound (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Inclusive upper bound (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: facebook, google, tiktok, line, linkedin or other
+        in: query
+        name: platform
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.adPerformanceReport'
+        "422":
+          description: Malformed or reversed date range
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Ad performance report (Admin/Sales Manager/Marketing)
+      tags:
+      - reports
+  /reports/ad-performance/export:
+    get:
+      description: CSV download of GET /reports/ad-performance (same params), one
+        line per campaign plus a Total line. Null cost/ROAS figures are blank.
+      parameters:
+      - description: Inclusive lower bound (YYYY-MM-DD)
+        in: query
+        name: date_from
+        type: string
+      - description: Inclusive upper bound (YYYY-MM-DD)
+        in: query
+        name: date_to
+        type: string
+      - description: Platform filter
+        in: query
+        name: platform
+        type: string
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV export
+          schema:
+            type: file
+        "422":
+          description: Malformed or reversed date range
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Export the ad performance report as CSV (Admin/Sales Manager/Marketing)
+      tags:
+      - reports
   /reports/contracts-stuck:
     get:
       description: Contracts sitting in Draft or Sent for at least min_days without

@@ -158,6 +158,7 @@ Per `feature-spec.md` §2.2 / `user-story.md`. `FR-CRM-080` (RBAC enforcement) i
 | Gate | Roles | Covers |
 |---|---|---|
 | `salesPipelineRoles` | Admin, Sales Rep, Sales Manager, Marketing | `/leads` (except `GET /leads/:id[/score-breakdown]`), `/prospects`, `/companies`, `/contacts`, `/deals`, top-level `/quotes/:id*`, `/payments/:id`, `/payment-installments/:id`, `/contracts/:id*`, `/customer-products/:id`, `/audit-log`, `/reports/prospect-source-conversion*`, and the matching Open API groups |
+| `adCampaignRead` / `adCampaignWrite` / `adReportRoles` | Admin, Sales Rep, Sales Manager, Marketing / Admin, Sales Manager, Marketing / Admin, Sales Manager, Marketing | `GET /ad-campaigns*` / ad campaign and spend writes / `/reports/ad-performance*` (registered before the `managerRoles` `/reports` group) |
 | `managerRoles` | Admin, Sales Manager | bulk-reassign/tag/archive, Trash and Restore, CSV exports, Company/Contact `DELETE` and `merge`, `PATCH /deals/:id/reassign`, tag writes, `/reports/*` |
 | `adminOnly` | Admin | `/users`, product catalog writes, `/admin/*` config writes |
 | none (any authenticated role) | | `/team-members`, `/tasks`, `/campaigns`, `/activities`, `GET /attachments` (checked against its record), `/admin/*` option-list reads; ownership is checked per record (`CanWrite`) |
@@ -279,6 +280,7 @@ Added 2026-09-01. The pre-Lead marketing funnel entity — Marketing works a Pro
 ```ts
 type ProspectStatus = 'New' | 'Engaging' | 'Nurturing' | 'Disqualified' | 'Converted'
 // Prospect.line_id (added 2026-12-03): optional LINE ID — trimmed, blank = null, at most 64 characters (422 line_id: too_long); an update that omits it keeps the saved value.
+// Ad attribution (added 2026-12-05) on Prospect, Lead and Deal: ad_campaign_id: number | null, utm_source, utm_medium, utm_campaign, utm_content, utm_term, click_id: string ("" = none, ≤255, trimmed). Optional on create; on PUT an omitted key keeps it, ""/null clears. ad_campaign_id must be a live AdCampaign (422 invalid). No ad_campaign_id + a utm_campaign matching exactly one live campaign (case-insensitive) → linked. Both conversions copy all seven (a key in the convert body's lead/deal object wins). List filter ?ad_campaign_id=.
 // Lead.line_id / Contact.line_id (added 2026-12-04): the same rules. POST /prospects/:id/convert copies the Prospect's line_id onto the new Lead and Contact; both conversions (Prospect → Lead, Lead → Deal) fill it on a reused Contact that has none, never overwriting one. A Contact merge fills a blank line_id from a source.
 type LeadSource = 'Referral' | 'Website' | 'Event' | 'Ads' | 'Other'   // same enum Lead.source uses — see §8.8
 
@@ -821,6 +823,19 @@ interface CampaignProgress {
 
 Not role-gated (`/campaigns` group), same as `/tasks` above and for the same reason — ownership is enforced per-assignee inside `BulkCreateTasks` rather than restricting who may launch a campaign, since this is meant to be self-serve for both Sales and Marketing.
 
+### 7.7a Ad campaigns and ad spend — added 2026-12-05
+
+`internal/models/ad_campaign.go`, `internal/handlers/ad_campaigns.go`. `AdCampaign {id, name, platform: facebook|google|tiktok|line|linkedin|other, utm_campaign, start_date, end_date ('YYYY-MM-DD' | null), budget | null, status: active|ended, notes, total_spend, created_at}`; `AdSpend {id, ad_campaign_id, month: 'YYYY-MM', amount}`. Read: Admin/Sales Rep/Sales Manager/Marketing; write: Admin/Sales Manager/Marketing. Not on `/open`.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/ad-campaigns?platform=&status=&search=` | All live campaigns, active first, then newest `start_date`/created; each with `total_spend`. |
+| `POST` / `PUT` | `/ad-campaigns`, `/ad-campaigns/:id` | Full body. `422`: name required/≤255, platform, dates, `end_date` before `start_date`, budget < 0, status. `409` (`fields.utm_campaign: ["duplicate"]`, `duplicate_of`) when another live campaign has the same `utm_campaign` (case-insensitive). `PUT` without `status` keeps it. |
+| `GET` / `DELETE` | `/ad-campaigns/:id` | `GET` adds `spend` (newest month first). `DELETE` is soft; records keep their `ad_campaign_id`. |
+| `PUT` | `/ad-campaigns/:id/spend` | `{month, amount ≥ 0}`: sets that month (satang-rounded). Returns the campaign with `spend`. |
+| `DELETE` | `/ad-campaigns/:id/spend/:month` | `204` (also when the month had no row). |
+| `POST` | `/ad-campaigns/spend/import` | `{rows: [{campaign, date, amount}]}`, 1 to 5000 rows. Match by `utm_campaign`, then name (a name shared by two campaigns matches neither); date `YYYY-MM`/`YYYY-MM-DD`/ISO datetime → month; amount a number (or numeric string) ≥ 0. Sums per (campaign, month) replace that month, in one transaction. `{months_updated, rows_used, skipped: [{row (1-based), reason: unknown_campaign|invalid_date|invalid_amount}]}`. |
+
 ### 7.8 In-app notifications (`FR-CRM-032`, `FR-CRM-034`) — added 2026-12-02
 
 The company runs without SMTP, so anything alert-like reaches people in the app. A `Notification` (`internal/models/notification.go`, table `notifications`) is one alert for **one recipient**, with its own read state — the top-bar bell. It complements, not replaces, the workflow-rule `NotificationLog` (§8.8, the dashboard's Recent Alerts), which records that a rule fired for an entity and has no recipient.
@@ -994,6 +1009,7 @@ Two report shapes the frontend dashboard doesn't compute today because the under
 |---|---|---|
 | `GET` | `/reports/lead-source-conversion?assigned_to=&date_from=&date_to=` | Conversion rate by `Lead.source` (`FR-CRM-054`) — `[{ source, total, qualified, conversion_rate }]`, sorted by `total` descending. |
 | `GET` | `/reports/prospect-source-conversion?assigned_to=&date_from=&date_to=` | **Added 2026-09-03.** `FR-CRM-107`. Structural mirror of the row above, one funnel stage earlier — `[{ source, total, converted, conversion_rate }]`, "converted" = `status = 'Converted'`. **Admin/Marketing/Sales Manager/Sales Rep only** — a separate route group from the Admin/Sales-Manager-only `reports` group every other report lives under (`internal/routes/routes.go`'s `prospectReports`, the same role set as `/prospects` itself), since Marketing owns this funnel but has no access to any Deal/Lead report. `.../export` streams CSV, same pattern as every other report. **Refactored 2026-09-03 (later)** — the two "group by source, count a success condition" queries behind this row and the one above it were identical apart from which model/success-status, so both now call a shared `fetchSourceConversion(db, c, model, successCondition)` + `conversionRate(total, successful)` in `reports.go`, with each report's own public function just relabeling the generic `{source, total, successful}` row into its own typed shape (`Qualified` vs `Converted`). No behavior change. |
+| `GET` | `/reports/ad-performance?date_from=&date_to=&platform=` | **Added 2026-12-05.** Admin/Sales Manager/Marketing. `{rows, totals}`; a row per live campaign (zeros included, spend desc then name): `spend` (months the window touches), `leads` (Prospects + Leads not from a Prospect conversion, created in the window), `qualified_leads` (reached Qualified or converted, a Prospect via its Lead), `deals`, `won_deals`, `won_value` (Deals created in the window), `cost_per_lead`, `cost_per_won_deal`, `roas` (null when the divisor is 0). `.../export` CSV adds a Total line. |
 | `GET` | `/reports/customers-by-product-status?product_id=&status=&company_tag=` | "Which customers use Product X" / "have a Project in status Y" (`FR-CRM-056`) — do not confuse with the `business_unit`/`channel` filters in §9, which are lightweight Deal tags, not this real relationship query. Sorted by `start_date` descending (most recently onboarded first). |
 
 Six more, going beyond the dashboard's aggregate stat cards into "which specific records need attention." `company_tag`, where accepted, matches the same tag-array-overlap semantics as every other `company_tag` filter in this spec (§9):

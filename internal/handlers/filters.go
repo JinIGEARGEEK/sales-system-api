@@ -212,6 +212,7 @@ func applyDealFilters(query *gorm.DB, c *fiber.Ctx) *gorm.DB {
 	if v := c.Query("channel"); v != "" {
 		query = query.Where("deals.channel = ?", v)
 	}
+	query = applyAdCampaignFilter(query, c, "deals")
 	if v := c.Query("search"); v != "" {
 		query = query.Where("deals.title ILIKE ? ESCAPE '\\'", utils.LikePattern(v))
 	}
@@ -407,6 +408,7 @@ func applyLeadLikeScopeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConve
 	if v := c.Query("company_id"); v != "" {
 		query = query.Where(table+".company_id = ?", v)
 	}
+	query = applyAdCampaignFilter(query, c, table)
 	// Unlike Company/Contact tags (tagFilter), Lead/Prospect tags aren't
 	// lowercased on write, so match case-insensitively row by row — fine at
 	// this table size, and it's an opt-in filter.

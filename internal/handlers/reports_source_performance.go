@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -37,6 +38,15 @@ type sourcePerformanceRow struct {
 	DirectWonValue float64 `json:"direct_won_value"`
 }
 
+// leadQualifiedSQL is the "reached Qualified" rule for a Lead (table is its
+// alias): status is the Qualified stage, or it already converted to a Deal
+// (conversion leaves status at Qualified, but checking converted_deal_id
+// too keeps a later status edit from hiding a real conversion). Shared by
+// the source-performance and ad-performance reports.
+func leadQualifiedSQL(db *gorm.DB, table string) (string, []interface{}) {
+	return "(" + table + ".status = ? OR " + table + ".converted_deal_id IS NOT NULL)", []interface{}{utils.QualifiedLeadStage(db)}
+}
+
 // fetchSourcePerformance — shared by SourcePerformance and its CSV export.
 //
 // Deal → source link: a Lead-originated Deal is attributed to its Lead's
@@ -49,13 +59,14 @@ type sourcePerformanceRow struct {
 func (h *ReportHandler) fetchSourcePerformance(c *fiber.Ctx, window utils.DateRange) ([]sourcePerformanceRow, error) {
 	assignedTo := c.Query("assigned_to")
 
+	qualified, qualifiedArgs := leadQualifiedSQL(h.DB, "leads")
 	cohort := h.DB.Table("leads").
 		Select(`leads.source as source,
 			COUNT(DISTINCT leads.id) as leads,
-			COUNT(DISTINCT leads.id) FILTER (WHERE leads.status = ? OR leads.converted_deal_id IS NOT NULL) as qualified,
+			COUNT(DISTINCT leads.id) FILTER (WHERE `+qualified+`) as qualified,
 			COUNT(DISTINCT deals.id) FILTER (WHERE deals.status = ?) as deals_won,
 			COALESCE(SUM(deals.value) FILTER (WHERE deals.status = ?), 0) as won_value`,
-			utils.QualifiedLeadStage(h.DB), models.DealStatusWon, models.DealStatusWon).
+			append(qualifiedArgs, models.DealStatusWon, models.DealStatusWon)...).
 		Joins("LEFT JOIN deals ON (deals.id = leads.converted_deal_id OR deals.lead_id = leads.id) AND deals.deleted_at IS NULL").
 		Where("leads.deleted_at IS NULL").
 		Group("leads.source")
