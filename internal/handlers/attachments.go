@@ -171,7 +171,7 @@ const maxAttachmentCaptionLen = 255
 
 // Create godoc
 // @Summary Create an attachment (Admin/Sales Rep/Sales Manager/Marketing)
-// @Description Two shapes: multipart `file` upload (related_type, related_id, category form fields), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).
+// @Description Two shapes: multipart upload of 1–5 files as repeated `file` parts, each up to 10MB (related_type, related_id, category and optional caption form fields apply to all; one file returns the attachment object, several return an array in upload order, all or none are saved), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).
 // @Tags attachments
 // @Security BearerAuth
 // @Accept json
@@ -181,7 +181,8 @@ const maxAttachmentCaptionLen = 255
 // @Failure 400 {object} map[string]interface{} "Invalid body, or unsupported file type"
 // @Failure 403 {object} map[string]interface{} "Not authorized to attach to this record"
 // @Failure 404 {object} map[string]interface{} "Related record not found"
-// @Failure 422 {object} map[string]interface{} "Missing fields, unknown related_type, or external_url not http(s)"
+// @Failure 413 {object} map[string]interface{} "A file exceeds 10MB"
+// @Failure 422 {object} map[string]interface{} "Missing fields, unknown related_type, more than 5 files, or external_url not http(s)"
 // @Router /attachments [post]
 func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
@@ -197,7 +198,7 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 		}
 	}
 
-	if fh, err := c.FormFile("file"); err == nil {
+	if files := utils.FormFiles(c); len(files) > 0 {
 		relatedType := models.AttachmentRelatedType(c.FormValue("related_type"))
 		category := models.AttachmentCategory(c.FormValue("category"))
 		relatedID, parseErr := strconv.ParseUint(c.FormValue("related_id"), 10, 64)
@@ -208,33 +209,42 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 				"category":     {"required"},
 			})
 		}
+		if len(files) > utils.MaxFilesPerUpload {
+			return utils.TooManyFiles(c)
+		}
 		caption := c.FormValue("caption")
 		captionValue, err := optionalText(c, "caption", &caption, maxAttachmentCaptionLen)
 		if err != nil {
 			return nil
 		}
-		// Before Storage.Save, so a rejected request leaves no orphan file.
+		// Before saving, so a rejected request leaves no orphan file.
 		if err := attachmentParentAccess(c, h.DB, relatedType, uint(relatedID), true); err != nil {
 			return respondAttachmentParentErr(c, err)
 		}
 
-		key, size, err := h.Storage.Save(fh)
+		saved, err := saveUploads(h.Storage, files)
 		if err != nil {
 			return utils.RespondUploadError(c, err)
 		}
-		fileURL := utils.UploadURL(key)
-		mimeType := fh.Header.Get("Content-Type")
-
-		attachment := models.Attachment{
-			RelatedType: relatedType, RelatedID: uint(relatedID), Category: category,
-			FileName: fh.Filename, FileURL: &fileURL, FileSize: &size, MimeType: &mimeType,
-			Caption: captionValue, UploadedByID: actorID,
+		attachments := make([]models.Attachment, len(saved))
+		for i := range saved {
+			f := &saved[i]
+			attachments[i] = models.Attachment{
+				RelatedType: relatedType, RelatedID: uint(relatedID), Category: category,
+				FileName: f.Name, FileURL: &f.URL, FileSize: &f.Size, MimeType: &f.Mime,
+				Caption: captionValue, UploadedByID: actorID,
+			}
 		}
-		if err := h.DB.Create(&attachment).Error; err != nil {
-			removeUpload(h.Storage, &fileURL) // no record will point to it
+		if err := h.DB.Create(&attachments).Error; err != nil {
+			removeUploads(h.Storage, saved) // no record will point to them
 			return utils.Internal(c, "Failed to create attachment")
 		}
-		return utils.Created(c, attachment)
+		// One file keeps the original single-object response; several
+		// return the list, in the order the files were sent.
+		if len(attachments) == 1 {
+			return utils.Created(c, attachments[0])
+		}
+		return utils.Created(c, attachments)
 	}
 
 	var form struct {

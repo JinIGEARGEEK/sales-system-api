@@ -33,7 +33,11 @@ SELECT file_url AS url FROM attachments WHERE file_url LIKE '/uploads/%'
 UNION ALL
 SELECT file_url FROM quotes WHERE file_url LIKE '/uploads/%'
 UNION ALL
-SELECT signed_file_url FROM contracts WHERE signed_file_url LIKE '/uploads/%'`
+SELECT signed_file_url FROM contracts WHERE signed_file_url LIKE '/uploads/%'
+UNION ALL
+SELECT completion_file_url FROM projects WHERE completion_file_url LIKE '/uploads/%'
+UNION ALL
+SELECT f->>'url' FROM projects, jsonb_array_elements(projects.completion_files) AS f WHERE f->>'url' LIKE '/uploads/%'`
 
 // Report is what one cleanup run found and did.
 type Report struct {

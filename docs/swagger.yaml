@@ -124,6 +124,12 @@ definitions:
     properties:
       annual_revenue_goal:
         type: integer
+      campaign_max_targets:
+        description: |-
+          CampaignMaxTargets — the most people one campaign run may create tasks
+          for (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to
+          MaxCampaignTargetsLimit; 200 by default (2026-12-05; was fixed at 200).
+        type: integer
       company_address:
         description: CompanyAddress is the full registered address, postal code included.
         type: string
@@ -309,11 +315,15 @@ definitions:
   github_com_igeargeek_sales-system-api_internal_models.BillingCycle:
     enum:
     - monthly
+    - quarterly
+    - half_yearly
     - yearly
     - one_time
     type: string
     x-enum-varnames:
     - BillingCycleMonthly
+    - BillingCycleQuarterly
+    - BillingCycleHalfYearly
     - BillingCycleYearly
     - BillingCycleOneTime
   github_com_igeargeek_sales-system-api_internal_models.BusinessUnit:
@@ -351,6 +361,25 @@ definitions:
     - event_follow_up
     - new_channel
     type: string
+    x-enum-comments:
+      CampaignTypeCrossSell: ขายสินค้าที่เกี่ยวข้อง
+      CampaignTypeEventFollowUp: ติดตามหลังงาน (Event/Webinar)
+      CampaignTypeLeadNurturing: ติดตามลีด
+      CampaignTypePromotion: โปรโมชัน
+      CampaignTypeReEngagement: กระตุ้นลูกค้าที่เงียบหาย
+      CampaignTypeRenewal: ต่ออายุ
+      CampaignTypeUpsell: ขายเพิ่ม
+      CampaignTypeWinBack: ดึงลูกค้าเก่ากลับมา
+    x-enum-descriptions:
+    - ดึงลูกค้าเก่ากลับมา
+    - ขายเพิ่ม
+    - ขายสินค้าที่เกี่ยวข้อง
+    - ต่ออายุ
+    - กระตุ้นลูกค้าที่เงียบหาย
+    - ติดตามลีด
+    - โปรโมชัน
+    - ติดตามหลังงาน (Event/Webinar)
+    - ""
     x-enum-varnames:
     - CampaignTypeWinBack
     - CampaignTypeUpsell
@@ -514,6 +543,13 @@ definitions:
         type: string
       updated_by:
         type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.CompletionFile:
+    properties:
+      name:
+        type: string
+      url:
+        type: string
     type: object
   github_com_igeargeek_sales-system-api_internal_models.Contact:
     properties:
@@ -1451,12 +1487,16 @@ definitions:
     enum:
     - cash
     - transfer
+    - promptpay
+    - cheque
     - card
     - other
     type: string
     x-enum-varnames:
     - PaymentMethodCash
     - PaymentMethodTransfer
+    - PaymentMethodPromptPay
+    - PaymentMethodCheque
     - PaymentMethodCard
     - PaymentMethodOther
   github_com_igeargeek_sales-system-api_internal_models.PipelineStage:
@@ -1558,6 +1598,31 @@ definitions:
     properties:
       company_id:
         type: integer
+      completed_at:
+        type: string
+      completed_by:
+        type: integer
+      completion_file_name:
+        type: string
+      completion_file_url:
+        type: string
+      completion_files:
+        description: |-
+          CompletionFiles — the last closure's evidence files (0 to 5), in
+          upload order. completion_file_url/completion_file_name mirror the
+          first one, for clients written when a closure took a single file.
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CompletionFile'
+        type: array
+      completion_note:
+        description: |-
+          Job closure (2026-12-05): a Project becomes Completed only through
+          POST /projects/:id/complete, with a closing note and optional evidence
+          (a signed delivery/acceptance document, handover photos, ...) from
+          whoever did the work. Works whether the closer is Production or, in a
+          team with no Production users, Sales. Reopening (any other status)
+          clears CompletedAt/CompletedBy; the last note and files stay as history.
+        type: string
       created_at:
         type: string
       created_by:
@@ -1970,6 +2035,7 @@ definitions:
     - Sales Manager
     - Production
     - Marketing
+    - Operation
     type: string
     x-enum-varnames:
     - RoleAdmin
@@ -1977,6 +2043,7 @@ definitions:
     - RoleSalesManager
     - RoleProduction
     - RoleMarketing
+    - RoleOperation
   github_com_igeargeek_sales-system-api_internal_models.SalesTarget:
     properties:
       created_at:
@@ -3714,6 +3781,8 @@ definitions:
     properties:
       annual_revenue_goal:
         type: integer
+      campaign_max_targets:
+        type: integer
       company_address:
         type: string
       company_branch_code:
@@ -4714,7 +4783,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Admin-only. Name ≤ 16 characters, unique; "Converted" is reserved.
+      description: Admin-only. Name ≤ 25 characters, unique; "Converted" is reserved.
         At most one of is_qualified_stage / is_disqualified_stage / is_parked_stage;
         setting is_qualified_stage or is_disqualified_stage clears it from every other
         status.
@@ -5470,10 +5539,10 @@ paths:
       description: Admin-only. quarterly_sales_target and annual_revenue_goal are
         required on every PATCH (this is a singleton row, not a per-field partial-update
         resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won,
-        weekly_digest_enabled and the Quote PDF letterhead fields (company_name, company_name_en,
-        company_address, company_tax_id, company_branch_code — 5 digits, company_phone,
-        company_email, company_website, quote_terms; "" clears one) are optional and
-        left unchanged if omitted.
+        weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF
+        letterhead fields (company_name, company_name_en, company_address, company_tax_id,
+        company_branch_code — 5 digits, company_phone, company_email, company_website,
+        quote_terms; "" clears one) are optional and left unchanged if omitted.
       parameters:
       - description: Settings fields
         in: body
@@ -5790,11 +5859,14 @@ paths:
       consumes:
       - application/json
       - multipart/form-data
-      description: 'Two shapes: multipart `file` upload (related_type, related_id,
-        category form fields), or a JSON body with `external_url` (http:// or https://
-        only) for a linked doc. Exactly one is accepted. The related record must exist
-        and the caller must be allowed to edit it (a Sales Rep/Marketing user only
-        on deals, quotes, leads, and prospects assigned to them or unassigned).'
+      description: 'Two shapes: multipart upload of 1–5 files as repeated `file` parts,
+        each up to 10MB (related_type, related_id, category and optional caption form
+        fields apply to all; one file returns the attachment object, several return
+        an array in upload order, all or none are saved), or a JSON body with `external_url`
+        (http:// or https:// only) for a linked doc. Exactly one is accepted. The
+        related record must exist and the caller must be allowed to edit it (a Sales
+        Rep/Marketing user only on deals, quotes, leads, and prospects assigned to
+        them or unassigned).'
       produces:
       - application/json
       responses:
@@ -5817,8 +5889,14 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "413":
+          description: A file exceeds 10MB
+          schema:
+            additionalProperties: true
+            type: object
         "422":
-          description: Missing fields, unknown related_type, or external_url not http(s)
+          description: Missing fields, unknown related_type, more than 5 files, or
+            external_url not http(s)
           schema:
             additionalProperties: true
             type: object
@@ -6052,8 +6130,8 @@ paths:
         start_date defaults to now when omitted; end_date is optional (RFC 3339 or
         YYYY-MM-DD, 422 if unparseable); status defaults to "Interested". Optional
         renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle
-        (monthly|yearly|one_time), price (>= 0) — renewal_date drives the customer_product_renewal
-        notification rule.'
+        (monthly|quarterly|half_yearly|yearly|one_time), price (>= 0) — renewal_date
+        drives the customer_product_renewal notification rule.'
       parameters:
       - description: Company ID
         in: path
@@ -11656,7 +11734,7 @@ paths:
         in: query
         name: company_id
         type: integer
-      - description: cash, transfer, card or other
+      - description: cash, transfer, promptpay, cheque, card or other
         in: query
         name: method
         type: string
@@ -11986,6 +12064,71 @@ paths:
       security:
       - BearerAuth: []
       summary: Update a project
+      tags:
+      - projects
+  /projects/{id}/complete:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Sets status Completed, completed_at/completed_by, completion_note
+        and the uploaded evidence files (completion_files; completion_file_url/completion_file_name
+        mirror the first). The note is required; 0–5 files, each up to 10MB, sent
+        as repeated `file` parts (without any, evidence from an earlier closure is
+        kept; with some, they replace it). Open to the Sales roles, Production and
+        Operation (whoever confirms the work is done; a team with no Production users
+        closes jobs from Sales). Writes the status-change audit entry. A project that
+        is already Completed is a 409; Cancelled must be reopened first (409).
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: What was delivered / how it was confirmed
+        in: formData
+        name: note
+        required: true
+        type: string
+      - description: 'Optional evidence, up to 5 files (repeat the part): signed delivery/acceptance
+          document, photos, ...'
+        in: formData
+        name: file
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Project'
+        "400":
+          description: Unsupported file type
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Project not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Already Completed, or Cancelled
+          schema:
+            additionalProperties: true
+            type: object
+        "413":
+          description: File exceeds 10MB limit
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: note missing, or more than 5 files
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 'Close a job: mark a project Completed with a note and evidence'
       tags:
       - projects
   /projects/export:

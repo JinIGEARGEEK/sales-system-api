@@ -344,29 +344,29 @@ func (h *ProjectHandler) Update(c *fiber.Ctx) error {
 
 // requireCompletionEvidence is the 422 for setting a Project to Completed by
 // a plain create/update: a job is closed through POST /projects/:id/complete,
-// with a note and an evidence file.
+// with a note and optional evidence files.
 func requireCompletionEvidence(c *fiber.Ctx) error {
-	return utils.ValidationError(c, "a project is completed by closing the job with a note and an evidence file", map[string][]string{
+	return utils.ValidationError(c, "a project is completed by closing the job (POST /projects/:id/complete) with a note", map[string][]string{
 		"status": {"requires_completion_evidence"},
 	})
 }
 
 // Complete godoc
 // @Summary Close a job: mark a project Completed with a note and evidence
-// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence file (completion_file_url/completion_file_name). The note is required, the file optional (without one, evidence from an earlier closure is kept). Open to the Sales roles, Production and Operation (whoever confirms the work is done; a team with no Production users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
+// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 10MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles, Production and Operation (whoever confirms the work is done; a team with no Production users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
 // @Tags projects
 // @Security BearerAuth
 // @Accept multipart/form-data
 // @Produce json
 // @Param id path int true "Project ID"
 // @Param note formData string true "What was delivered / how it was confirmed"
-// @Param file formData file false "Optional evidence: signed delivery/acceptance document, photos, ..."
+// @Param file formData file false "Optional evidence, up to 5 files (repeat the part): signed delivery/acceptance document, photos, ..."
 // @Success 200 {object} models.Project
 // @Failure 400 {object} map[string]interface{} "Unsupported file type"
 // @Failure 404 {object} map[string]interface{} "Project not found"
 // @Failure 409 {object} map[string]interface{} "Already Completed, or Cancelled"
 // @Failure 413 {object} map[string]interface{} "File exceeds 10MB limit"
-// @Failure 422 {object} map[string]interface{} "note missing"
+// @Failure 422 {object} map[string]interface{} "note missing, or more than 5 files"
 // @Router /projects/{id}/complete [post]
 func (h *ProjectHandler) Complete(c *fiber.Ctx) error {
 	var project models.Project
@@ -381,51 +381,44 @@ func (h *ProjectHandler) Complete(c *fiber.Ctx) error {
 	}
 
 	note := strings.TrimSpace(c.FormValue("note"))
-	fh, fileErr := c.FormFile("file")
-	fields := map[string][]string{}
+	files := utils.FormFiles(c)
 	if note == "" {
-		fields["note"] = []string{"required"}
+		return utils.ValidationError(c, "closing a job needs a note", map[string][]string{"note": {"required"}})
 	}
-	if len(fields) > 0 {
-		return utils.ValidationError(c, "closing a job needs a note", fields)
+	if len(files) > utils.MaxFilesPerUpload {
+		return utils.TooManyFiles(c)
 	}
 
-	// The evidence file is optional (small service jobs often have none).
-	// Without one, evidence from an earlier closure of this job is kept.
-	var fileURL, fileName string
-	if fileErr == nil {
-		key, _, err := h.Storage.Save(fh)
-		if err != nil {
-			return utils.RespondUploadError(c, err)
-		}
-		fileURL, fileName = utils.UploadURL(key), fh.Filename
+	// Evidence is optional (small service jobs often have none). Without
+	// any, an earlier closure's evidence is kept; with some, it's replaced.
+	saved, err := saveUploads(h.Storage, files)
+	if err != nil {
+		return utils.RespondUploadError(c, err)
 	}
 
 	now := time.Now()
 	actorID := middleware.CurrentUserID(c)
 	oldStatus := project.Status
-	previousFile := project.CompletionFileURL
+	var replaced []string // an earlier closure's evidence, deleted once this one is saved
+	if len(saved) > 0 {
+		replaced = project.CompletionFileURLs()
+		project.SetCompletionFiles(completionFiles(saved))
+	}
 	project.Status = models.ProjectStatusCompleted
 	project.CompletionNote = note
-	if fileURL != "" {
-		project.CompletionFileURL = &fileURL
-		project.CompletionFileName = &fileName
-	}
 	project.CompletedAt = &now
 	project.CompletedBy = &actorID
 	project.UpdatedBy = &actorID
 
-	err := utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Save(&project).Error },
+	err = utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Save(&project).Error },
 		true, "project", project.ID, "status_changed",
 		models.JSONMap{"status": oldStatus}, models.JSONMap{"status": project.Status, "completion_note": note}, actorID)
 	if err != nil {
-		if fileURL != "" {
-			removeUpload(h.Storage, &fileURL) // not saved: no record points to it
-		}
+		removeUploads(h.Storage, saved) // not saved: no record points to them
 		return utils.Internal(c, "Failed to complete project")
 	}
-	if fileURL != "" && previousFile != nil && *previousFile != fileURL {
-		removeUpload(h.Storage, previousFile) // an earlier closure's evidence, replaced
+	for i := range replaced {
+		removeUpload(h.Storage, &replaced[i])
 	}
 	webhooks.Emit(h.DB, models.EventProjectUpdated, project)
 	return utils.OK(c, project)

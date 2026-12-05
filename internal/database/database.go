@@ -254,6 +254,9 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := MigrateCompanySizeDefaults(db); err != nil {
 		return err
 	}
+	if err := BackfillProjectCompletionFiles(db); err != nil {
+		return err
+	}
 	if err := BackfillInstallmentAlertContexts(db); err != nil {
 		return err
 	}
@@ -820,6 +823,20 @@ func backfillLeadCompanyIDs(db *gorm.DB) error {
 		if err := db.Model(&models.Lead{}).Where("id = ?", row.ID).Update("company_id", company.ID).Error; err != nil {
 			return fmt.Errorf("backfill company_id for lead %d: %w", row.ID, err)
 		}
+	}
+	return nil
+}
+
+// BackfillProjectCompletionFiles copies a Project's single evidence file
+// (completion_file_url/name, from before a closure took several files)
+// into completion_files. Only touches rows with a file and an empty list,
+// so it's re-runnable on every boot.
+func BackfillProjectCompletionFiles(db *gorm.DB) error {
+	err := db.Exec(`UPDATE projects
+		SET completion_files = jsonb_build_array(jsonb_build_object('url', completion_file_url, 'name', COALESCE(completion_file_name, '')))
+		WHERE completion_file_url IS NOT NULL AND completion_files = '[]'::jsonb`).Error
+	if err != nil {
+		return fmt.Errorf("backfill projects.completion_files: %w", err)
 	}
 	return nil
 }
