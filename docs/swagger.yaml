@@ -1735,8 +1735,8 @@ definitions:
           Job closure (2026-12-05): a Project becomes Completed only through
           POST /projects/:id/complete, with a closing note and optional evidence
           (a signed delivery/acceptance document, handover photos, ...) from
-          whoever did the work. Works whether the closer is Production or, in a
-          team with no Production users, Sales. Reopening (any other status)
+          whoever did the work. Works whether the closer is Operation or, in a
+          team with no Operation users, Sales. Reopening (any other status)
           clears CompletedAt/CompletedBy; the last note and files stay as history.
         type: string
       created_at:
@@ -4223,7 +4223,7 @@ definitions:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Role'
         description: |-
           Role lets pickers offer only users who may own a record: assigned_to
-          accepts Admin, Sales Rep, Sales Manager and Marketing, not Production.
+          accepts Admin, Sales Rep, Sales Manager and Marketing, not Operation.
     type: object
   internal_handlers.userDeleteForm:
     properties:
@@ -6476,7 +6476,7 @@ paths:
       - application/json
       - multipart/form-data
       description: 'Two shapes: multipart upload of 1–5 files as repeated `file` parts,
-        each up to 10MB (related_type, related_id, category and optional caption form
+        each up to 20MB (related_type, related_id, category and optional caption form
         fields apply to all; one file returns the attachment object, several return
         an array in upload order, all or none are saved), or a JSON body with `external_url`
         (http:// or https:// only) for a linked doc. Exactly one is accepted. The
@@ -6506,7 +6506,7 @@ paths:
             additionalProperties: true
             type: object
         "413":
-          description: A file exceeds 10MB
+          description: A file exceeds 20MB
           schema:
             additionalProperties: true
             type: object
@@ -7365,7 +7365,7 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Production role
+          description: Operation role
           schema:
             additionalProperties: true
             type: object
@@ -7807,7 +7807,7 @@ paths:
             additionalProperties: true
             type: object
         "413":
-          description: File exceeds 10MB limit
+          description: File exceeds 20MB limit
           schema:
             additionalProperties: true
             type: object
@@ -8500,7 +8500,7 @@ paths:
             additionalProperties: true
             type: object
         "413":
-          description: File exceeds 10MB limit
+          description: File exceeds 20MB limit
           schema:
             additionalProperties: true
             type: object
@@ -11454,7 +11454,7 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Partial update. A Production-owned key may change only status and
+      description: Partial update. An Operation-owned key may change only status and
         production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.
       parameters:
       - description: Record ID
@@ -12569,7 +12569,7 @@ paths:
     get:
       description: Paginated cross-company Project view (the single-Company view ListForCompany
         can't provide) — merges the Company name into each Project. Open to any authenticated
-        role; no field-level RBAC applies to List (the Production-role field restriction
+        role; no field-level RBAC applies to List (the Operation-role field restriction
         only affects Update). FR-CRM-067.
       parameters:
       - description: Filter by status
@@ -12638,9 +12638,9 @@ paths:
       - application/json
       description: 'Any authenticated role may call this endpoint, but field access
         is enforced inside the handler by the caller''s role (§8.3/§1.7): Sales/Admin/other
-        roles may update any field in projectForm; a caller with the Production role
+        roles may update any field in projectForm; a caller with the Operation role
         is restricted to only status and production_reference — sending any other
-        JSON body key as Production returns 403. Writes an audit-log entry when status
+        JSON body key as Operation returns 403. Writes an audit-log entry when status
         changes (FR-CRM-082).'
       parameters:
       - description: Project ID
@@ -12648,7 +12648,7 @@ paths:
         name: id
         required: true
         type: integer
-      - description: 'Project fields (Production role: status/production_reference
+      - description: 'Project fields (Operation role: status/production_reference
           only)'
         in: body
         name: body
@@ -12668,7 +12668,7 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Production role attempted to update a field other than status/production_reference
+          description: Operation role attempted to update a field other than status/production_reference
           schema:
             additionalProperties: true
             type: object
@@ -12688,12 +12688,12 @@ paths:
       - multipart/form-data
       description: Sets status Completed, completed_at/completed_by, completion_note
         and the uploaded evidence files (completion_files; completion_file_url/completion_file_name
-        mirror the first). The note is required; 0–5 files, each up to 10MB, sent
+        mirror the first). The note is required; 0–5 files, each up to 20MB, sent
         as repeated `file` parts (without any, evidence from an earlier closure is
-        kept; with some, they replace it). Open to the Sales roles, Production and
-        Operation (whoever confirms the work is done; a team with no Production users
-        closes jobs from Sales). Writes the status-change audit entry. A project that
-        is already Completed is a 409; Cancelled must be reopened first (409).
+        kept; with some, they replace it). Open to the Sales roles and Operation (whoever
+        confirms the work is done; a team with no Operation users closes jobs from
+        Sales). Writes the status-change audit entry. A project that is already Completed
+        is a 409; Cancelled must be reopened first (409).
       parameters:
       - description: Project ID
         in: path
@@ -12733,7 +12733,7 @@ paths:
             additionalProperties: true
             type: object
         "413":
-          description: File exceeds 10MB limit
+          description: File exceeds 20MB limit
           schema:
             additionalProperties: true
             type: object
@@ -13309,7 +13309,7 @@ paths:
         substring). Quotes whose Deal is soft-deleted are excluded. Each row''s status
         reflects EffectiveStatus (may report "expired") and carries deal_title. Row
         scope matches GET /deals: every sales-pipeline role sees every Deal''s quotes.
-        Production: 403.'
+        Operation: 403.'
       parameters:
       - description: Match quote number, reference_number or Deal title
         in: query
@@ -13333,7 +13333,7 @@ paths:
             additionalProperties: true
             type: object
         "403":
-          description: Production role
+          description: Operation role
           schema:
             additionalProperties: true
             type: object
@@ -13379,7 +13379,7 @@ paths:
     get:
       description: 'A single Quote with its effective status (may report "expired")
         and the parent Deal''s deal_title. Read-only, no CanWrite ownership check
-        (same as List/Export-PDF). Backs the full-page Quote editor. Production: 403.'
+        (same as List/Export-PDF). Backs the full-page Quote editor. Operation: 403.'
       parameters:
       - description: Quote ID
         in: path
@@ -13394,7 +13394,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_handlers.quoteWithDeal'
         "403":
-          description: Production role
+          description: Operation role
           schema:
             additionalProperties: true
             type: object
@@ -14715,7 +14715,7 @@ paths:
             type: object
         "422":
           description: Missing first_name/email, email not on the company domain or
-            already in use, or role not one of Admin/Sales Rep/Sales Manager/Production/Marketing
+            already in use, or role not one of Admin/Sales Rep/Sales Manager/Operation/Marketing
           schema:
             additionalProperties: true
             type: object
@@ -14814,7 +14814,7 @@ paths:
         cannot change their own role or deactivate themselves (422), and the last
         active Admin cannot be demoted or deactivated (409). Role and is_active changes
         write role_changed/activated/deactivated audit entries. When the update deactivates
-        the user or moves them to a role that can't own pipeline records (Production),
+        the user or moves them to a role that can't own pipeline records (Operation),
         the response adds open_records (their remaining open Deals/Leads/Prospects/pending
         Tasks); an optional reassign_to (an active sales-role user) first moves those
         records to that user in the same transaction, reported in reassigned. The
@@ -14855,7 +14855,7 @@ paths:
             type: object
         "422":
           description: Missing email, email not on the company domain, role not one
-            of Admin/Sales Rep/Sales Manager/Production/Marketing, changing your own
+            of Admin/Sales Rep/Sales Manager/Operation/Marketing, changing your own
             role or deactivating yourself, or an invalid reassign_to
           schema:
             additionalProperties: true

@@ -234,7 +234,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	// Sales-pipeline roles — every role but Operation (Marketing has Sales
 	// Rep parity, feature-spec.md FR-CRM-123). Declared ahead of the Open API
-	// so an API key owned by a Operation user gets the same 403s on
+	// so an API key owned by an Operation user gets the same 403s on
 	// Companies/Contacts/Leads/Prospects/Deals as the staff routes.
 	salesPipelineRoles := middleware.RequireRoles(models.SalesPipelineRoles...)
 	// managerRoles (Admin/Sales Manager) — also declared here for the Open
