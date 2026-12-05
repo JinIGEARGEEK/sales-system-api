@@ -199,7 +199,7 @@ func (OpenAPIDocs) ProjectsGet() {}
 
 // ProjectsUpdate godoc
 // @Summary Update a project (Open API)
-// @Description Partial update. A Operation-owned key may change only status and production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.
+// @Description Partial update. An Operation-owned key may change only status and production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json

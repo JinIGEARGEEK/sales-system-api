@@ -3156,7 +3156,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Two shapes: multipart upload of 1–5 files as repeated `file` parts, each up to 10MB (related_type, related_id, category and optional caption form fields apply to all; one file returns the attachment object, several return an array in upload order, all or none are saved), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).",
+                "description": "Two shapes: multipart upload of 1–5 files as repeated `file` parts, each up to 20MB (related_type, related_id, category and optional caption form fields apply to all; one file returns the attachment object, several return an array in upload order, all or none are saved), or a JSON body with `external_url` (http:// or https:// only) for a linked doc. Exactly one is accepted. The related record must exist and the caller must be allowed to edit it (a Sales Rep/Marketing user only on deals, quotes, leads, and prospects assigned to them or unassigned).",
                 "consumes": [
                     "application/json",
                     "multipart/form-data"
@@ -3197,7 +3197,7 @@
                         }
                     },
                     "413": {
-                        "description": "A file exceeds 10MB",
+                        "description": "A file exceeds 20MB",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -4365,7 +4365,7 @@
                         }
                     },
                     "403": {
-                        "description": "Production role",
+                        "description": "Operation role",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -4979,7 +4979,7 @@
                         }
                     },
                     "413": {
-                        "description": "File exceeds 10MB limit",
+                        "description": "File exceeds 20MB limit",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -6110,7 +6110,7 @@
                         }
                     },
                     "413": {
-                        "description": "File exceeds 10MB limit",
+                        "description": "File exceeds 20MB limit",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -10205,7 +10205,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Partial update. A Production-owned key may change only status and production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.",
+                "description": "Partial update. An Operation-owned key may change only status and production_reference. Needs the projects:write scope. See docs/OPEN_API_GUIDE.md.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11862,7 +11862,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paginated cross-company Project view (the single-Company view ListForCompany can't provide) — merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Production-role field restriction only affects Update). FR-CRM-067.",
+                "description": "Paginated cross-company Project view (the single-Company view ListForCompany can't provide) — merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Operation-role field restriction only affects Update). FR-CRM-067.",
                 "produces": [
                     "application/json"
                 ],
@@ -11991,7 +11991,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Production role is restricted to only status and production_reference — sending any other JSON body key as Production returns 403. Writes an audit-log entry when status changes (FR-CRM-082).",
+                "description": "Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Operation role is restricted to only status and production_reference — sending any other JSON body key as Operation returns 403. Writes an audit-log entry when status changes (FR-CRM-082).",
                 "consumes": [
                     "application/json"
                 ],
@@ -12011,7 +12011,7 @@
                         "required": true
                     },
                     {
-                        "description": "Project fields (Production role: status/production_reference only)",
+                        "description": "Project fields (Operation role: status/production_reference only)",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -12035,7 +12035,7 @@
                         }
                     },
                     "403": {
-                        "description": "Production role attempted to update a field other than status/production_reference",
+                        "description": "Operation role attempted to update a field other than status/production_reference",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -12058,7 +12058,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 10MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles, Production and Operation (whoever confirms the work is done; a team with no Production users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).",
+                "description": "Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 20MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles and Operation (whoever confirms the work is done; a team with no Operation users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -12120,7 +12120,7 @@
                         }
                     },
                     "413": {
-                        "description": "File exceeds 10MB limit",
+                        "description": "File exceeds 20MB limit",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -12900,7 +12900,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paginated quotes, newest first, for the global search bar. search matches number, reference_number or the parent Deal's title (case-insensitive substring). Quotes whose Deal is soft-deleted are excluded. Each row's status reflects EffectiveStatus (may report \"expired\") and carries deal_title. Row scope matches GET /deals: every sales-pipeline role sees every Deal's quotes. Production: 403.",
+                "description": "Paginated quotes, newest first, for the global search bar. search matches number, reference_number or the parent Deal's title (case-insensitive substring). Quotes whose Deal is soft-deleted are excluded. Each row's status reflects EffectiveStatus (may report \"expired\") and carries deal_title. Row scope matches GET /deals: every sales-pipeline role sees every Deal's quotes. Operation: 403.",
                 "produces": [
                     "application/json"
                 ],
@@ -12937,7 +12937,7 @@
                         }
                     },
                     "403": {
-                        "description": "Production role",
+                        "description": "Operation role",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -12953,7 +12953,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A single Quote with its effective status (may report \"expired\") and the parent Deal's deal_title. Read-only, no CanWrite ownership check (same as List/Export-PDF). Backs the full-page Quote editor. Production: 403.",
+                "description": "A single Quote with its effective status (may report \"expired\") and the parent Deal's deal_title. Read-only, no CanWrite ownership check (same as List/Export-PDF). Backs the full-page Quote editor. Operation: 403.",
                 "produces": [
                     "application/json"
                 ],
@@ -12978,7 +12978,7 @@
                         }
                     },
                     "403": {
-                        "description": "Production role",
+                        "description": "Operation role",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -14887,7 +14887,7 @@
                         }
                     },
                     "422": {
-                        "description": "Missing first_name/email, email not on the company domain or already in use, or role not one of Admin/Sales Rep/Sales Manager/Production/Marketing",
+                        "description": "Missing first_name/email, email not on the company domain or already in use, or role not one of Admin/Sales Rep/Sales Manager/Operation/Marketing",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -15071,7 +15071,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin only. Full update; email must be on the allowed company domain and role one of the known roles. Password is only changed if provided (forces must_change_password true; refused with 422 while password sign-in is off). Changing role, resetting the password, or deactivating signs the user out of every existing session (their tokens stop working immediately). The caller cannot change their own role or deactivate themselves (422), and the last active Admin cannot be demoted or deactivated (409). Role and is_active changes write role_changed/activated/deactivated audit entries. When the update deactivates the user or moves them to a role that can't own pipeline records (Production), the response adds open_records (their remaining open Deals/Leads/Prospects/pending Tasks); an optional reassign_to (an active sales-role user) first moves those records to that user in the same transaction, reported in reassigned. The response never includes password_hash (excluded via json:\"-\").",
+                "description": "Admin only. Full update; email must be on the allowed company domain and role one of the known roles. Password is only changed if provided (forces must_change_password true; refused with 422 while password sign-in is off). Changing role, resetting the password, or deactivating signs the user out of every existing session (their tokens stop working immediately). The caller cannot change their own role or deactivate themselves (422), and the last active Admin cannot be demoted or deactivated (409). Role and is_active changes write role_changed/activated/deactivated audit entries. When the update deactivates the user or moves them to a role that can't own pipeline records (Operation), the response adds open_records (their remaining open Deals/Leads/Prospects/pending Tasks); an optional reassign_to (an active sales-role user) first moves those records to that user in the same transaction, reported in reassigned. The response never includes password_hash (excluded via json:\"-\").",
                 "consumes": [
                     "application/json"
                 ],
@@ -15129,7 +15129,7 @@
                         }
                     },
                     "422": {
-                        "description": "Missing email, email not on the company domain, role not one of Admin/Sales Rep/Sales Manager/Production/Marketing, changing your own role or deactivating yourself, or an invalid reassign_to",
+                        "description": "Missing email, email not on the company domain, role not one of Admin/Sales Rep/Sales Manager/Operation/Marketing, changing your own role or deactivating yourself, or an invalid reassign_to",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -17397,7 +17397,7 @@
                     }
                 },
                 "completion_note": {
-                    "description": "Job closure (2026-12-05): a Project becomes Completed only through\nPOST /projects/:id/complete, with a closing note and optional evidence\n(a signed delivery/acceptance document, handover photos, ...) from\nwhoever did the work. Works whether the closer is Production or, in a\nteam with no Production users, Sales. Reopening (any other status)\nclears CompletedAt/CompletedBy; the last note and files stay as history.",
+                    "description": "Job closure (2026-12-05): a Project becomes Completed only through\nPOST /projects/:id/complete, with a closing note and optional evidence\n(a signed delivery/acceptance document, handover photos, ...) from\nwhoever did the work. Works whether the closer is Operation or, in a\nteam with no Operation users, Sales. Reopening (any other status)\nclears CompletedAt/CompletedBy; the last note and files stay as history.",
                     "type": "string"
                 },
                 "created_at": {
@@ -20681,7 +20681,7 @@
                     "type": "string"
                 },
                 "role": {
-                    "description": "Role lets pickers offer only users who may own a record: assigned_to\naccepts Admin, Sales Rep, Sales Manager and Marketing, not Production.",
+                    "description": "Role lets pickers offer only users who may own a record: assigned_to\naccepts Admin, Sales Rep, Sales Manager and Marketing, not Operation.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Role"
