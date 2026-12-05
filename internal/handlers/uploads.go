@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"log"
+	"mime/multipart"
 
+	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
@@ -29,4 +31,46 @@ func removeUpload(storage utils.Storage, fileURL *string) {
 	if err := storage.Delete(key); err != nil {
 		log.Printf("storage: delete %s: %v", key, err)
 	}
+}
+
+// savedUpload is one file saveUploads stored: its file_url and what the
+// client sent about it.
+type savedUpload struct {
+	URL  string
+	Name string
+	Size int64
+	Mime string
+}
+
+// saveUploads stores every file, all or nothing: if one fails, the ones
+// already saved are removed and the error (for utils.RespondUploadError)
+// is returned.
+func saveUploads(storage utils.Storage, files []*multipart.FileHeader) ([]savedUpload, error) {
+	out := make([]savedUpload, 0, len(files))
+	for _, fh := range files {
+		key, size, err := storage.Save(fh)
+		if err != nil {
+			removeUploads(storage, out)
+			return nil, err
+		}
+		out = append(out, savedUpload{URL: utils.UploadURL(key), Name: fh.Filename, Size: size, Mime: fh.Header.Get("Content-Type")})
+	}
+	return out, nil
+}
+
+// removeUploads removes files saveUploads stored, when the records that
+// would point to them couldn't be written.
+func removeUploads(storage utils.Storage, saved []savedUpload) {
+	for i := range saved {
+		removeUpload(storage, &saved[i].URL)
+	}
+}
+
+// completionFiles is saved as a Project's evidence list.
+func completionFiles(saved []savedUpload) models.CompletionFiles {
+	files := make(models.CompletionFiles, len(saved))
+	for i, f := range saved {
+		files[i] = models.CompletionFile{URL: f.URL, Name: f.Name}
+	}
+	return files
 }

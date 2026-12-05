@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"mime"
@@ -138,6 +139,28 @@ func (h *FileHandler) ownerOf(c *fiber.Ctx, fileURL, ext string) (*fileOwner, er
 			name: downloadName("", fmt.Sprintf("contract-%d-signed", contract.ID), ext),
 			access: func() error {
 				return attachmentParentAccess(c, h.DB, models.AttachmentRelatedDeal, contract.DealID, false)
+			},
+		}, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	// A Project's job-closure evidence: one of completion_files, or the
+	// legacy completion_file_url of a row from before the list. Read with
+	// the Project's attachment access rule.
+	var project models.Project
+	// Contains an element with this url (whatever its name).
+	match, _ := json.Marshal([]map[string]string{{"url": fileURL}})
+	err = h.DB.Select("id, completion_files, completion_file_url, completion_file_name").
+		Where("completion_files @> ?::jsonb OR completion_file_url = ?", string(match), fileURL).
+		Take(&project).Error
+	if err == nil {
+		name, _ := project.EvidenceFileName(fileURL)
+		return &fileOwner{
+			name: downloadName(name, fmt.Sprintf("project-%d-evidence", project.ID), ext),
+			access: func() error {
+				return attachmentParentAccess(c, h.DB, models.AttachmentRelatedProject, project.ID, false)
 			},
 		}, nil
 	}

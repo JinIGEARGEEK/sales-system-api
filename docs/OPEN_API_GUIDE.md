@@ -514,6 +514,12 @@ X-API-Key: sk_live_...
       "expected_start_date": null,
       "production_reference": null,
       "notes": "",
+      "completion_note": "",
+      "completion_files": [],
+      "completion_file_url": null,
+      "completion_file_name": null,
+      "completed_at": null,
+      "completed_by": null,
       "created_at": "2026-09-01T10:00:00Z",
       "updated_at": "2026-09-01T10:00:00Z",
       "created_by": 7,
@@ -544,7 +550,7 @@ Content-Type: application/json
 | `company_id` | integer | ✅ | Must reference an existing Company's numeric `id`. |
 | `name` | string | ✅ | |
 | `deal_id` | integer \| null | | Optional link back to the Deal this Project came from. |
-| `status` | string | | One of `Not Started`, `In Progress`, `On Hold`, `Completed`, `Cancelled`. Defaults to `Not Started` when omitted. |
+| `status` | string | | One of `Not Started`, `In Progress`, `On Hold`, `Cancelled`. Defaults to `Not Started` when omitted. `Completed` is `422` (see "Completed projects" below). |
 | `start_date` | string (RFC3339) | | Defaults to the current time when omitted. |
 | `target_end_date`, `expected_proposal_date`, `expected_start_date` | string (RFC3339) \| null | | |
 | `production_reference` | string \| null | | |
@@ -573,7 +579,20 @@ Content-Type: application/json
 { "status": "In Progress" }
 ```
 
-`200 OK` on success. `404 Not Found` if the id doesn't exist.
+`200 OK` on success. `404 Not Found` if the id doesn't exist. Setting `status` to `Completed` is `422` (`fields.status: ["requires_completion_evidence"]`).
+
+### Completed projects
+
+A project becomes `Completed` only when a staff user closes the job in the CRM, with a closing note and up to 5 evidence files (signed delivery document, handover photos). The Open API can't close a job, but it reads the result on every project:
+
+| Field | Type | Notes |
+|---|---|---|
+| `completion_note` | string | The closing note. |
+| `completion_files` | array of `{url, name}` | The evidence files, in upload order (0 to 5). |
+| `completion_file_url`, `completion_file_name` | string \| null | The first evidence file, kept for integrations written before several were allowed. Prefer `completion_files`. |
+| `completed_at`, `completed_by` | string (RFC3339) \| null, integer \| null | When and by which user. Cleared when the project is reopened; the note and files stay. |
+
+File `url`s are CRM download links that need a signed-in staff session, not an API key.
 
 ## 9. Products
 

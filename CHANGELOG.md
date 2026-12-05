@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Upload up to 5 files at once
+
+- **Changed:** `POST /attachments` (multipart) takes 1–5 files as repeated `file` parts. `related_type`/`related_id`/`category`/`caption` apply to every file. One file still returns the attachment object; several return an array in upload order. All or nothing: if one file is rejected (type/size), none are saved. More than 5 is `422` (`fields.file`).
+- **Changed:** `POST /projects/:id/complete` takes 0–5 evidence files the same way. New Project column `completion_files` (jsonb list of `{url, name}`; AutoMigrate adds it, and startup copies an existing single `completion_file_url` into it). `completion_file_url`/`completion_file_name` keep mirroring the first file. Closing again with new files replaces and deletes the earlier ones.
+- **Changed:** request body limit raised to 51 MB (5 × 10 MB + 1 MB), read timeout to 5 minutes. The 10 MB per-file limit is unchanged.
+- **Fixed:** job-closure evidence files couldn't be downloaded (`GET /uploads/:key` was `404`: no record lookup for Projects). They now download with the Project's attachment access rule.
+- **Fixed:** `./api storage-cleanup` didn't count Project evidence files as referenced, so it would have deleted them once older than 24 hours.
+- **Docs:** `docs/swagger.*` regenerated (also picks up earlier annotation changes that were never regenerated: campaign types, `campaign_max_targets`, the Operation role, `promptpay`/`cheque`, `quarterly`/`half_yearly`, and `POST /projects/{id}/complete`). The Open API guide now lists a Project's completion fields and no longer offers `Completed` as a settable status (it has been `422` since job closure shipped). Tests: `tests/multi_upload_test.go`, `internal/models/project_test.go`.
+
 ## Unreleased — Ad attribution and ad spend
 
 - **Added:** ad attribution on Prospects, Leads and Deals: `ad_campaign_id`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `click_id` (AutoMigrate adds the columns; strings default `""`). Optional on create (also on `/open`); trimmed, at most 255 characters (`422 too_long`). On the full `PUT` an omitted key keeps the stored value; `""`/`null` clears. A non-null `ad_campaign_id` must be a live ad campaign (`422 fields.ad_campaign_id: ["invalid"]`). With no `ad_campaign_id`, a `utm_campaign` matching exactly one live campaign's `utm_campaign` (case-insensitive) links it. Both conversions copy all seven fields (a key sent in Prospect Convert's `lead` or Lead Convert's `deal` object wins). `GET /prospects`, `/leads`, `/deals` (and their exports) filter by `ad_campaign_id`.

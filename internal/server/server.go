@@ -29,14 +29,16 @@ import (
 // with a bare 413 before the handler's own size check could run. Sized at
 // MaxUploadSize plus 1MB for the multipart envelope (boundaries, part
 // headers, the other form fields sent alongside the file), so the handler
-// is what rejects an oversized file, with its own error message.
-const BodyLimit = utils.MaxUploadSize + 1<<20
+// is what rejects an oversized file, with its own error message. Multiplied
+// by utils.MaxFilesPerUpload since attachments and job evidence take up to
+// that many files in one request.
+const BodyLimit = utils.MaxFilesPerUpload*utils.MaxUploadSize + 1<<20
 
 // Server timeouts. fasthttp's are unlimited by default, so a slow or stalled
 // client could hold a connection (and its goroutine/buffer) forever.
-//   - ReadTimeout bounds reading the whole request, body included — 2
-//     minutes is a 10MB upload at under 1 Mbit/s, generous for a phone on a
-//     poor connection.
+//   - ReadTimeout bounds reading the whole request, body included — 5
+//     minutes is a full 5-file (50MB) upload at about 1.4 Mbit/s, workable
+//     for a phone on a poor connection.
 //   - WriteTimeout bounds writing the response — the PDF/CSV exports are
 //     rendered in the handler before the write starts, so this only has to
 //     cover shipping the bytes to a slow client.
@@ -44,7 +46,7 @@ const BodyLimit = utils.MaxUploadSize + 1<<20
 //     above typical proxy idle timeouts so the proxy, not us, closes an idle
 //     upstream connection (closing it first races the proxy's reuse of it).
 const (
-	ReadTimeout  = 2 * time.Minute
+	ReadTimeout  = 5 * time.Minute
 	WriteTimeout = 2 * time.Minute
 	IdleTimeout  = 2 * time.Minute
 )

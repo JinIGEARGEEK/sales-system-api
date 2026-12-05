@@ -20,6 +20,11 @@ import (
 const UploadDir = "./uploads"
 const MaxUploadSize = 10 * 1024 * 1024
 
+// MaxFilesPerUpload is how many files one multipart request may carry
+// (repeated `file` parts) on the endpoints that take several: attachments
+// and job-closure evidence.
+const MaxFilesPerUpload = 5
+
 // ErrFileTooLarge is a sentinel so callers can use errors.Is instead of
 // matching on err.Error() text, which silently breaks if this message changes.
 var ErrFileTooLarge = errors.New("file too large")
@@ -241,4 +246,21 @@ func RespondUploadError(c *fiber.Ctx, err error) error {
 	default:
 		return Internal(c, "Failed to save file")
 	}
+}
+
+// FormFiles returns the request's repeated `file` parts, in the order
+// sent. Nil when the request isn't multipart or carries no file. The
+// caller checks the count against MaxFilesPerUpload (TooManyFiles).
+func FormFiles(c *fiber.Ctx) []*multipart.FileHeader {
+	form, err := c.MultipartForm()
+	if err != nil {
+		return nil
+	}
+	return form.File["file"]
+}
+
+// TooManyFiles is the 422 for more than MaxFilesPerUpload files.
+func TooManyFiles(c *fiber.Ctx) error {
+	msg := fmt.Sprintf("at most %d files per upload", MaxFilesPerUpload)
+	return ValidationError(c, msg, map[string][]string{"file": {msg}})
 }
