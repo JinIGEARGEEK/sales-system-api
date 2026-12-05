@@ -294,7 +294,7 @@ func (h *CampaignHandler) Progress(c *fiber.Ctx) error {
 }
 
 // canReadDeals mirrors the /deals access rules: the caller's role must be in
-// SalesPipelineRoles (Production has no deal access), and an /open request's
+// SalesPipelineRoles (Operation has no deal access), and an /open request's
 // API key must also hold deals:read.
 func canReadDeals(c *fiber.Ctx) bool {
 	role := middleware.CurrentRole(c)

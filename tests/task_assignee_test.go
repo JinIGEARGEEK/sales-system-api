@@ -14,13 +14,13 @@ import (
 
 // TestTaskAssignee_MustBeActiveSalesUser guards validateAssignee on task
 // Create, Update, bulk-reassign and campaign task creation: assigned_to must
-// be an active user in a sales-pipeline role. Production can't own Tasks
-// (§1.7: no access beyond Projects), nor can an inactive or missing user.
+// be an active user in a role that may hold a Task (since Production was
+// merged into Operation on 2026-12-05 that is every role), so the cases left
+// are an inactive or missing user.
 func TestTaskAssignee_MustBeActiveSalesUser(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
 	inactive := testutil.CreateUser(t, db, models.RoleSalesRep)
 	require.NoError(t, db.Model(inactive).Update("is_active", false).Error)
 	deal := seedDeal(t, db, nil)
@@ -29,7 +29,7 @@ func TestTaskAssignee_MustBeActiveSalesUser(t *testing.T) {
 	require.NoError(t, db.Create(&campaign).Error)
 	due := time.Now().AddDate(0, 0, 3).Format(time.RFC3339)
 
-	for name, to := range map[string]uint{"production": production.ID, "inactive": inactive.ID, "missing": 99999} {
+	for name, to := range map[string]uint{"inactive": inactive.ID, "missing": 99999} {
 		var errBody sessionErrBody
 		req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/tasks", map[string]interface{}{
 			"related_type": "deal", "related_id": deal.ID, "title": "Call", "due_date": due, "assigned_to": to,

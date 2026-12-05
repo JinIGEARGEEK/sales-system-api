@@ -222,7 +222,7 @@ func TestUserRoleChangeToProduction_ReassignTo(t *testing.T) {
 	r := seedOwnedRecords(t, db, rep.ID)
 
 	body := map[string]interface{}{
-		"first_name": rep.FirstName, "email": rep.Email, "role": models.RoleProduction, "reassign_to": heir.ID,
+		"first_name": rep.FirstName, "email": rep.Email, "role": models.RoleOperation, "reassign_to": heir.ID,
 	}
 	req := testutil.AuthRequest(t, http.MethodPut, "/api/v1/users/"+itoa(rep.ID), body, admin.ID, admin.Role)
 	require.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
@@ -231,7 +231,7 @@ func TestUserRoleChangeToProduction_ReassignTo(t *testing.T) {
 	var entry models.AuditLogEntry
 	require.NoError(t, db.Where("entity_type = ? AND entity_id = ? AND action = ?", "user", rep.ID, "role_changed").Take(&entry).Error)
 	assert.Equal(t, string(models.RoleSalesRep), entry.Before["role"])
-	assert.Equal(t, string(models.RoleProduction), entry.After["role"])
+	assert.Equal(t, string(models.RoleOperation), entry.After["role"])
 }
 
 // TestUserReassignTo_Invalid — reassign_to must be an active sales-role user
@@ -240,7 +240,7 @@ func TestUserReassignTo_Invalid(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	inactive := testutil.CreateUser(t, db, models.RoleSalesRep)
 	require.NoError(t, db.Model(inactive).Update("is_active", false).Error)
 	r := seedOwnedRecords(t, db, rep.ID)

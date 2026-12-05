@@ -93,7 +93,7 @@ func TestLeadProspect_ValidateAssignee(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	inactive := testutil.CreateUser(t, db, models.RoleSalesRep)
 	require.NoError(t, db.Model(inactive).Update("is_active", false).Error)
 

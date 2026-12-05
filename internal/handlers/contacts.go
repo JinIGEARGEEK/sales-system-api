@@ -153,7 +153,7 @@ func validateContactForm(c *fiber.Ctx, db *gorm.DB, form contactForm, requireCom
 // @Param allow_duplicate query bool false "true creates the contact even if another has the same email or phone"
 // @Success 201 {object} models.Contact
 // @Failure 400 {object} map[string]interface{} "Invalid body (e.g. a field sent as the wrong JSON type)"
-// @Failure 403 {object} map[string]interface{} "Production role"
+// @Failure 403 {object} map[string]interface{} "Operation role"
 // @Failure 409 {object} map[string]interface{} "Another contact has the same email or phone (error.fields, error.duplicate_of)"
 // @Failure 422 {object} map[string]interface{} "Missing company_id/name, a company_id naming no Company, invalid email/phone, inactive role_title, or invalid status"
 // @Router /contacts [post]

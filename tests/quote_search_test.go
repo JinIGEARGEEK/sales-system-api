@@ -52,7 +52,7 @@ func TestQuoteSearch(t *testing.T) {
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 	otherRep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 
 	repDeal := seedDeal(t, db, &rep.ID)
 	otherDeal := seedDeal(t, db, &otherRep.ID)
@@ -173,7 +173,7 @@ func TestQuoteGet(t *testing.T) {
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	otherRep := testutil.CreateUser(t, db, models.RoleSalesRep)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 
 	deal := seedDeal(t, db, &otherRep.ID)
 	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")

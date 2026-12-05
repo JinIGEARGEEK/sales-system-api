@@ -37,8 +37,8 @@ type Project struct {
 	// Job closure (2026-12-05): a Project becomes Completed only through
 	// POST /projects/:id/complete, with a closing note and optional evidence
 	// (a signed delivery/acceptance document, handover photos, ...) from
-	// whoever did the work. Works whether the closer is Production or, in a
-	// team with no Production users, Sales. Reopening (any other status)
+	// whoever did the work. Works whether the closer is Operation or, in a
+	// team with no Operation users, Sales. Reopening (any other status)
 	// clears CompletedAt/CompletedBy; the last note and files stay as history.
 	CompletionNote string `json:"completion_note"`
 	// CompletionFiles — the last closure's evidence files (0 to 5), in

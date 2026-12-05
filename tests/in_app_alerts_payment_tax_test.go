@@ -221,7 +221,7 @@ func TestQuoteDuplicate_CopiesAsNewDraft(t *testing.T) {
 	other := testutil.CreateUser(t, db, models.RoleSalesRep)
 	resp = doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/quotes/"+itoa(src.ID)+"/duplicate", nil, other.ID, other.Role), nil)
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	resp = doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/quotes/"+itoa(src.ID)+"/duplicate", nil, production.ID, production.Role), nil)
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	resp = doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, "/api/v1/quotes/999999/duplicate", nil, rep.ID, rep.Role), nil)

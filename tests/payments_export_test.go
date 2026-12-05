@@ -39,7 +39,7 @@ func TestPaymentsExport_Roles(t *testing.T) {
 	for role, want := range map[models.Role]int{
 		models.RoleAdmin: http.StatusOK, models.RoleSalesManager: http.StatusOK,
 		models.RoleSalesRep: http.StatusForbidden, models.RoleMarketing: http.StatusForbidden,
-		models.RoleProduction: http.StatusForbidden,
+		models.RoleOperation: http.StatusForbidden,
 	} {
 		u := testutil.CreateUser(t, db, role)
 		status, _, _ := exportPayments(t, app, u, "")

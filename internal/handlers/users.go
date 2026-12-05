@@ -93,7 +93,7 @@ func validateUserRole(c *fiber.Ctx, role models.Role) error {
 	if models.IsValidRole(role) {
 		return nil
 	}
-	msg := "role must be one of Admin, Sales Rep, Sales Manager, Production, Marketing"
+	msg := "role must be one of Admin, Sales Rep, Sales Manager, Marketing, Operation"
 	_ = utils.ValidationError(c, msg, map[string][]string{"role": {msg}})
 	return utils.ErrHandled
 }
@@ -119,7 +119,7 @@ type userForm struct {
 // @Param body body userForm true "User fields (first_name, last_name, email, tel, password, role, status, notes)"
 // @Success 201 {object} models.User
 // @Failure 400 {object} map[string]interface{} "Invalid body"
-// @Failure 422 {object} map[string]interface{} "Missing first_name/email, email not on the company domain or already in use, or role not one of Admin/Sales Rep/Sales Manager/Production/Marketing"
+// @Failure 422 {object} map[string]interface{} "Missing first_name/email, email not on the company domain or already in use, or role not one of Admin/Sales Rep/Sales Manager/Operation/Marketing"
 // @Router /users [post]
 func (h *UserHandler) Create(c *fiber.Ctx) error {
 	var form userForm
@@ -221,7 +221,7 @@ type userWriteResponse struct {
 
 // Update godoc
 // @Summary Update a user (Admin only)
-// @Description Admin only. Full update; email must be on the allowed company domain and role one of the known roles. Password is only changed if provided (forces must_change_password true; refused with 422 while password sign-in is off). Changing role, resetting the password, or deactivating signs the user out of every existing session (their tokens stop working immediately). The caller cannot change their own role or deactivate themselves (422), and the last active Admin cannot be demoted or deactivated (409). Role and is_active changes write role_changed/activated/deactivated audit entries. When the update deactivates the user or moves them to a role that can't own pipeline records (Production), the response adds open_records (their remaining open Deals/Leads/Prospects/pending Tasks); an optional reassign_to (an active sales-role user) first moves those records to that user in the same transaction, reported in reassigned. The response never includes password_hash (excluded via json:"-").
+// @Description Admin only. Full update; email must be on the allowed company domain and role one of the known roles. Password is only changed if provided (forces must_change_password true; refused with 422 while password sign-in is off). Changing role, resetting the password, or deactivating signs the user out of every existing session (their tokens stop working immediately). The caller cannot change their own role or deactivate themselves (422), and the last active Admin cannot be demoted or deactivated (409). Role and is_active changes write role_changed/activated/deactivated audit entries. When the update deactivates the user or moves them to a role that can't own pipeline records (Operation), the response adds open_records (their remaining open Deals/Leads/Prospects/pending Tasks); an optional reassign_to (an active sales-role user) first moves those records to that user in the same transaction, reported in reassigned. The response never includes password_hash (excluded via json:"-").
 // @Tags users
 // @Security BearerAuth
 // @Accept json
@@ -232,7 +232,7 @@ type userWriteResponse struct {
 // @Failure 400 {object} map[string]interface{} "Invalid body"
 // @Failure 404 {object} map[string]interface{} "User not found"
 // @Failure 409 {object} map[string]interface{} "Would demote or deactivate the last active Admin"
-// @Failure 422 {object} map[string]interface{} "Missing email, email not on the company domain, role not one of Admin/Sales Rep/Sales Manager/Production/Marketing, changing your own role or deactivating yourself, or an invalid reassign_to"
+// @Failure 422 {object} map[string]interface{} "Missing email, email not on the company domain, role not one of Admin/Sales Rep/Sales Manager/Operation/Marketing, changing your own role or deactivating yourself, or an invalid reassign_to"
 // @Router /users/{id} [put]
 func (h *UserHandler) Update(c *fiber.Ctx) error {
 	var user models.User
@@ -659,7 +659,7 @@ type teamMember struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	// Role lets pickers offer only users who may own a record: assigned_to
-	// accepts Admin, Sales Rep, Sales Manager and Marketing, not Production.
+	// accepts Admin, Sales Rep, Sales Manager and Marketing, not Operation.
 	Role models.Role `json:"role"`
 }
 

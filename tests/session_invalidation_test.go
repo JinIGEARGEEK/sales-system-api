@@ -54,7 +54,7 @@ func TestUserUpdate_RoleChangeRevokesSessions(t *testing.T) {
 	require.Equal(t, http.StatusOK, meStatus(t, app, oldToken))
 
 	req := testutil.AuthRequest(t, http.MethodPut, "/api/v1/users/"+itoa(target.ID),
-		userUpdateBody(target, map[string]string{"role": string(models.RoleProduction)}), admin.ID, admin.Role)
+		userUpdateBody(target, map[string]string{"role": string(models.RoleOperation)}), admin.ID, admin.Role)
 	require.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
 
 	assert.Equal(t, http.StatusUnauthorized, meStatus(t, app, oldToken))
@@ -83,7 +83,7 @@ func TestRequireAuth_RoleComesFromDB(t *testing.T) {
 	user := testutil.CreateUser(t, db, models.RoleAdmin)
 	token := testutil.Token(t, user.ID, models.RoleAdmin)
 
-	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).Update("role", models.RoleProduction).Error)
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).Update("role", models.RoleOperation).Error)
 	middleware.InvalidateAuthCache(user.ID)
 
 	resp := doJSON(t, app, testutil.NewRequest(t, http.MethodGet, "/api/v1/users", nil, token), nil)

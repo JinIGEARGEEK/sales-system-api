@@ -42,7 +42,7 @@ var accessGateRoutes = []struct{ method, path string }{
 
 func TestAccess_ProductionForbidden(t *testing.T) {
 	app, db := testutil.App(t)
-	prod := testutil.CreateUser(t, db, models.RoleProduction)
+	prod := testutil.CreateUser(t, db, models.RoleOperation)
 
 	for _, r := range accessGateRoutes {
 		t.Run(r.method+" "+r.path, func(t *testing.T) {
@@ -86,7 +86,7 @@ func TestAccess_CompanyContactDeleteManagersOnly(t *testing.T) {
 	company := seedCompany(t, db)
 	contact := seedContact(t, db, company.ID)
 
-	for _, role := range []models.Role{models.RoleSalesRep, models.RoleMarketing, models.RoleProduction} {
+	for _, role := range []models.Role{models.RoleSalesRep, models.RoleMarketing, models.RoleOperation} {
 		u := testutil.CreateUser(t, db, role)
 		for _, path := range []string{"/api/v1/companies/" + itoa(company.ID), "/api/v1/contacts/" + itoa(contact.ID)} {
 			req := testutil.AuthRequest(t, http.MethodDelete, path, nil, u.ID, u.Role)

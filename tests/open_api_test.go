@@ -536,7 +536,7 @@ func TestOpenAPI_ProductWritesNeedAdminOwner(t *testing.T) {
 	require.NoError(t, db.Create(&product).Error)
 	body := map[string]interface{}{"name": "Changed", "category": "Software", "price": 1.0}
 
-	for _, role := range []models.Role{models.RoleSalesRep, models.RoleProduction, models.RoleOperation} {
+	for _, role := range []models.Role{models.RoleSalesRep, models.RoleOperation} {
 		owner := testutil.CreateUser(t, db, role)
 		key := createAPIKey(t, app, admin.ID, owner.ID) // legacy scopes: includes products:write
 		resp := doJSON(t, app, openRequest(t, http.MethodPost, "/api/v1/open/products", body, key), nil)
@@ -740,7 +740,7 @@ func TestOpenAPI_DealPaymentInstallmentsList(t *testing.T) {
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 
 	deal := seedDeal(t, db, &rep.ID)
 	past := time.Now().AddDate(0, 0, -10)
@@ -915,7 +915,7 @@ func TestOpenAPI_CompanyBranchPostalCodes(t *testing.T) {
 func TestOpenAPI_PipelineGroupsRoleGated(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
 
 	productionKey := createAPIKey(t, app, admin.ID, production.ID)

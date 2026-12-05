@@ -15,20 +15,24 @@ const (
 	RoleAdmin        Role = "Admin"
 	RoleSalesRep     Role = "Sales Rep"
 	RoleSalesManager Role = "Sales Manager"
-	RoleProduction   Role = "Production"
+	// RoleProduction is retired (2026-12-05): merged into RoleOperation,
+	// which can do everything it could plus Tasks. Kept only so the boot
+	// migration (database.MergeProductionIntoOperation) can name it; it is
+	// not in ValidRoles, so no user can be given it.
+	RoleProduction Role = "Production"
 	// RoleMarketing owns the Prospect funnel (pre-Lead Company/Contact
 	// outreach); see biz_spec/feature-spec.md's Prospect Management section
 	// (it isn't in spec §1.7's RBAC table).
 	RoleMarketing Role = "Marketing"
 	// RoleOperation (2026-12-05) is the company's own delivery/operations
-	// staff: Production's Project access (status, reference) plus closing
-	// jobs with evidence, attaching files to Projects, and being assigned
-	// Tasks. Like Production, no Leads/Deals/Prospects/Companies of its own.
+	// staff: a Project's status and reference, closing jobs with evidence,
+	// attaching files to Projects, and being assigned Tasks. No Leads/Deals/
+	// Prospects/Companies of its own. Absorbed the old Production role.
 	RoleOperation Role = "Operation"
 )
 
 // ValidRoles is every Role — the set RequireRoles gates are written against.
-var ValidRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleProduction, RoleMarketing, RoleOperation}
+var ValidRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
 
 func IsValidRole(r Role) bool {
 	return slices.Contains(ValidRoles, r)
@@ -40,7 +44,7 @@ var SalesPipelineRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleM
 
 // ProjectFieldLimitedRoles may update only a Project's status and
 // production_reference (projects.go's Update).
-var ProjectFieldLimitedRoles = []Role{RoleProduction, RoleOperation}
+var ProjectFieldLimitedRoles = []Role{RoleOperation}
 
 // ProjectCloseRoles may close a job (POST /projects/:id/complete): the Sales
 // roles, so a team with no operations staff isn't stuck, and the people who
@@ -58,7 +62,7 @@ var AdCampaignWriteRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
 // AdReportRoles may read the ad performance report.
 var AdReportRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
 
-var ProjectCloseRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleProduction, RoleOperation}
+var ProjectCloseRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
 
 // TaskAssigneeRoles may be assigned a Task: the Sales roles plus Operation
 // (follow-ups on a delivery). Deals/Leads/Prospects stay SalesPipelineRoles.

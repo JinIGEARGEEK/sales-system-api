@@ -55,7 +55,7 @@ func TestAttachmentList_RequiresRelatedRecord(t *testing.T) {
 // Company attachments stay readable by every role, same as the Company.
 func TestAttachmentList_ParentReadAccess(t *testing.T) {
 	app, db := testutil.App(t)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 
 	deal := seedDeal(t, db, nil)

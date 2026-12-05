@@ -274,7 +274,7 @@ func TestActivitiesList_FiltersAndStageChangeFeed(t *testing.T) {
 	})
 
 	t.Run("a role outside the audit-log gate gets the plain list", func(t *testing.T) {
-		production := testutil.CreateUser(t, db, models.RoleProduction)
+		production := testutil.CreateUser(t, db, models.RoleOperation)
 		var out pagedFeed
 		require.Equal(t, http.StatusOK, get(t, production, "include_stage_changes=true", &out))
 		assert.EqualValues(t, 2, out.Total)

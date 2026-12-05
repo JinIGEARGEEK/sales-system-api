@@ -62,7 +62,7 @@ func TestMerge_Roles(t *testing.T) {
 	target, source := seedCompany(t, db), seedCompany(t, db)
 	ct, cs := seedContact(t, db, target.ID), seedContact(t, db, target.ID)
 
-	for _, role := range []models.Role{models.RoleSalesRep, models.RoleMarketing, models.RoleProduction} {
+	for _, role := range []models.Role{models.RoleSalesRep, models.RoleMarketing, models.RoleOperation} {
 		u := testutil.CreateUser(t, db, role)
 		resp, _ := postMerge(t, app, "companies", target.ID, map[string]interface{}{"source_ids": []uint{source.ID}}, u)
 		assert.Equal(t, http.StatusForbidden, resp.StatusCode, role)

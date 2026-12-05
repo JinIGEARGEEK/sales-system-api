@@ -177,7 +177,7 @@ func TestLeadList_TagAndScoreBandFilters(t *testing.T) {
 func TestCampaignProgress_DealFieldsNeedDealAccess(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
-	prod := testutil.CreateUser(t, db, models.RoleProduction)
+	prod := testutil.CreateUser(t, db, models.RoleOperation)
 	company := seedCompany(t, db)
 	contact := seedContact(t, db, company.ID)
 	campaign := createCampaign(t, app, admin)

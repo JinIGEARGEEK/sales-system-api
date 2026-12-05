@@ -193,7 +193,7 @@ func TestImportMappedRows_RejectsEmptyAndOversizedBodies(t *testing.T) {
 
 func TestImportMappedRows_ProductionHasNoAccess(t *testing.T) {
 	app, db := testutil.App(t)
-	user := testutil.CreateUser(t, db, models.RoleProduction)
+	user := testutil.CreateUser(t, db, models.RoleOperation)
 	rows := []mappedRow{{"company": mappedRow{"name": "Co"}}}
 	resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, mappedImportPath, map[string]interface{}{"rows": rows}, user.ID, user.Role), nil)
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)

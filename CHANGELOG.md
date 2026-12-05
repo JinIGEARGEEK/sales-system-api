@@ -4,6 +4,11 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Production merged into Operation
+
+- **Changed:** the Production role is retired. Operation could already do everything Production could (a Project's status/reference, closing jobs) plus Tasks and Project attachments, so the two are now one role. `POST`/`PUT /users` with `role: "Production"` is a `422` (`fields.role`).
+- **Migration:** on startup, every Production user becomes Operation and is signed out once (`token_version + 1`) so the app reloads the role. Idempotent (`database.MergeProductionIntoOperation`).
+
 ## Unreleased — Upload up to 5 files at once
 
 - **Changed:** `POST /attachments` (multipart) takes 1–5 files as repeated `file` parts. `related_type`/`related_id`/`category`/`caption` apply to every file. One file still returns the attachment object; several return an array in upload order. All or nothing: if one file is rejected (type/size), none are saved. More than 5 is `422` (`fields.file`).

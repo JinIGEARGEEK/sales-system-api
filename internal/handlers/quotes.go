@@ -66,7 +66,7 @@ type quoteWithDeal struct {
 
 // Search godoc
 // @Summary List / search quotes across all deals (Admin/Sales Rep/Sales Manager/Marketing)
-// @Description Paginated quotes, newest first, for the global search bar. search matches number, reference_number or the parent Deal's title (case-insensitive substring). Quotes whose Deal is soft-deleted are excluded. Each row's status reflects EffectiveStatus (may report "expired") and carries deal_title. Row scope matches GET /deals: every sales-pipeline role sees every Deal's quotes. Production: 403.
+// @Description Paginated quotes, newest first, for the global search bar. search matches number, reference_number or the parent Deal's title (case-insensitive substring). Quotes whose Deal is soft-deleted are excluded. Each row's status reflects EffectiveStatus (may report "expired") and carries deal_title. Row scope matches GET /deals: every sales-pipeline role sees every Deal's quotes. Operation: 403.
 // @Tags quotes
 // @Security BearerAuth
 // @Produce json
@@ -74,7 +74,7 @@ type quoteWithDeal struct {
 // @Param page query int false "Page (default 1)"
 // @Param per_page query int false "Rows per page (default 20, max 200)"
 // @Success 200 {object} map[string]interface{} "Paginated quote list (data, page, per_page, total, total_page, next, prev); each row is a Quote plus deal_title"
-// @Failure 403 {object} map[string]interface{} "Production role"
+// @Failure 403 {object} map[string]interface{} "Operation role"
 // @Router /quotes [get]
 func (h *QuoteHandler) Search(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
@@ -103,13 +103,13 @@ func (h *QuoteHandler) Search(c *fiber.Ctx) error {
 
 // Get godoc
 // @Summary Get a quote (Admin/Sales Rep/Sales Manager/Marketing)
-// @Description A single Quote with its effective status (may report "expired") and the parent Deal's deal_title. Read-only, no CanWrite ownership check (same as List/Export-PDF). Backs the full-page Quote editor. Production: 403.
+// @Description A single Quote with its effective status (may report "expired") and the parent Deal's deal_title. Read-only, no CanWrite ownership check (same as List/Export-PDF). Backs the full-page Quote editor. Operation: 403.
 // @Tags quotes
 // @Security BearerAuth
 // @Produce json
 // @Param id path int true "Quote ID"
 // @Success 200 {object} quoteWithDeal
-// @Failure 403 {object} map[string]interface{} "Production role"
+// @Failure 403 {object} map[string]interface{} "Operation role"
 // @Failure 404 {object} map[string]interface{} "Quote not found, or its Deal is deleted"
 // @Router /quotes/{id} [get]
 func (h *QuoteHandler) Get(c *fiber.Ctx) error {

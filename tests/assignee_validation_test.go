@@ -24,7 +24,7 @@ func dealPutBody(deal *models.Deal, assignedTo *uint) map[string]interface{} {
 // two kinds of user validateAssignee rejects — plus a nonexistent id.
 func badAssignees(t *testing.T, db *gorm.DB) map[string]uint {
 	t.Helper()
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	// Operation can be assigned Tasks, never a Deal/Lead/Prospect.
 	operation := testutil.CreateUser(t, db, models.RoleOperation)
 	inactive := testutil.CreateUser(t, db, models.RoleSalesRep)
