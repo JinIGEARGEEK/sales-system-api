@@ -16,7 +16,7 @@ import (
 func TestAttachmentCreate_RBAC(t *testing.T) {
 	app, db := testutil.App(t)
 	company := seedCompany(t, db)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 
 	body := map[string]interface{}{

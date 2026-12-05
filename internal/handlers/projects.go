@@ -65,7 +65,7 @@ type projectWithCompany struct {
 
 // List godoc
 // @Summary List projects
-// @Description Paginated cross-company Project view (the single-Company view ListForCompany can't provide) — merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Production-role field restriction only affects Update). FR-CRM-067.
+// @Description Paginated cross-company Project view (the single-Company view ListForCompany can't provide) — merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Operation-role field restriction only affects Update). FR-CRM-067.
 // @Tags projects
 // @Security BearerAuth
 // @Produce json
@@ -233,27 +233,27 @@ func (h *ProjectHandler) CreateOpen(c *fiber.Ctx) error {
 	return h.saveNewProject(c, newProjectFromForm(form.projectForm, company.ID))
 }
 
-// productionFieldForm is the field set Production may touch — §8.3/§1.7.
+// productionFieldForm is the field set Operation may touch — §8.3/§1.7.
 type productionFieldForm struct {
 	Status              *models.ProjectStatus `json:"status"`
 	ProductionReference *string               `json:"production_reference"`
 }
 
-// productionAllowedKeys are the only JSON body keys Production may send.
+// productionAllowedKeys are the only JSON body keys Operation may send.
 var productionAllowedKeys = map[string]bool{"status": true, "production_reference": true}
 
 // Update godoc
 // @Summary Update a project
-// @Description Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Production role is restricted to only status and production_reference — sending any other JSON body key as Production returns 403. Writes an audit-log entry when status changes (FR-CRM-082).
+// @Description Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Operation role is restricted to only status and production_reference — sending any other JSON body key as Operation returns 403. Writes an audit-log entry when status changes (FR-CRM-082).
 // @Tags projects
 // @Security BearerAuth
 // @Accept json
 // @Produce json
 // @Param id path int true "Project ID"
-// @Param body body projectForm true "Project fields (Production role: status/production_reference only)"
+// @Param body body projectForm true "Project fields (Operation role: status/production_reference only)"
 // @Success 200 {object} models.Project
 // @Failure 400 {object} map[string]interface{} "Invalid body"
-// @Failure 403 {object} map[string]interface{} "Production role attempted to update a field other than status/production_reference"
+// @Failure 403 {object} map[string]interface{} "Operation role attempted to update a field other than status/production_reference"
 // @Failure 404 {object} map[string]interface{} "Project not found"
 // @Router /projects/{id} [patch]
 func (h *ProjectHandler) Update(c *fiber.Ctx) error {
@@ -271,7 +271,7 @@ func (h *ProjectHandler) Update(c *fiber.Ctx) error {
 	if slices.Contains(models.ProjectFieldLimitedRoles, middleware.CurrentRole(c)) {
 		for key := range raw {
 			if !productionAllowedKeys[key] {
-				return utils.Forbidden(c, "Production and Operation may only update status and production_reference")
+				return utils.Forbidden(c, "Operation may only update status and production_reference")
 			}
 		}
 
@@ -353,7 +353,7 @@ func requireCompletionEvidence(c *fiber.Ctx) error {
 
 // Complete godoc
 // @Summary Close a job: mark a project Completed with a note and evidence
-// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 10MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles, Production and Operation (whoever confirms the work is done; a team with no Production users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
+// @Description Sets status Completed, completed_at/completed_by, completion_note and the uploaded evidence files (completion_files; completion_file_url/completion_file_name mirror the first). The note is required; 0–5 files, each up to 10MB, sent as repeated `file` parts (without any, evidence from an earlier closure is kept; with some, they replace it). Open to the Sales roles and Operation (whoever confirms the work is done; a team with no Operation users closes jobs from Sales). Writes the status-change audit entry. A project that is already Completed is a 409; Cancelled must be reopened first (409).
 // @Tags projects
 // @Security BearerAuth
 // @Accept multipart/form-data

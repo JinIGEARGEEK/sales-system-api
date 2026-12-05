@@ -8,12 +8,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/igeargeek/sales-system-api/internal/database"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/testutil"
 )
 
 // The Operation role (2026-12-05): the company's own delivery staff.
-// Production's Project access plus closing jobs, attaching files to
+// A Project's status and reference, closing jobs, attaching files to
 // Projects, and being assigned Tasks; no sales-pipeline records.
 func TestOperationRole(t *testing.T) {
 	app, db := testutil.App(t)
@@ -37,7 +38,7 @@ func TestOperationRole(t *testing.T) {
 		// Deals/Leads/Prospects: tests/assignee_validation_test.go's badAssignees.
 	})
 
-	t.Run("updates a project's status only, like Production", func(t *testing.T) {
+	t.Run("updates a project's status only", func(t *testing.T) {
 		req := testutil.AuthRequest(t, http.MethodPatch, "/api/v1/projects/"+itoa(project.ID), map[string]interface{}{"status": "In Progress"}, ops.ID, ops.Role)
 		assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
 		req = testutil.AuthRequest(t, http.MethodPatch, "/api/v1/projects/"+itoa(project.ID), map[string]interface{}{"name": "Renamed"}, ops.ID, ops.Role)
@@ -115,4 +116,39 @@ func TestHandOff_AuditedForLeadProspectTask(t *testing.T) {
 	}, rep.ID, rep.Role)
 	require.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
 	assert.Equal(t, int64(1), audits("task", task.Data.ID), "handed to Operation")
+}
+
+// Production was merged into Operation (2026-12-05): the role can't be given
+// any more, and the boot migration moves existing Production users over and
+// signs them out once so the app reloads their role.
+func TestProductionMergedIntoOperation(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+
+	t.Run("Production is no longer a valid role", func(t *testing.T) {
+		assert.False(t, models.IsValidRole(models.RoleProduction))
+		req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/users", map[string]interface{}{
+			"first_name": "Somchai", "last_name": "D", "email": "somchai.prod@igeargeek.com", "password": "Passw0rd!x",
+			"role": "Production", "status": "active",
+		}, admin.ID, admin.Role)
+		var errBody sessionErrBody
+		assert.Equal(t, http.StatusUnprocessableEntity, doJSON(t, app, req, &errBody).StatusCode)
+		assert.True(t, errField(errBody, "role"))
+	})
+
+	t.Run("boot migration moves Production users to Operation", func(t *testing.T) {
+		legacy := testutil.CreateUser(t, db, models.RoleSalesRep)
+		require.NoError(t, db.Model(legacy).Updates(map[string]interface{}{"role": "Production", "token_version": 3}).Error)
+
+		require.NoError(t, database.MergeProductionIntoOperation(db))
+		require.NoError(t, database.MergeProductionIntoOperation(db), "a second run is a no-op")
+
+		var stored models.User
+		require.NoError(t, db.First(&stored, legacy.ID).Error)
+		assert.Equal(t, models.RoleOperation, stored.Role)
+		assert.Equal(t, 4, stored.TokenVersion, "signed out once, not on every boot")
+		var left int64
+		require.NoError(t, db.Model(&models.User{}).Where("role = ?", "Production").Count(&left).Error)
+		assert.Zero(t, left)
+	})
 }

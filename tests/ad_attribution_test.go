@@ -183,7 +183,7 @@ func TestAdCampaigns_CRUDAndRoles(t *testing.T) {
 	app, db := testutil.App(t)
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	operation := testutil.CreateUser(t, db, models.RoleOperation)
 
 	as := func(u *models.User, method, path string, body interface{}, out interface{}) int {
@@ -498,7 +498,7 @@ func TestAdPerformanceReport(t *testing.T) {
 	t.Run("roles", func(t *testing.T) {
 		for role, want := range map[models.Role]int{
 			models.RoleMarketing: fiber.StatusOK, models.RoleSalesManager: fiber.StatusOK,
-			models.RoleSalesRep: fiber.StatusForbidden, models.RoleProduction: fiber.StatusForbidden, models.RoleOperation: fiber.StatusForbidden,
+			models.RoleSalesRep: fiber.StatusForbidden, models.RoleOperation: fiber.StatusForbidden,
 		} {
 			u := testutil.CreateUser(t, db, role)
 			for _, p := range []string{"/api/v1/reports/ad-performance", "/api/v1/reports/ad-performance/export"} {
@@ -535,7 +535,7 @@ func TestProspectSourceReport_OpenToMarketing(t *testing.T) {
 			assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode, "%s %s", role, path)
 		}
 	}
-	prod := testutil.CreateUser(t, db, models.RoleProduction)
+	prod := testutil.CreateUser(t, db, models.RoleOperation)
 	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/reports/prospect-source-conversion", nil, prod.ID, prod.Role)
 	assert.Equal(t, http.StatusForbidden, doJSON(t, app, req, nil).StatusCode)
 }

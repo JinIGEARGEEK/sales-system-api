@@ -188,6 +188,9 @@ func AutoMigrate(db *gorm.DB) error {
 	); err != nil {
 		return err
 	}
+	if err := MergeProductionIntoOperation(db); err != nil {
+		return err
+	}
 	if backfillSalesReady {
 		if err := db.Exec("UPDATE leads SET sales_ready = true WHERE classification = 'sql'").Error; err != nil {
 			return fmt.Errorf("backfill leads.sales_ready: %w", err)
@@ -844,6 +847,20 @@ func BackfillProjectCompletionFiles(db *gorm.DB) error {
 		WHERE completion_file_url IS NOT NULL AND completion_files = '[]'::jsonb`).Error
 	if err != nil {
 		return fmt.Errorf("backfill projects.completion_files: %w", err)
+	}
+	return nil
+}
+
+// MergeProductionIntoOperation moves every Production user to Operation
+// (2026-12-05: the two roles were merged; Operation does everything
+// Production did plus Tasks). Bumping token_version signs them out once, so
+// the app reloads their new role. Runs on every boot; a no-op once done.
+func MergeProductionIntoOperation(db *gorm.DB) error {
+	if err := db.Exec(
+		"UPDATE users SET role = ?, token_version = token_version + 1 WHERE role = ?",
+		models.RoleOperation, models.RoleProduction,
+	).Error; err != nil {
+		return fmt.Errorf("merge Production users into Operation: %w", err)
 	}
 	return nil
 }

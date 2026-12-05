@@ -140,7 +140,7 @@ func TestRBAC_AuditLogRestrictedForNonAdmin(t *testing.T) {
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 	manager := testutil.CreateUser(t, db, models.RoleSalesManager)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	deal := seedDeal(t, db, nil)
 
 	// Three different audit rows on/around the same Deal — only the first
@@ -220,7 +220,7 @@ func TestRBAC_AuditLogRestrictedForNonAdmin(t *testing.T) {
 // split for /tags.
 func TestRBAC_PipelineStagesLeadSourcesListOpenWritesAdminOnly(t *testing.T) {
 	app, db := testutil.App(t)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 
 	for _, path := range []string{
@@ -255,7 +255,7 @@ func TestRBAC_PipelineStagesLeadSourcesListOpenWritesAdminOnly(t *testing.T) {
 func TestRBAC_LeadsSalesPipelineRoles(t *testing.T) {
 	app, db := testutil.App(t)
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	lead := seedLead(t, db, nil)
 
 	t.Run("get is open to production", func(t *testing.T) {
@@ -314,7 +314,7 @@ func TestRBAC_LeadsSalesPipelineRoles(t *testing.T) {
 func TestRBAC_DealsSalesPipelineRoles(t *testing.T) {
 	app, db := testutil.App(t)
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	deal := seedDeal(t, db, nil)
 
 	for _, path := range []string{
@@ -397,7 +397,7 @@ func TestRBAC_ProductCatalogWritesAdminOnly(t *testing.T) {
 
 	// 2026-12-05: Sales Manager and Marketing manage the catalog too;
 	// Operation (like Sales Rep and Production) doesn't.
-	for _, role := range []models.Role{models.RoleSalesManager, models.RoleMarketing, models.RoleOperation, models.RoleProduction} {
+	for _, role := range []models.Role{models.RoleSalesManager, models.RoleMarketing, models.RoleOperation} {
 		user := testutil.CreateUser(t, db, role)
 		req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/products", map[string]interface{}{
 			"name": "Package " + string(role), "category": "",

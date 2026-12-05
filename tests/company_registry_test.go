@@ -95,8 +95,8 @@ func TestRegistryLookup(t *testing.T) {
 	assert.Equal(t, fiber.StatusServiceUnavailable, resp.StatusCode)
 	assert.Equal(t, "REGISTRY_UNAVAILABLE", errorCode(t, resp))
 
-	prod := testutil.CreateUser(t, db, models.RoleProduction)
-	resp = get(pttTaxID, models.RoleProduction, prod.ID)
+	prod := testutil.CreateUser(t, db, models.RoleOperation)
+	resp = get(pttTaxID, models.RoleOperation, prod.ID)
 	assert.Equal(t, fiber.StatusForbidden, resp.StatusCode, "same roles as the rest of /companies")
 }
 

@@ -102,7 +102,7 @@ func TestOpenAPI_Scopes(t *testing.T) {
 func TestOpenAPI_ScopeDoesNotBypassRole(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
-	prod := testutil.CreateUser(t, db, models.RoleProduction)
+	prod := testutil.CreateUser(t, db, models.RoleOperation)
 	key := createScopedKey(t, app, admin.ID, prod.ID, "operations")
 
 	require.Equal(t, fiber.StatusForbidden, openStatus(t, app, http.MethodGet, "/api/v1/open/deals", nil, key))

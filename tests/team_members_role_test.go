@@ -16,7 +16,7 @@ import (
 func TestTeamMembers_IncludesRole(t *testing.T) {
 	app, db := testutil.App(t)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 
 	var body struct {
 		Data []struct {
@@ -31,5 +31,5 @@ func TestTeamMembers_IncludesRole(t *testing.T) {
 		roles[m.ID] = m.Role
 	}
 	require.Equal(t, models.RoleSalesRep, roles[rep.ID])
-	require.Equal(t, models.RoleProduction, roles[production.ID])
+	require.Equal(t, models.RoleOperation, roles[production.ID])
 }

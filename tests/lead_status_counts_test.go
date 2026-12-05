@@ -45,7 +45,7 @@ func TestLeadStatusCounts(t *testing.T) {
 	assert.Equal(t, map[string]int64{"New": 1}, counts("?search=acme"))
 
 	t.Run("Production is refused", func(t *testing.T) {
-		production := testutil.CreateUser(t, db, models.RoleProduction)
+		production := testutil.CreateUser(t, db, models.RoleOperation)
 		req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/leads/status-counts", nil, production.ID, production.Role)
 		assert.Equal(t, http.StatusForbidden, doJSON(t, app, req, nil).StatusCode)
 	})

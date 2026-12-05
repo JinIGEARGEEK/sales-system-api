@@ -85,7 +85,7 @@ func TestProjectComplete(t *testing.T) {
 		assert.Nil(t, out.Data.CompletionFileURL)
 	})
 
-	for _, role := range []models.Role{models.RoleSalesRep, models.RoleProduction} {
+	for _, role := range []models.Role{models.RoleSalesRep, models.RoleOperation} {
 		t.Run(string(role)+" closes the job with evidence", func(t *testing.T) {
 			user := testutil.CreateUser(t, db, role)
 			project := newProject(models.ProjectStatusInProgress)

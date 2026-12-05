@@ -232,9 +232,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// would).
 	idempotency := middleware.RequireIdempotency(db)
 
-	// Sales-pipeline roles — every role but Production (Marketing has Sales
+	// Sales-pipeline roles — every role but Operation (Marketing has Sales
 	// Rep parity, feature-spec.md FR-CRM-123). Declared ahead of the Open API
-	// so an API key owned by a Production user gets the same 403s on
+	// so an API key owned by a Operation user gets the same 403s on
 	// Companies/Contacts/Leads/Prospects/Deals as the staff routes.
 	salesPipelineRoles := middleware.RequireRoles(models.SalesPipelineRoles...)
 	// managerRoles (Admin/Sales Manager) — also declared here for the Open
@@ -343,7 +343,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Deals — read-only, with their quotes, contracts, payments and payment
 	// schedules: what the expense system books costs against and what
 	// operations kicks a project off from. Reuses the staff handlers as-is,
-	// so their access rules carry over: salesPipelineRoles (Production keys
+	// so their access rules carry over: salesPipelineRoles (Operation keys
 	// 403), and the payment schedule's dealForSubResource CanWrite check (a
 	// Sales Rep/Marketing key only sees schedules on its own or unassigned
 	// Deals).
@@ -402,7 +402,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Post("/auth/change-password", authH.ChangePassword)
 
 	// Role gates (declared above the Open API group). salesPipelineRoles is
-	// every role but Production. managerRoles (Admin/Sales Manager) guards
+	// every role but Operation. managerRoles (Admin/Sales Manager) guards
 	// bulk actions, Trash/Restore, exports, Company/Contact delete and merge,
 	// Deal reassign, tag writes and the /reports group. adminOnly guards
 	// users, settings and catalogue writes.
@@ -422,7 +422,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/team-members", userH.TeamMembers)
 
 	// Leads — salesPipelineRoles on every route except the single-record
-	// reads, which stay open so Production can follow a link to a Lead.
+	// reads, which stay open so Operation can follow a link to a Lead.
 	leads := authed.Group("/leads")
 	leads.Get("/", salesPipelineRoles, leadH.List)
 	leads.Post("/", salesPipelineRoles, leadH.Create)
@@ -474,7 +474,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospects.Post("/:id/convert", prospectH.Convert)
 	prospects.Post("/:id/restore", managerRoles, prospectH.Restore)
 
-	// Companies — salesPipelineRoles (Production has no access, spec §1.7;
+	// Companies — salesPipelineRoles (Operation has no access, spec §1.7;
 	// its Projects page reads company_name off GET /projects instead).
 	companies := authed.Group("/companies", salesPipelineRoles)
 	companies.Get("/", companyH.List)
@@ -514,7 +514,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	contacts.Post("/:id/merge", managerRoles, contactH.Merge)
 
 	// Deals — salesPipelineRoles, including every Quote/Payment/Contract
-	// sub-resource nested under a Deal (Production has no access, spec §1.7).
+	// sub-resource nested under a Deal (Operation has no access, spec §1.7).
 	deals := authed.Group("/deals", salesPipelineRoles)
 	deals.Get("/", dealH.List)
 	deals.Post("/", dealH.Create)
@@ -548,7 +548,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	activities.Put("/:id", activityH.Update)
 	activities.Delete("/:id", activityH.Delete)
 
-	// Attachments — Sales/Admin can upload (not Production). List requires a
+	// Attachments — Sales/Admin can upload (not Operation). List requires a
 	// related_type+related_id and checks the caller can read that record, and
 	// Create that they can write it (attachmentParentAccess); Delete's
 	// own-uploader-or-manager check is field-level inside the handler
@@ -579,7 +579,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	// Quotes / Payments / Contracts (top-level, non-nested routes) — the same
 	// salesPipelineRoles gate as the /deals sub-resources they belong to
-	// (Production has no Deal access). Search before "/:id".
+	// (Operation has no Deal access). Search before "/:id".
 	authed.Get("/quotes", salesPipelineRoles, quoteH.Search)
 	authed.Get("/quotes/:id", salesPipelineRoles, quoteH.Get)
 	authed.Put("/quotes/:id", salesPipelineRoles, quoteH.Update)
@@ -626,7 +626,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	// Ad campaigns (paid ads) and their monthly spend: read by the Sales
 	// roles (record forms pick one), written by Admin/Sales Manager/
-	// Marketing. Production/Operation: neither. Not on the Open API.
+	// Marketing. Operation: neither. Not on the Open API.
 	adCampaignRead := middleware.RequireRoles(models.AdCampaignReadRoles...)
 	adCampaignWrite := middleware.RequireRoles(models.AdCampaignWriteRoles...)
 	adCampaigns := authed.Group("/ad-campaigns")
@@ -657,7 +657,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/projects", projectH.List)
 	authed.Get("/projects/export", managerRoles, exportH.Projects)
 	authed.Patch("/projects/:id", projectH.Update)
-	// Closing a job (note + evidence): Sales roles and Production.
+	// Closing a job (note + evidence): Sales roles and Operation.
 	authed.Post("/projects/:id/complete", middleware.RequireRoles(models.ProjectCloseRoles...), projectH.Complete)
 
 	// Ad performance — Admin/Sales Manager/Marketing. Registered before the
@@ -779,7 +779,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	jobTitles.Delete("/:id", jobTitleOptionH.Delete)
 
 	// Product categories (the Projects page's Products tab, open to every
-	// role including Production, reads this).
+	// role including Operation, reads this).
 	authed.Get("/admin/product-categories", productCategoryOptionH.List)
 	productCategories := authed.Group("/admin/product-categories", adminOnly)
 	productCategories.Post("/", productCategoryOptionH.Create)
@@ -882,7 +882,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	// Overview Pipeline (FR-CRM-123) — Prospect/Lead/Deal lanes plus the
 	// period summary strip in one payload. Same salesPipelineRoles gate as
-	// the Lead/Deal routes it reads from (Production has no access).
+	// the Lead/Deal routes it reads from (Operation has no access).
 	authed.Get("/pipeline/overview", salesPipelineRoles, pipelineOverviewH.Overview)
 	// Forecast accuracy history (Commit/Best Case/Pipeline forecast rigor) —
 	// same "not role-gated, frontend decides" convention as the routes above.

@@ -37,7 +37,7 @@ func TestFileDownload_NameDispositionAndAccess(t *testing.T) {
 	storage := utils.NewMemoryStorage()
 	app, db := testutil.AppWithStorage(t, storage)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 	company := seedCompany(t, db)
 	deal := seedDeal(t, db, &rep.ID)
 

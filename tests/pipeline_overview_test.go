@@ -359,7 +359,7 @@ func TestPipelineOverview_LeadConvertStampsConvertedLane(t *testing.T) {
 func TestPipelineOverview_RoleGate(t *testing.T) {
 	app, db := testutil.App(t)
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
-	production := testutil.CreateUser(t, db, models.RoleProduction)
+	production := testutil.CreateUser(t, db, models.RoleOperation)
 
 	_, resp := getOverview(t, app, marketing, "")
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)

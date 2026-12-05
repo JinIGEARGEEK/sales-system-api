@@ -141,6 +141,8 @@ Every resource shares these unless noted:
 
 ### 1.7 Roles & authorization
 
+> **2026-12-05: Production merged into Operation.** The Production role is retired: Operation does everything it did (a Project's `status`/`production_reference`, closing jobs) plus Tasks and Project attachments. Existing Production users were moved to Operation on startup; the role can no longer be given (`422`). Older text below that says "Production" now means Operation.
+
 Per `feature-spec.md` §2.2 / `user-story.md`. `FR-CRM-080` (RBAC enforcement) is 🔜 **Planned** — not enforced anywhere in the frontend today (`role` is a display-only field) — but the API must enforce it from day one; UI-only hiding is explicitly called out as insufficient (`NFR-001`).
 
 | Role | Summary |
