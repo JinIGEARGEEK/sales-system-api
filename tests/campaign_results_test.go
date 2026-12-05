@@ -169,3 +169,45 @@ func TestLeadList_TagAndScoreBandFilters(t *testing.T) {
 	require.ElementsMatch(t, []uint{hot.ID, warm.ID}, ids("score_band=hot,warm"))
 	require.Empty(t, ids("score_band=hot&tag=retail"))
 }
+
+// TestCampaignProgress_DealFieldsNeedDealAccess guards that the deal counts
+// and values on GET /campaigns/:id/progress are only returned to callers who
+// could read the deals themselves: Production (no /deals access) and an Open
+// API key without deals:read still get task progress, but no deal fields.
+func TestCampaignProgress_DealFieldsNeedDealAccess(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	prod := testutil.CreateUser(t, db, models.RoleProduction)
+	company := seedCompany(t, db)
+	contact := seedContact(t, db, company.ID)
+	campaign := createCampaign(t, app, admin)
+	seedCampaignTask(t, db, campaign.ID, models.RelatedTypeCompany, company.ID)
+	require.NoError(t, db.Create(&models.Deal{CompanyID: company.ID, ContactID: contact.ID, Title: "Won", Value: 5000, Stage: models.DealStageLead, Status: models.DealStatusWon}).Error)
+
+	dealKeys := []string{"open_deals", "pipeline_value", "won_deals", "won_value"}
+	check := func(req *http.Request, wantDeals bool) {
+		t.Helper()
+		var body struct {
+			Data map[string]interface{} `json:"data"`
+		}
+		require.Equal(t, fiber.StatusOK, doJSON(t, app, req, &body).StatusCode)
+		require.Contains(t, body.Data, "total")
+		for _, k := range dealKeys {
+			if wantDeals {
+				require.Contains(t, body.Data, k)
+			} else {
+				require.NotContains(t, body.Data, k)
+			}
+		}
+	}
+
+	path := "/api/v1/campaigns/" + itoa(campaign.ID) + "/progress"
+	check(testutil.AuthRequest(t, http.MethodGet, path, nil, admin.ID, admin.Role), true)
+	check(testutil.AuthRequest(t, http.MethodGet, path, nil, prod.ID, prod.Role), false)
+
+	openPath := "/api/v1/open/campaigns/" + itoa(campaign.ID) + "/progress"
+	noDeals := createScopedKey(t, app, admin.ID, admin.ID, "", models.ScopeCampaignsRead)
+	check(openRequest(t, http.MethodGet, openPath, nil, noDeals), false)
+	withDeals := createScopedKey(t, app, admin.ID, admin.ID, "", models.ScopeCampaignsRead, models.ScopeDealsRead)
+	check(openRequest(t, http.MethodGet, openPath, nil, withDeals), true)
+}

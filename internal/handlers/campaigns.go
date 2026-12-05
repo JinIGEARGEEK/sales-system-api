@@ -270,22 +270,47 @@ func (h *CampaignHandler) Progress(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to compute campaign progress")
 	}
-	deals, err := h.dealTotals(campaign)
-	if err != nil {
-		return utils.Internal(c, "Failed to compute campaign progress")
+	resp := fiber.Map{
+		"total":     total,
+		"done":      done,
+		"pending":   pending,
+		"converted": converted,
+		"outcomes":  outcomes,
 	}
+	// Deal counts and values are only for callers who could read the deals
+	// themselves; the rest of the progress stays open to every role.
+	if canReadDeals(c) {
+		deals, err := h.dealTotals(campaign)
+		if err != nil {
+			return utils.Internal(c, "Failed to compute campaign progress")
+		}
+		resp["open_deals"] = deals.OpenDeals
+		resp["pipeline_value"] = deals.PipelineValue
+		resp["won_deals"] = deals.WonDeals
+		resp["won_value"] = deals.WonValue
+	}
+	return utils.OK(c, resp)
+}
 
-	return utils.OK(c, fiber.Map{
-		"total":          total,
-		"done":           done,
-		"pending":        pending,
-		"converted":      converted,
-		"outcomes":       outcomes,
-		"open_deals":     deals.OpenDeals,
-		"pipeline_value": deals.PipelineValue,
-		"won_deals":      deals.WonDeals,
-		"won_value":      deals.WonValue,
-	})
+// canReadDeals mirrors the /deals access rules: the caller's role must be in
+// SalesPipelineRoles (Production has no deal access), and an /open request's
+// API key must also hold deals:read.
+func canReadDeals(c *fiber.Ctx) bool {
+	role := middleware.CurrentRole(c)
+	allowed := false
+	for _, r := range models.SalesPipelineRoles {
+		if r == role {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return false
+	}
+	if _, isAPIKey := middleware.CurrentAPIKeyID(c); isAPIKey {
+		return middleware.HasScope(c, models.ScopeDealsRead)
+	}
+	return true
 }
 
 // outcomeCounts tallies this campaign's done Tasks by Outcome — every valid
