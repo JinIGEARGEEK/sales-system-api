@@ -123,9 +123,6 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if form.Name == "" {
 		return utils.ValidationError(c, "name is required", map[string][]string{"name": {"required"}})
 	}
-	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a potential customer to another team member")
-	}
 	if !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active potential customer source", map[string][]string{"source": {"invalid"}})
 	}
@@ -165,6 +162,7 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&prospect).Error; err != nil {
 		return utils.Internal(c, "Failed to create potential customer")
 	}
+	auditOwnerOnCreate(h.DB, "prospect", prospect.ID, prospect.AssignedTo, middleware.CurrentUserID(c))
 	webhooks.Emit(h.DB, models.EventProspectCreated, prospect)
 	return utils.Created(c, prospect)
 }
@@ -218,10 +216,9 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if form.Status == "" {
 		form.Status = prospect.Status // omitted keeps the stored status, not ""
 	}
-	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a potential customer to another team member")
-	}
-	if !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
+	// An unchanged source/status isn't re-validated: one an Admin
+	// deactivated since doesn't block editing the rest of the record.
+	if form.Source != prospect.Source && !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active potential customer source", map[string][]string{"source": {"invalid"}})
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
@@ -230,7 +227,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if err := rejectManualConvertedStatus(c, form.Status, prospect.Status); err != nil {
 		return nil
 	}
-	if !utils.IsActiveProspectStage(h.DB, string(form.Status)) {
+	if form.Status != prospect.Status && !utils.IsActiveProspectStage(h.DB, string(form.Status)) {
 		return utils.ValidationError(c, "status is not a valid active potential customer stage", map[string][]string{"status": {"invalid"}})
 	}
 	if !models.IsValidBusinessUnit(form.BusinessUnit) {
@@ -252,6 +249,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	// rep actually changed status on this save, since the form resubmits the
 	// Prospect's full state every time.
 	oldStatus := prospect.Status
+	oldAssignee := prospect.AssignedTo
 	oldCompanyID := prospect.CompanyID
 
 	prospect.Name, prospect.CompanyID, prospect.Email, prospect.Phone = form.Name, form.CompanyID, form.Email, form.Phone
@@ -274,6 +272,9 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	// a stage move (including into Disqualified) is treated as real contact.
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&prospect).Error; err != nil {
+			return err
+		}
+		if err := auditOwnerChange(tx, "prospect", prospect.ID, oldAssignee, prospect.AssignedTo, middleware.CurrentUserID(c)); err != nil {
 			return err
 		}
 		return utils.LogStatusChangeActivity(tx, "Potential Customer", oldStatus, prospect.Status, prospect.CompanyID, oldCompanyID, middleware.CurrentUserID(c))

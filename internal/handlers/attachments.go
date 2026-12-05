@@ -186,6 +186,17 @@ const maxAttachmentCaptionLen = 255
 func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
 
+	// Operation attaches only to Projects (evidence, handover documents).
+	if middleware.CurrentRole(c) == models.RoleOperation {
+		var target struct {
+			RelatedType models.AttachmentRelatedType `json:"related_type" form:"related_type"`
+		}
+		_ = c.BodyParser(&target)
+		if target.RelatedType != models.AttachmentRelatedProject {
+			return utils.Forbidden(c, "Operation may only attach files to a Project")
+		}
+	}
+
 	if fh, err := c.FormFile("file"); err == nil {
 		relatedType := models.AttachmentRelatedType(c.FormValue("related_type"))
 		category := models.AttachmentCategory(c.FormValue("category"))

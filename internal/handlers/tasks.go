@@ -75,7 +75,7 @@ func (h *TaskHandler) Create(c *fiber.Ctx) error {
 	if !models.IsValidTaskPriority(form.Priority) {
 		return utils.ValidationError(c, "priority is invalid", map[string][]string{"priority": {"invalid"}})
 	}
-	if err := checkNewAssignee(c, h.DB, nil, form.AssignedTo, errAssignTaskToOther); err != nil {
+	if err := checkNewAssigneeIn(c, h.DB, nil, form.AssignedTo, errAssignTaskToOther, models.TaskAssigneeRoles); err != nil {
 		return nil
 	}
 
@@ -93,6 +93,7 @@ func (h *TaskHandler) Create(c *fiber.Ctx) error {
 	if err := h.DB.Create(&task).Error; err != nil {
 		return utils.Internal(c, "Failed to create task")
 	}
+	auditOwnerOnCreate(h.DB, "task", task.ID, task.AssignedTo, middleware.CurrentUserID(c))
 	webhooks.Emit(h.DB, models.EventTaskCreated, task)
 	return utils.Created(c, task)
 }
@@ -128,7 +129,7 @@ func (h *TaskHandler) Update(c *fiber.Ctx) error {
 	if !models.IsValidTaskPriority(form.Priority) {
 		return utils.ValidationError(c, "priority is invalid", map[string][]string{"priority": {"invalid"}})
 	}
-	if err := checkNewAssignee(c, h.DB, task.AssignedTo, form.AssignedTo, errAssignTaskToOther); err != nil {
+	if err := checkNewAssigneeIn(c, h.DB, task.AssignedTo, form.AssignedTo, errAssignTaskToOther, models.TaskAssigneeRoles); err != nil {
 		return nil
 	}
 
@@ -146,9 +147,16 @@ func (h *TaskHandler) Update(c *fiber.Ctx) error {
 	if task.Priority == "" {
 		task.Priority = models.TaskPriorityMedium
 	}
+	oldAssignee := task.AssignedTo
 	task.AssignedTo = form.AssignedTo
 
-	if err := h.DB.Save(&task).Error; err != nil {
+	err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&task).Error; err != nil {
+			return err
+		}
+		return auditOwnerChange(tx, "task", task.ID, oldAssignee, task.AssignedTo, middleware.CurrentUserID(c))
+	})
+	if err != nil {
 		return utils.Internal(c, "Failed to update task")
 	}
 	webhooks.Emit(h.DB, models.EventTaskUpdated, task)
@@ -256,7 +264,7 @@ func (h *TaskHandler) BulkReassign(c *fiber.Ctx) error {
 	if !utils.ValidateBulkIDCount(c, form.IDs) {
 		return nil
 	}
-	if err := checkNewAssignee(c, h.DB, nil, form.AssignedTo, errAssignTaskToOther); err != nil {
+	if err := checkNewAssigneeIn(c, h.DB, nil, form.AssignedTo, errAssignTaskToOther, models.TaskAssigneeRoles); err != nil {
 		return nil
 	}
 

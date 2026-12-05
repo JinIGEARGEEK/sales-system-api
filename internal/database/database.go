@@ -203,6 +203,14 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := ensureDealValueQuoteFK(db); err != nil {
 		return err
 	}
+	// Lead/Prospect status names may be up to 25 characters (2026-12-05;
+	// was varchar(16)). AutoMigrate may not widen a sized varchar on its
+	// own; widening is safe and idempotent.
+	for _, table := range []string{"leads", "prospects"} {
+		if err := db.Exec("ALTER TABLE " + table + " ALTER COLUMN status TYPE varchar(25)").Error; err != nil {
+			return fmt.Errorf("widen %s.status: %w", table, err)
+		}
+	}
 	if err := backfillCompanyDomains(db); err != nil {
 		return err
 	}
@@ -627,12 +635,19 @@ func BackfillCardPositions(db *gorm.DB) error {
 // so every row created before this migration has it blank. Idempotent and
 // cheap to re-run: it only touches rows where domain is still empty.
 func backfillCompanyDomains(db *gorm.DB) error {
+	// A shared platform host (facebook.com, line.me, ...) is never a
+	// company's identity (utils.CompanyDomain): clear any stored before that.
+	for _, host := range utils.SharedWebsiteHosts() {
+		if err := db.Model(&models.Company{}).Where("domain = ? OR domain LIKE ?", host, "%."+host).Update("domain", "").Error; err != nil {
+			return fmt.Errorf("clear shared website host %s: %w", host, err)
+		}
+	}
 	var companies []models.Company
 	if err := db.Where("website <> '' AND domain = ''").Find(&companies).Error; err != nil {
 		return fmt.Errorf("load companies for domain backfill: %w", err)
 	}
 	for _, co := range companies {
-		domain := utils.ExtractDomain(co.Website)
+		domain := utils.CompanyDomain(co.Website)
 		if domain == "" {
 			continue
 		}

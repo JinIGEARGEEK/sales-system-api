@@ -180,7 +180,7 @@ func newCompanyIndex(db *gorm.DB, names, websites []string) (*companyIndex, erro
 
 	domainSet := map[string]bool{}
 	for _, w := range websites {
-		if d := utils.ExtractDomain(w); d != "" {
+		if d := utils.CompanyDomain(w); d != "" {
 			domainSet[d] = true
 		}
 	}
@@ -222,7 +222,7 @@ func newCompanyIndex(db *gorm.DB, names, websites []string) (*companyIndex, erro
 // when the row or that Company has no website. Two websites on different
 // domains are different companies, even under the same name.
 func (idx *companyIndex) lookup(name, website string) *models.Company {
-	domain := utils.ExtractDomain(website)
+	domain := utils.CompanyDomain(website)
 	if domain != "" {
 		if c, ok := idx.byDomain[domain]; ok {
 			return c
@@ -267,7 +267,7 @@ func saveImportCompany(tx *gorm.DB, idx *companyIndex, pr companyImportRow) (*mo
 			existing.Size = pr.size
 		}
 		if pr.web != "" {
-			existing.Website, existing.Domain = pr.web, utils.ExtractDomain(pr.web)
+			existing.Website, existing.Domain = pr.web, utils.CompanyDomain(pr.web)
 		}
 		if pr.address != "" {
 			address := pr.address
@@ -286,7 +286,7 @@ func saveImportCompany(tx *gorm.DB, idx *companyIndex, pr companyImportRow) (*mo
 		return found, false, "", nil
 	}
 
-	company := &models.Company{Name: pr.name, Industry: pr.industry, Size: pr.size, Website: pr.web, Domain: utils.ExtractDomain(pr.web), Status: models.StatusActive}
+	company := &models.Company{Name: pr.name, Industry: pr.industry, Size: pr.size, Website: pr.web, Domain: utils.CompanyDomain(pr.web), Status: models.StatusActive}
 	if pr.address != "" {
 		address := pr.address
 		company.Address = &address

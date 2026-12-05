@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/go-pdf/fpdf"
@@ -96,7 +97,7 @@ func RenderLineItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem) float64 {
 		pdf.Rect(x, y, descColWidth, rowHeight, "D")
 		pdf.MultiCell(descColWidth, lineHeight, item.Description, "", "L", false)
 		pdf.SetXY(x+descColWidth, y)
-		pdf.CellFormat(20, rowHeight, fmt.Sprintf("%.0f", item.Qty), "1", 0, "R", false, 0, "")
+		pdf.CellFormat(20, rowHeight, strconv.FormatFloat(item.Qty, 'f', -1, 64), "1", 0, "R", false, 0, "")
 		pdf.CellFormat(30, rowHeight, fmt.Sprintf("%.2f", item.Price), "1", 0, "R", false, 0, "")
 		pdf.CellFormat(30, rowHeight, fmt.Sprintf("%.2f", lineTotal), "1", 1, "R", false, 0, "")
 	}

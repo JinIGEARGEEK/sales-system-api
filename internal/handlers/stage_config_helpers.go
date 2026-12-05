@@ -91,11 +91,11 @@ func renameStageReferences(tx *gorm.DB, model interface{}, column, oldName, newN
 }
 
 // Records store their stage by name, in fixed-width columns: deals.stage is
-// varchar(64), prospects.status varchar(16). A longer stage name would fail
+// varchar(64), prospects.status varchar(25). A longer stage name would fail
 // the rename cascade (and every later save onto that stage).
 const (
 	maxPipelineStageNameLen = 64
-	maxProspectStageNameLen = 16
+	maxProspectStageNameLen = 25
 )
 
 // stageNameFields validates a (trimmed) stage name for create and update:

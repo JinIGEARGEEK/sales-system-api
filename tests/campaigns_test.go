@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -143,4 +144,49 @@ func TestCampaign_BulkCreateTasksRequiresTargetsAndTitle(t *testing.T) {
 		"targets": []map[string]interface{}{{"related_type": "company", "related_id": company.ID}},
 	}, admin.ID, admin.Role)
 	require.Equal(t, fiber.StatusUnprocessableEntity, doJSON(t, app, noTitle, nil).StatusCode)
+}
+
+// The run size limit is Admin-set (2026-12-05; was a fixed 200 in the UI
+// only): a run over it is a 422, and the setting is range-checked.
+func TestCampaign_RunSizeLimitIsConfigurable(t *testing.T) {
+	app, db := testutil.App(t)
+	keepSeedConfig(t, db)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	a, b := seedCompany(t, db), seedCompany(t, db)
+
+	setLimit := func(limit int) int {
+		req := testutil.AuthRequest(t, http.MethodPatch, "/api/v1/admin/settings", map[string]interface{}{
+			"quarterly_sales_target": 3000000, "annual_revenue_goal": 12000000, "campaign_max_targets": limit,
+		}, admin.ID, admin.Role)
+		return doJSON(t, app, req, nil).StatusCode
+	}
+	assert.Equal(t, fiber.StatusUnprocessableEntity, setLimit(0))
+	assert.Equal(t, fiber.StatusUnprocessableEntity, setLimit(5001))
+	require.Equal(t, fiber.StatusOK, setLimit(1))
+
+	var settings struct {
+		Data models.AppSettings `json:"data"`
+	}
+	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/admin/settings", nil, rep.ID, rep.Role)
+	require.Equal(t, fiber.StatusOK, doJSON(t, app, req, &settings).StatusCode, "the wizard reads it")
+	assert.Equal(t, 1, settings.Data.CampaignMaxTargets)
+
+	var campaign struct {
+		Data models.Campaign `json:"data"`
+	}
+	req = testutil.AuthRequest(t, http.MethodPost, "/api/v1/campaigns", map[string]interface{}{"name": "Big push", "type": "win_back"}, rep.ID, rep.Role)
+	require.Equal(t, fiber.StatusCreated, doJSON(t, app, req, &campaign).StatusCode)
+	run := func(ids ...uint) int {
+		targets := []map[string]interface{}{}
+		for _, id := range ids {
+			targets = append(targets, map[string]interface{}{"related_type": "company", "related_id": id})
+		}
+		req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/campaigns/"+itoa(campaign.Data.ID)+"/tasks", map[string]interface{}{
+			"targets": targets, "title": "Call", "due_date": time.Now().Add(24 * time.Hour).Format(time.RFC3339),
+		}, rep.ID, rep.Role)
+		return doJSON(t, app, req, nil).StatusCode
+	}
+	assert.Equal(t, fiber.StatusUnprocessableEntity, run(a.ID, b.ID), "over the limit")
+	assert.Equal(t, fiber.StatusNoContent, run(a.ID))
 }

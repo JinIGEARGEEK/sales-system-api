@@ -20,10 +20,15 @@ const (
 	// outreach); see biz_spec/feature-spec.md's Prospect Management section
 	// (it isn't in spec §1.7's RBAC table).
 	RoleMarketing Role = "Marketing"
+	// RoleOperation (2026-12-05) is the company's own delivery/operations
+	// staff: Production's Project access (status, reference) plus closing
+	// jobs with evidence, attaching files to Projects, and being assigned
+	// Tasks. Like Production, no Leads/Deals/Prospects/Companies of its own.
+	RoleOperation Role = "Operation"
 )
 
 // ValidRoles is every Role — the set RequireRoles gates are written against.
-var ValidRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleProduction, RoleMarketing}
+var ValidRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleProduction, RoleMarketing, RoleOperation}
 
 func IsValidRole(r Role) bool {
 	return slices.Contains(ValidRoles, r)
@@ -32,6 +37,27 @@ func IsValidRole(r Role) bool {
 // SalesPipelineRoles may work Leads, Deals and Prospects (and their
 // attachments) — every role but Production.
 var SalesPipelineRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing}
+
+// ProjectFieldLimitedRoles may update only a Project's status and
+// production_reference (projects.go's Update).
+var ProjectFieldLimitedRoles = []Role{RoleProduction, RoleOperation}
+
+// ProjectCloseRoles may close a job (POST /projects/:id/complete): the Sales
+// roles, so a team with no operations staff isn't stuck, and the people who
+// deliver the work.
+// ProductCatalogRoles may add and edit catalog Products (2026-12-05; was
+// Admin only): not Sales Rep, Operation or Production.
+var ProductCatalogRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
+
+var ProjectCloseRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleProduction, RoleOperation}
+
+// TaskAssigneeRoles may be assigned a Task: the Sales roles plus Operation
+// (follow-ups on a delivery). Deals/Leads/Prospects stay SalesPipelineRoles.
+var TaskAssigneeRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
+
+// AttachmentUploadRoles may upload attachments; Operation only onto a
+// Project (attachments.go's Create checks related_type).
+var AttachmentUploadRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
 
 // User is the staff account model — api-system-spec.md §2.1.
 type User struct {

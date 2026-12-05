@@ -496,6 +496,7 @@ func seedDemoData(db *gorm.DB) {
 		{FirstName: "Nina", LastName: "Sales Rep", Email: "sales.rep@igeargeek.com", Role: models.RoleSalesRep},
 		{FirstName: "Somsak", LastName: "Sales Manager", Email: "sales.manager@igeargeek.com", Role: models.RoleSalesManager},
 		{FirstName: "Ploy", LastName: "Marketing", Email: "marketing@igeargeek.com", Role: models.RoleMarketing},
+		{FirstName: "Ops", LastName: "Operation", Email: "operation@igeargeek.com", Role: models.RoleOperation},
 		{FirstName: "Dev", LastName: "Admin", Email: "dev.admin@igeargeek.com", Role: models.RoleAdmin},
 	}
 	hash, err := utils.HashPassword(demoPassword)

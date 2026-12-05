@@ -45,9 +45,9 @@ func TestStageName_Rules(t *testing.T) {
 	pBody := func(name string) map[string]interface{} {
 		return map[string]interface{}{"name": name, "sort_order": nurturing.SortOrder, "is_disqualified_stage": false}
 	}
-	assert.Equal(t, fiber.StatusUnprocessableEntity, patch(pPath, pBody("Seventeen chars!!")), "longer than prospects.status (16)")
+	assert.Equal(t, fiber.StatusUnprocessableEntity, patch(pPath, pBody("Twenty-six characters!!!!!")), "longer than prospects.status (25)")
 	assert.Equal(t, fiber.StatusUnprocessableEntity, patch(pPath, pBody("New")), "taken by another stage")
-	assert.Equal(t, fiber.StatusOK, patch(pPath, pBody("Sixteen chars!!!")))
+	assert.Equal(t, fiber.StatusOK, patch(pPath, pBody("Twenty-five characters!!!")))
 }
 
 // TestStageDefaults_FollowRenames: with the seeded names renamed, a new

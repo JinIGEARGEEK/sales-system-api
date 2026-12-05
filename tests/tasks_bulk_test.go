@@ -118,10 +118,9 @@ func TestTasksBulkReassign_ReassignsAndAudits(t *testing.T) {
 	assert.Len(t, entries, 2)
 }
 
-// TestTasksBulkReassign_RejectsAssigningToAnotherRep guards CanWrite's other
-// half: a Sales Rep may bulk-reassign their own tasks to themselves/
-// unassigned, but not to a different rep (only a manager/admin can).
-func TestTasksBulkReassign_RejectsAssigningToAnotherRep(t *testing.T) {
+// TestTasksBulkReassign_HandsOffToAnotherRep (2026-12-05; was rejected): a
+// Sales Rep may hand their own tasks to another rep, audited per task.
+func TestTasksBulkReassign_HandsOffToAnotherRep(t *testing.T) {
 	app, db := testutil.App(t)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
 	otherRep := testutil.CreateUser(t, db, models.RoleSalesRep)
@@ -132,5 +131,8 @@ func TestTasksBulkReassign_RejectsAssigningToAnotherRep(t *testing.T) {
 		"assigned_to": otherRep.ID,
 	}, rep.ID, rep.Role)
 	resp := doJSON(t, app, req, nil)
-	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
+	var count int64
+	db.Model(&models.AuditLogEntry{}).Where("entity_type = ? AND entity_id = ? AND action = ?", "task", ownTask.ID, "bulk_reassigned").Count(&count)
+	assert.Equal(t, int64(1), count)
 }

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -173,15 +174,15 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 		return utils.ValidationError(c, "every target opted out of marketing", map[string][]string{"targets": {"opted_out"}})
 	}
 	form.Targets = targets
+	// The Admin-set run size limit (AppSettings.CampaignMaxTargets).
+	if limit := utils.GetAppSettings(h.DB).CampaignMaxTargets; limit > 0 && len(form.Targets) > limit {
+		return utils.ValidationError(c, fmt.Sprintf("a campaign run takes at most %d targets", limit), map[string][]string{"targets": {"too_many"}})
+	}
 	if !models.IsValidTaskPriority(form.Priority) {
 		return utils.ValidationError(c, "priority is invalid", map[string][]string{"priority": {"invalid"}})
 	}
-	// Same ownership rule Task.Create/BulkReassign apply to the incoming
-	// assignee — checked once up front since it's identical for every task
-	// this creates.
-	if !CanWrite(c, form.AssignedTo) {
-		return utils.Forbidden(c, "Cannot assign a task to another sales rep")
-	}
+	// Anyone running a campaign may give its tasks to any active sales user
+	// (2026-12-05); the assignee is in the run's audit row below.
 	if err := validateAssignee(h.DB, form.AssignedTo); err != nil {
 		return respondAssigneeErr(c, err)
 	}
@@ -213,7 +214,7 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 		if err := tx.Create(&tasks).Error; err != nil {
 			return err
 		}
-		after := models.JSONMap{"campaign_id": campaign.ID, "task_count": len(tasks)}
+		after := models.JSONMap{"campaign_id": campaign.ID, "task_count": len(tasks), "assigned_to": form.AssignedTo}
 		return utils.WriteAuditLog(tx, "campaign", campaign.ID, "bulk_created_campaign_tasks", nil, after, actorID)
 	})
 	if err != nil {

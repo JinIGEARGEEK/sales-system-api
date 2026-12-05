@@ -1,10 +1,17 @@
 package utils
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+	"unicode/utf8"
+)
 
 var (
 	websiteHostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
-	phonePattern       = regexp.MustCompile(`^[0-9+()\-\s]{6,20}$`)
+	phonePattern       = regexp.MustCompile(`^[0-9+()\-\s.,/#*]+$`)
+	// An extension marker: "ต่อ 101", "ext. 12", "x12".
+	phoneExtension = regexp.MustCompile(`(?i)ต่อ|ext\.?|x`)
+	phoneDigit     = regexp.MustCompile(`[0-9]`)
 )
 
 // IsValidWebsiteDomain checks an already-extracted domain (utils.ExtractDomain)
@@ -36,13 +43,17 @@ func IsValidEmail(v string) bool {
 	return isValidEmailAddress(v)
 }
 
-// IsValidPhone is a lenient format check for Contact.Phone — empty is valid.
-// Accepts digits, spaces, +, -, ( and ) — covers "+66-2-000-0000", "(02) 000
-// 0000", "0200000000" — and just bounds length so obvious non-phone garbage
-// ("n/a", a full sentence) doesn't get silently stored as a phone number.
+// IsValidPhone is a lenient format check for Contact.Phone; empty is valid.
+// Accepts digits, spaces and + - ( ) . , / # *, an extension marker ("ต่อ",
+// "ext", "x": "02-123-4567 ต่อ 101") and more than one number ("02-xxx-xxxx,
+// 081-xxx-xxxx"). Needs at least 6 digits and at most 40 characters, so
+// obvious non-phone text ("n/a", a full sentence) still isn't stored as one.
 func IsValidPhone(v string) bool {
 	if v == "" {
 		return true
 	}
-	return phonePattern.MatchString(v)
+	if utf8.RuneCountInString(v) > 40 || len(phoneDigit.FindAllString(v, -1)) < 6 {
+		return false
+	}
+	return phonePattern.MatchString(strings.TrimSpace(phoneExtension.ReplaceAllString(v, " ")))
 }

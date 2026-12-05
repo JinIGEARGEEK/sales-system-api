@@ -104,7 +104,7 @@ func fillCompanyFields(target *models.Company, sources []*models.Company) (fille
 	// website: compared by derived domain (what the unique index is on),
 	// falling back to the case-insensitive URL when there's no host.
 	websiteKey := func(w string) string {
-		if d := utils.ExtractDomain(w); d != "" {
+		if d := utils.CompanyDomain(w); d != "" {
 			return d
 		}
 		return strings.ToLower(strings.TrimSpace(w))
@@ -113,7 +113,7 @@ func fillCompanyFields(target *models.Company, sources []*models.Company) (fille
 		for _, s := range sources {
 			if !blank(s.Website) {
 				target.Website = s.Website
-				target.Domain = utils.ExtractDomain(s.Website)
+				target.Domain = utils.CompanyDomain(s.Website)
 				filled = append(filled, "website")
 				break
 			}

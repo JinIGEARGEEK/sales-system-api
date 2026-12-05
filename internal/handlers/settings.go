@@ -48,6 +48,7 @@ type settingsForm struct {
 	LeadScoringMqlThreshold        *int64 `json:"lead_scoring_mql_threshold"`
 	RequireSignedContractBeforeWon *bool  `json:"require_signed_contract_before_won"`
 	WeeklyDigestEnabled            *bool  `json:"weekly_digest_enabled"`
+	CampaignMaxTargets             *int64 `json:"campaign_max_targets"`
 	companyProfileForm
 }
 
@@ -147,7 +148,7 @@ func requireNonNegative(c *fiber.Ctx, field string, value *int64) bool {
 
 // Update godoc
 // @Summary Update app settings
-// @Description Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code — 5 digits, company_phone, company_email, company_website, quote_terms; "" clears one) are optional and left unchanged if omitted.
+// @Description Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code — 5 digits, company_phone, company_email, company_website, quote_terms; "" clears one) are optional and left unchanged if omitted.
 // @Tags admin/settings
 // @Security BearerAuth
 // @Accept json
@@ -179,7 +180,13 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		return utils.ValidationError(c, "lead_scoring_mql_threshold must be non-negative", map[string][]string{"lead_scoring_mql_threshold": {"must be >= 0"}})
 	}
 
+	// Optional: the campaign run size limit (1 to MaxCampaignTargetsLimit).
+	if form.CampaignMaxTargets != nil && (*form.CampaignMaxTargets < 1 || *form.CampaignMaxTargets > models.MaxCampaignTargetsLimit) {
+		return utils.ValidationError(c, fmt.Sprintf("campaign_max_targets must be between 1 and %d", models.MaxCampaignTargetsLimit), map[string][]string{"campaign_max_targets": {"out_of_range"}})
+	}
+
 	oldQuarterlyTarget, oldAnnualGoal, oldMqlThreshold := settings.QuarterlySalesTarget, settings.AnnualRevenueGoal, settings.LeadScoringMqlThreshold
+	oldCampaignMax := settings.CampaignMaxTargets
 	oldRequireSignedContract := settings.RequireSignedContractBeforeWon
 	oldWeeklyDigest := settings.WeeklyDigestEnabled
 	oldProfile := settings.CompanyProfile
@@ -187,6 +194,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		"quarterly_sales_target": oldQuarterlyTarget, "annual_revenue_goal": oldAnnualGoal,
 		"lead_scoring_mql_threshold": oldMqlThreshold, "require_signed_contract_before_won": oldRequireSignedContract,
 		"weekly_digest_enabled": oldWeeklyDigest, "company_profile": oldProfile,
+		"campaign_max_targets": oldCampaignMax,
 	}
 	// Optional letterhead fields (Quote PDF), each kept when omitted.
 	if !form.applyTo(c, &settings.CompanyProfile) {
@@ -208,15 +216,20 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	if form.WeeklyDigestEnabled != nil {
 		settings.WeeklyDigestEnabled = *form.WeeklyDigestEnabled
 	}
+	if form.CampaignMaxTargets != nil {
+		settings.CampaignMaxTargets = int(*form.CampaignMaxTargets)
+	}
 	after := models.JSONMap{
 		"quarterly_sales_target": settings.QuarterlySalesTarget, "annual_revenue_goal": settings.AnnualRevenueGoal,
 		"lead_scoring_mql_threshold": settings.LeadScoringMqlThreshold, "require_signed_contract_before_won": settings.RequireSignedContractBeforeWon,
 		"weekly_digest_enabled": settings.WeeklyDigestEnabled, "company_profile": settings.CompanyProfile,
+		"campaign_max_targets": settings.CampaignMaxTargets,
 	}
 
 	changed := oldQuarterlyTarget != settings.QuarterlySalesTarget || oldAnnualGoal != settings.AnnualRevenueGoal ||
 		oldMqlThreshold != settings.LeadScoringMqlThreshold || oldRequireSignedContract != settings.RequireSignedContractBeforeWon ||
-		oldWeeklyDigest != settings.WeeklyDigestEnabled || oldProfile != settings.CompanyProfile
+		oldWeeklyDigest != settings.WeeklyDigestEnabled || oldProfile != settings.CompanyProfile ||
+		oldCampaignMax != settings.CampaignMaxTargets
 	err := utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Omit("last_weekly_digest_at").Save(&settings).Error },
 		changed, "settings", settings.ID, "updated", before, after, middleware.CurrentUserID(c))
 	if err != nil {
