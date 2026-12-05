@@ -463,7 +463,7 @@ interface Contact {
 
 - `multipart/form-data`, single field named `file`.
 - Response for a single-file upload (Quote PDF, Contract signed doc): `{ data: { file_name: string, file_url: string, file_size: number, uploaded_at: string } }` — matches the optional fields already on `Quote` (`interfaces/crm.d.ts`).
-- Max file size: 10 MB; returns `413` with the standard error envelope (§1.5) if exceeded.
+- Max file size: 20 MB per file (10 MB until 2026-12-05), up to 5 files per request; returns `413` with the standard error envelope (§1.5) if exceeded.
 - Allowed extensions: `.pdf .png .jpg .jpeg .doc .docx .xls .xlsx .csv` — anything else returns `400`. Deliberately excludes anything a browser would execute inline (`.html`, `.svg`, etc.), since uploaded files are served back from this API's own origin (see below).
 - `file_url` is this API's own `/uploads/<key>` (`utils.UploadURL`), backed by `STORAGE_BACKEND` (`s3` in production, `local` for development) — see "Downloads" below for who may open it. The contract stays the same whatever backs it; see [`s3-migration-plan.md`](s3-migration-plan.md).
 

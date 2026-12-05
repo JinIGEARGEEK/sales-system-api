@@ -132,3 +132,31 @@ func TestUploadedFile_ServedFromDisk(t *testing.T) {
 	defer missing.Body.Close()
 	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
 }
+
+// The per-file limit is 20 MB (2026-12-05, was 10): a 15 MB file is taken
+// and one just over 20 MB is a 413 with the limit in its message.
+func TestUpload_PerFileLimitIs20MB(t *testing.T) {
+	app, db := testutil.App(t)
+	company := seedCompany(t, db)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	token := testutil.Token(t, rep.ID, rep.Role)
+	pdf := func(size int) []byte {
+		b := bytes.Repeat([]byte{'0'}, size)
+		copy(b, "%PDF-1.4\n")
+		return b
+	}
+
+	resp := doJSON(t, app, multipartAttachmentRequest(t, company.ID, "big.pdf", pdf(15<<20), token), nil)
+	assert.Equal(t, http.StatusCreated, resp.StatusCode, "15 MB is under the limit")
+
+	var body struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	resp = doJSON(t, app, multipartAttachmentRequest(t, company.ID, "huge.pdf", pdf(utils.MaxUploadSize+1), token), &body)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
+	assert.Equal(t, "FILE_TOO_LARGE", body.Error.Code)
+	assert.Contains(t, body.Error.Message, "20MB")
+}

@@ -18,7 +18,10 @@ import (
 // UploadDir is exported so LocalStorage's caller (routes.go, tests) can find
 // the same directory Save writes to.
 const UploadDir = "./uploads"
-const MaxUploadSize = 10 * 1024 * 1024
+
+// MaxUploadSize is the per-file cap on every upload (attachments, job
+// evidence, quote PDFs, signed contracts): 20 MB since 2026-12-05 (was 10).
+const MaxUploadSize = 20 * 1024 * 1024
 
 // MaxFilesPerUpload is how many files one multipart request may carry
 // (repeated `file` parts) on the endpoints that take several: attachments
@@ -240,7 +243,7 @@ func UploadContentType(ext string) string {
 func RespondUploadError(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, ErrFileTooLarge):
-		return ErrorResponse(c, fiber.StatusRequestEntityTooLarge, "FILE_TOO_LARGE", "File exceeds 10MB limit")
+		return ErrorResponse(c, fiber.StatusRequestEntityTooLarge, "FILE_TOO_LARGE", fmt.Sprintf("File exceeds %dMB limit", MaxUploadSize>>20))
 	case errors.Is(err, ErrUnsupportedFileType):
 		return BadRequest(c, "Unsupported file type")
 	default:

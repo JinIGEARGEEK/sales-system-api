@@ -303,7 +303,7 @@ func (h *ContractHandler) Update(c *fiber.Ctx) error {
 // @Failure 403 {object} map[string]interface{} "Not authorized to modify this deal's records"
 // @Failure 404 {object} map[string]interface{} "Contract not found, or deal not found"
 // @Failure 409 {object} map[string]interface{} "Contract is already signed, or its status changed meanwhile"
-// @Failure 413 {object} map[string]interface{} "File exceeds 10MB limit"
+// @Failure 413 {object} map[string]interface{} "File exceeds 20MB limit"
 // @Router /contracts/{id}/upload [post]
 func (h *ContractHandler) Upload(c *fiber.Ctx) error {
 	var contract models.Contract

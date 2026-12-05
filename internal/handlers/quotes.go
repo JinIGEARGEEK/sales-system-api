@@ -377,7 +377,7 @@ func createQuoteNumbered(tx *gorm.DB, quote *models.Quote, now time.Time) error 
 // @Failure 400 {object} map[string]interface{} "Missing file, or unsupported file type"
 // @Failure 403 {object} map[string]interface{} "Not authorized to modify this deal's records"
 // @Failure 404 {object} map[string]interface{} "Deal not found"
-// @Failure 413 {object} map[string]interface{} "File exceeds 10MB limit"
+// @Failure 413 {object} map[string]interface{} "File exceeds 20MB limit"
 // @Router /deals/{dealId}/quotes/upload [post]
 func (h *QuoteHandler) Upload(c *fiber.Ctx) error {
 	deal, err := dealForSubResource(c, h.DB, c.Params("dealId"))
