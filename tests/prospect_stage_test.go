@@ -95,7 +95,7 @@ func TestProspectCreate_RejectsInactiveStage(t *testing.T) {
 	marketing := testutil.CreateUser(t, db, models.RoleMarketing)
 
 	req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-		"name": "Riley Chen", "source": "Social Media", "status": "Interested",
+		"name": "Riley Chen", "source": "Website", "status": "Interested",
 	}, marketing.ID, marketing.Role)
 	resp := doJSON(t, app, req, nil)
 	assert.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
@@ -177,7 +177,7 @@ func TestProspectStages_DeactivateThenReject(t *testing.T) {
 	assert.True(t, created.Data.IsActive)
 
 	prospectReq := testutil.AuthRequest(t, http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-		"name": "Jamie Park", "source": "Social Media", "status": "Warm Lead",
+		"name": "Jamie Park", "source": "Website", "status": "Warm Lead",
 	}, marketing.ID, marketing.Role)
 	prospectResp := doJSON(t, app, prospectReq, nil)
 	require.Equal(t, http.StatusCreated, prospectResp.StatusCode)
@@ -187,7 +187,7 @@ func TestProspectStages_DeactivateThenReject(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, deleteResp.StatusCode)
 
 	rejectedReq := testutil.AuthRequest(t, http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-		"name": "Alex Kim", "source": "Social Media", "status": "Warm Lead",
+		"name": "Alex Kim", "source": "Website", "status": "Warm Lead",
 	}, marketing.ID, marketing.Role)
 	rejectedResp := doJSON(t, app, rejectedReq, nil)
 	assert.Equal(t, http.StatusUnprocessableEntity, rejectedResp.StatusCode, "deactivated stage must no longer validate")

@@ -325,15 +325,6 @@ func seedPipelineConfig(db *gorm.DB) {
 		log.Printf("Seeded %d default lead sources", len(models.DefaultLeadSourceOptions))
 	}
 
-	var prospectSourceCount int64
-	db.Model(&models.ProspectSourceOption{}).Count(&prospectSourceCount)
-	if prospectSourceCount == 0 {
-		if err := db.Create(&models.DefaultProspectSourceOptions).Error; err != nil {
-			log.Fatalf("failed to seed default prospect sources: %v", err)
-		}
-		log.Printf("Seeded %d default prospect sources", len(models.DefaultProspectSourceOptions))
-	}
-
 	var leadStageCount int64
 	db.Model(&models.LeadStage{}).Count(&leadStageCount)
 	if leadStageCount == 0 {
@@ -549,12 +540,12 @@ func seedDemoData(db *gorm.DB) {
 	// Prospects — Marketing's funnel, spanning every status incl. one already
 	// Converted (with a real Lead behind it, same as a live Convert would leave).
 	prospects := []models.Prospect{
-		{Name: "Napat Wongsawat", Email: "napat@example.com", Phone: "084-100-1001", Source: "Social Media", Status: models.ProspectStatusNew, AssignedTo: &marketingID},
-		{Name: "Sirikan Phromsri", CompanyID: uintPtr(blueOcean.ID), Email: "sirikan@blueocean.co.th", Phone: "084-100-1002", Source: "LINE OA", Status: models.ProspectStatusEngaging, AssignedTo: &marketingID},
-		{Name: "Teerapat Suksawat", Email: "teerapat@example.com", Phone: "084-100-1003", Source: "Email Campaign", Status: models.ProspectStatusNurturing, AssignedTo: &marketingID},
-		{Name: "Kanya Intharak", Email: "kanya@example.com", Phone: "084-100-1004", Source: "Cold Outreach", Status: models.ProspectStatusDisqualified, AssignedTo: &marketingID},
-		{Name: "Worapoj Chaisri", CompanyID: uintPtr(goldenGrain.ID), Email: "worapoj@goldengrain.co.th", Phone: "084-100-1005", Source: "Content/SEO", Status: models.ProspectStatusNew, AssignedTo: &marketingID},
-		{Name: "Pattarapong Aksorn", CompanyID: uintPtr(siamTech.ID), Email: "pattarapong@siamtech.co.th", Phone: "084-100-1006", Source: "Marketing Campaign", Status: models.ProspectStatusConverted, AssignedTo: &marketingID},
+		{Name: "Napat Wongsawat", Email: "napat@example.com", Phone: "084-100-1001", Source: "Ads", Status: models.ProspectStatusNew, AssignedTo: &marketingID},
+		{Name: "Sirikan Phromsri", CompanyID: uintPtr(blueOcean.ID), Email: "sirikan@blueocean.co.th", Phone: "084-100-1002", Source: "Referral", Status: models.ProspectStatusEngaging, AssignedTo: &marketingID},
+		{Name: "Teerapat Suksawat", Email: "teerapat@example.com", Phone: "084-100-1003", Source: "Website", Status: models.ProspectStatusNurturing, AssignedTo: &marketingID},
+		{Name: "Kanya Intharak", Email: "kanya@example.com", Phone: "084-100-1004", Source: "Other", Status: models.ProspectStatusDisqualified, AssignedTo: &marketingID},
+		{Name: "Worapoj Chaisri", CompanyID: uintPtr(goldenGrain.ID), Email: "worapoj@goldengrain.co.th", Phone: "084-100-1005", Source: "Website", Status: models.ProspectStatusNew, AssignedTo: &marketingID},
+		{Name: "Pattarapong Aksorn", CompanyID: uintPtr(siamTech.ID), Email: "pattarapong@siamtech.co.th", Phone: "084-100-1006", Source: "Event", Status: models.ProspectStatusConverted, AssignedTo: &marketingID},
 	}
 	for i := range prospects {
 		if err := db.Create(&prospects[i]).Error; err != nil {

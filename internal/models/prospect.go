@@ -20,11 +20,12 @@ const (
 	ProspectStatusConverted ProspectStatus = "Converted"
 )
 
-// ProspectSource is its own type, deliberately NOT LeadSource — Marketing's
-// funnel sources (Social Media, LINE OA, Email Campaign, ...) are a separate
-// admin-configurable list (ProspectSourceOption, see pipeline_config.go) from
-// Lead/Deal's (LeadSourceOption), added 2026-09-01 once Marketing's actual
-// channel mix turned out not to overlap with Sales's lead-capture sources.
+// ProspectSource validates against the same Admin-configurable list as
+// Lead.Source/Deal.Channel (LeadSourceOption, see pipeline_config.go). From
+// 2026-09-01 to 2026-12-08 Prospects had their own ProspectSourceOption list;
+// it was merged back so a source means the same thing across the funnel.
+// Prospects saved before that may still hold an old value ("LINE OA", ...);
+// it stays as-is until someone changes it.
 type ProspectSource string
 
 // Prospect — the pre-Lead marketing funnel entity. Marketing works a Prospect

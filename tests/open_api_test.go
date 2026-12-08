@@ -558,12 +558,11 @@ func TestOpenAPI_ProspectCreateGetUpdateList(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	apiKey := createAPIKey(t, app, admin.ID, admin.ID)
-	// "Social Media" is one of DefaultProspectSourceOptions, seeded once per
-	// test binary (testutil.seedPipelineConfig) — creating it again here
-	// would collide with that seed's uniqueIndex on name.
+	// "Website" is one of DefaultLeadSourceOptions (Prospects share the Lead
+	// source list), seeded once per test binary (testutil.seedPipelineConfig).
 
 	createReq := openRequest(t, http.MethodPost, "/api/v1/open/prospects", map[string]interface{}{
-		"name": "Open API Prospect", "source": "Social Media",
+		"name": "Open API Prospect", "source": "Website",
 	}, apiKey)
 	var created struct {
 		Data models.Prospect `json:"data"`
@@ -578,7 +577,7 @@ func TestOpenAPI_ProspectCreateGetUpdateList(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, getResp.StatusCode)
 
 	updateReq := openRequest(t, http.MethodPut, "/api/v1/open/prospects/"+itoa(created.Data.ID), map[string]interface{}{
-		"name": "Open API Prospect Renamed", "source": "Social Media",
+		"name": "Open API Prospect Renamed", "source": "Website",
 	}, apiKey)
 	var updated struct {
 		Data models.Prospect `json:"data"`

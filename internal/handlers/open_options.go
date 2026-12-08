@@ -35,7 +35,9 @@ type openOptions struct {
 	JobTitles    []string `json:"job_titles"`
 	// Pipeline/marketing values, so an integration can check a Lead source,
 	// Prospect stage or Deal stage without a staff login.
-	LeadSources       []string `json:"lead_sources"`
+	LeadSources []string `json:"lead_sources"`
+	// Same list as LeadSources: Prospects validate against the Lead source
+	// list since 2026-12-08. Kept so existing integrations keep working.
 	ProspectSources   []string `json:"prospect_sources"`
 	ProspectStages    []string `json:"prospect_stages"`
 	PipelineStages    []string `json:"pipeline_stages"`
@@ -80,7 +82,6 @@ func (h *OpenOptionsHandler) List(c *fiber.Ctx) error {
 		dst   *[]string
 	}{
 		{&models.LeadSourceOption{}, "name ASC", &out.LeadSources},
-		{&models.ProspectSourceOption{}, "name ASC", &out.ProspectSources},
 		{&models.ProspectStage{}, "sort_order ASC, id ASC", &out.ProspectStages},
 		{&models.PipelineStage{}, "sort_order ASC, id ASC", &out.PipelineStages},
 		{&models.ProductCategoryOption{}, "name ASC", &out.ProductCategories},
@@ -95,6 +96,7 @@ func (h *OpenOptionsHandler) List(c *fiber.Ctx) error {
 		Order("name ASC").Pluck("name", &out.Tags).Error; err != nil {
 		return utils.Internal(c, "Failed to list options")
 	}
+	out.ProspectSources = out.LeadSources
 
 	out.ProjectStatuses = []string{
 		string(models.ProjectStatusNotStarted), string(models.ProjectStatusInProgress),

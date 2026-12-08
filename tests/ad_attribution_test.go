@@ -96,14 +96,14 @@ func TestAdAttribution_Fields(t *testing.T) {
 			} `json:"error"`
 		}
 		assert.Equal(t, fiber.StatusUnprocessableEntity, call(http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-			"name": "X", "source": "Social Media", "ad_campaign_id": 9999,
+			"name": "X", "source": "Website", "ad_campaign_id": 9999,
 		}, &errOut))
 		assert.Equal(t, []string{"invalid"}, errOut.Error.Fields["ad_campaign_id"])
 		assert.Equal(t, fiber.StatusUnprocessableEntity, call(http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-			"name": "X", "source": "Social Media", "ad_campaign_id": deleted.ID,
+			"name": "X", "source": "Website", "ad_campaign_id": deleted.ID,
 		}, nil))
 		assert.Equal(t, fiber.StatusUnprocessableEntity, call(http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-			"name": "X", "source": "Social Media", "utm_term": strings.Repeat("a", 256),
+			"name": "X", "source": "Website", "utm_term": strings.Repeat("a", 256),
 		}, nil))
 	})
 
@@ -112,14 +112,14 @@ func TestAdAttribution_Fields(t *testing.T) {
 			Data models.Prospect `json:"data"`
 		}
 		require.Equal(t, fiber.StatusCreated, call(http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-			"name": "Bo", "source": "Social Media", "utm_campaign": " SPRING_2026 ",
+			"name": "Bo", "source": "Website", "utm_campaign": " SPRING_2026 ",
 		}, &out))
 		require.NotNil(t, out.Data.AdCampaignID)
 		assert.Equal(t, spring.ID, *out.Data.AdCampaignID)
 
 		// A deleted campaign's utm never links.
 		require.Equal(t, fiber.StatusCreated, call(http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-			"name": "Cy", "source": "Social Media", "utm_campaign": "old",
+			"name": "Cy", "source": "Website", "utm_campaign": "old",
 		}, &out))
 		assert.Nil(t, out.Data.AdCampaignID)
 

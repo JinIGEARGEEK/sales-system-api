@@ -61,32 +61,6 @@ func (o *LeadSourceOption) SetCreatedBy(v *uint) { o.CreatedBy = v }
 func (o *LeadSourceOption) SetUpdatedBy(v *uint) { o.UpdatedBy = v }
 func (o *LeadSourceOption) SetDeletedBy(v *uint) { o.DeletedBy = v }
 
-// ProspectSourceOption is an Admin-configurable Prospect acquisition source
-// — Marketing's own funnel-source list (added 2026-09-01), deliberately
-// separate from LeadSourceOption above: Marketing's actual channels (Social
-// Media, LINE OA, Email Campaign, Content/SEO, Cold Outreach, Marketing
-// Campaign) don't overlap well with Sales's lead-capture sources
-// (Referral/Website/Event/Ads/Other), so this is its own table rather than
-// forcing both teams to share one list.
-type ProspectSourceOption struct {
-	AuditedModel
-	Name     string `gorm:"not null;uniqueIndex" json:"name"`
-	IsActive bool   `gorm:"not null;default:true;index" json:"is_active"`
-}
-
-func (ProspectSourceOption) TableName() string { return "prospect_source_options" }
-
-// ProspectSourceOption accessor methods — implement handlers.namedOptionModel so
-// OptionHandler[T, PT] (internal/handlers/option_crud.go) can generically
-// Create/Update/Delete it without a per-type struct literal.
-func (o *ProspectSourceOption) GetName() string      { return o.Name }
-func (o *ProspectSourceOption) SetName(v string)     { o.Name = v }
-func (o *ProspectSourceOption) GetIsActive() bool    { return o.IsActive }
-func (o *ProspectSourceOption) SetIsActive(v bool)   { o.IsActive = v }
-func (o *ProspectSourceOption) SetCreatedBy(v *uint) { o.CreatedBy = v }
-func (o *ProspectSourceOption) SetUpdatedBy(v *uint) { o.UpdatedBy = v }
-func (o *ProspectSourceOption) SetDeletedBy(v *uint) { o.DeletedBy = v }
-
 // ProspectStage is an Admin-configurable Prospect funnel stage — replaces
 // the previously hardcoded ProspectStatus enum as the source of truth for
 // the *working* stages (New/Engaging/Nurturing/Disqualified by default, plus
@@ -176,21 +150,6 @@ var DefaultLeadSourceOptions = []LeadSourceOption{
 	{Name: string(LeadSourceEvent), IsActive: true},
 	{Name: string(LeadSourceAds), IsActive: true},
 	{Name: string(LeadSourceOther), IsActive: true},
-}
-
-// DefaultProspectSourceOptions is Marketing's own starter source list, seeded
-// on first run same as DefaultLeadSourceOptions above (see
-// cmd/api/main.go's seedPipelineConfig) — picked to cover the channels an
-// inbound-marketing funnel actually uses that Sales's Lead/Deal source list
-// doesn't (no "Referral"/"Event"/generic "Ads" duplication; LINE OA called
-// out explicitly given this is a Thai company).
-var DefaultProspectSourceOptions = []ProspectSourceOption{
-	{Name: "Social Media", IsActive: true},
-	{Name: "LINE OA", IsActive: true},
-	{Name: "Email Campaign", IsActive: true},
-	{Name: "Content/SEO", IsActive: true},
-	{Name: "Cold Outreach", IsActive: true},
-	{Name: "Marketing Campaign", IsActive: true},
 }
 
 // DefaultProspectStages is the hardcoded ProspectStatus working-stage list

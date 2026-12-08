@@ -272,14 +272,6 @@ func seedPipelineConfig(db *gorm.DB) {
 		}
 	}
 
-	var prospectSourceCount int64
-	db.Model(&models.ProspectSourceOption{}).Count(&prospectSourceCount)
-	if prospectSourceCount == 0 {
-		if err := db.Create(&models.DefaultProspectSourceOptions).Error; err != nil {
-			panic(fmt.Sprintf("testutil: seed prospect sources: %v", err))
-		}
-	}
-
 	var leadStageCount int64
 	db.Model(&models.LeadStage{}).Count(&leadStageCount)
 	if leadStageCount == 0 {

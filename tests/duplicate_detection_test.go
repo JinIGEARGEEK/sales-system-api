@@ -42,7 +42,7 @@ func TestCreate_RejectsDuplicateEmailOrPhone(t *testing.T) {
 		extra      map[string]interface{}
 	}{
 		{"/api/v1/leads", lead.ID, map[string]interface{}{"source": "Website"}},
-		{"/api/v1/prospects", prospect.ID, map[string]interface{}{"source": "Social Media"}},
+		{"/api/v1/prospects", prospect.ID, map[string]interface{}{"source": "Website"}},
 		{"/api/v1/contacts", contact.ID, map[string]interface{}{"company_id": company.ID}},
 	}
 	for _, tc := range cases {
@@ -99,7 +99,7 @@ func TestLeadProspect_ValidateAssignee(t *testing.T) {
 
 	for _, tc := range []struct{ path, source string }{
 		{"/api/v1/leads", "Website"},
-		{"/api/v1/prospects", "Social Media"},
+		{"/api/v1/prospects", "Website"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			for _, bad := range []uint{production.ID, inactive.ID, 999999} {

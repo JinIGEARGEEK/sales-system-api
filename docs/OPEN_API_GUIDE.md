@@ -198,7 +198,7 @@ X-API-Key: sk_live_...
     "revenue_sizes": ["< 1M THB", "1M - 5M THB", "5M - 20M THB", "20M - 100M THB", "100M+ THB"],
     "job_titles": ["CEO", "Director", "Manager", "Owner", "Staff", "Other"],
     "lead_sources": ["Event", "Other", "Referral", "Website"],
-    "prospect_sources": ["Cold Outreach", "LINE OA", "Marketing Campaign", "Social Media"],
+    "prospect_sources": ["Event", "Other", "Referral", "Website"],
     "prospect_stages": ["New", "Engaging", "Nurturing", "Disqualified", "Converted"],
     "pipeline_stages": ["Lead", "Qualified", "Proposal Sent", "Negotiation", "Won", "Lost"],
     "product_categories": ["Hardware", "Service", "Software"],
@@ -213,7 +213,7 @@ X-API-Key: sk_live_...
 
 The example values are illustrative; read your own deployment's lists. Stages come in board order, the other configurable lists alphabetically.
 
-`industries` is shown for reference only — `industry` is free text (§6) and any value is still accepted, auto-registering itself as a new option if it isn't one of these already. `sizes`/`revenue_sizes`/`job_titles`, `lead_sources` (Lead `source`), `prospect_sources`/`prospect_stages` (Prospect `source`/`status`) and `product_categories` are strictly enforced: a Create/Update with a value not in the list is rejected (§13's `422`). `pipeline_stages` are the Deal stages, `tags` the active shared tags.
+`industries` is shown for reference only — `industry` is free text (§6) and any value is still accepted, auto-registering itself as a new option if it isn't one of these already. `sizes`/`revenue_sizes`/`job_titles`, `lead_sources` (Lead `source`), `prospect_sources`/`prospect_stages` (Prospect `source`/`status`; `prospect_sources` is the same list as `lead_sources`) and `product_categories` are strictly enforced: a Create/Update with a value not in the list is rejected (§13's `422`). `pipeline_stages` are the Deal stages, `tags` the active shared tags.
 
 ## 6. Companies
 
@@ -728,7 +728,7 @@ Content-Type: application/json
 | `company_id` | integer \| null | | Existing Company to link, if known. |
 | `email` | string | | Lenient format check; empty is fine, garbage is rejected (`422`). |
 | `phone` | string | | |
-| `source` | string | | Must exactly match one of this account's active Prospect-source options — `prospect_sources` in `GET /open/options` (§5), a *separate* list from Lead sources. |
+| `source` | string | | Must exactly match one of this account's active sources: `prospect_sources` in `GET /open/options` (§5), the same list as `lead_sources`. |
 | `status` | string | | Must be an active Prospect stage. Defaults to `New` when omitted. **`"Converted"` can never be set directly** — that's system-managed via the staff app's Convert action, which isn't exposed on the Open API. |
 | `notes` | string | | |
 | `assigned_to` | integer \| null | | See §1's ownership note — a key acting as a Sales Rep can only assign to themselves. |

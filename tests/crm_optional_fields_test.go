@@ -53,15 +53,15 @@ func TestProspectLineID(t *testing.T) {
 		Data models.Prospect `json:"data"`
 	}
 	require.Equal(t, fiber.StatusCreated, call(http.MethodPost, "/api/v1/prospects",
-		map[string]interface{}{"name": "Pran B.", "source": "LINE OA", "line_id": " @pran.b "}, &created))
+		map[string]interface{}{"name": "Pran B.", "source": "Website", "line_id": " @pran.b "}, &created))
 	require.NotNil(t, created.Data.LineID)
 	assert.Equal(t, "@pran.b", *created.Data.LineID)
 
 	assert.Equal(t, fiber.StatusUnprocessableEntity, call(http.MethodPost, "/api/v1/prospects",
-		map[string]interface{}{"name": "Too Long", "source": "LINE OA", "line_id": strings.Repeat("a", 65)}, nil))
+		map[string]interface{}{"name": "Too Long", "source": "Website", "line_id": strings.Repeat("a", 65)}, nil))
 
 	path := "/api/v1/prospects/" + itoa(created.Data.ID)
-	base := map[string]interface{}{"name": "Pran B.", "source": "LINE OA", "status": "New"}
+	base := map[string]interface{}{"name": "Pran B.", "source": "Website", "status": "New"}
 	var updated struct {
 		Data models.Prospect `json:"data"`
 	}

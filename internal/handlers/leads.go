@@ -488,8 +488,9 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 		return utils.BadRequest(c, "Invalid request body")
 	}
 	// An unchanged source isn't re-validated, so a Lead converted from a
-	// Prospect (carrying a Prospect-only source like "Marketing Campaign")
-	// or one whose source was since deactivated stays editable.
+	// Prospect (carrying a source from the retired Prospect-only list, like
+	// "Marketing Campaign") or one whose source was since deactivated stays
+	// editable.
 	if form.Source != lead.Source && !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active lead source", map[string][]string{"source": {"invalid"}})
 	}

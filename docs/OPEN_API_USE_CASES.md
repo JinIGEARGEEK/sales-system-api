@@ -116,7 +116,7 @@ The marketing system captures and nurtures people as Potential Customers (Prospe
 
 ### 2.1 Capture a form submission
 
-1. Read valid values once a day: `GET /open/options` → `prospect_sources`, `prospect_stages`, `lead_sources`.
+1. Read valid values once a day: `GET /open/options` → `prospect_sources` (same as `lead_sources`), `prospect_stages`, `lead_sources`.
 2. Create the Prospect, with an `Idempotency-Key` so a retry can't duplicate it:
 
    ```

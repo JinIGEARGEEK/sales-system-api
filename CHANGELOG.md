@@ -4,6 +4,12 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Potential Customers share the Lead source list
+
+- **Changed:** `POST`/`PUT /prospects` (and `/open/prospects`) validate `source` against the Lead source list (`/admin/lead-sources`), the same list Lead `source` and Deal `channel` use. An unchanged source on update isn't re-checked, so a Prospect saved with an old value ("LINE OA", ...) stays editable.
+- **Removed:** `/admin/prospect-sources` (GET/POST/PATCH/DELETE) and its seeding. The `prospect_source_options` table is no longer migrated or read; existing rows stay in the database untouched.
+- **Changed:** `GET /open/options` keeps `prospect_sources`, now the same values as `lead_sources`.
+
 ## Unreleased — 20 MB per uploaded file
 
 - **Changed:** the per-file upload limit is 20 MB (was 10 MB) for attachments, job-closure evidence, quote PDFs and signed contracts (`utils.MaxUploadSize`). Still up to 5 files per request where several are taken. The request body limit follows: 5 × 20 MB + 1 MB = 101 MB. A reverse proxy in front of the API needs to allow that body size too (e.g. nginx `client_max_body_size 101m`). CSV/XLSX imports keep their own 10 MB limit.
