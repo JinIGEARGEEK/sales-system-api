@@ -176,6 +176,8 @@ func TestOpenAPI_OptionsIncludePipelineValues(t *testing.T) {
 		require.NotEmptyf(t, out.Data[k], "options.%s", k)
 	}
 	require.Contains(t, out.Data["pipeline_stages"], "Won")
+	// Prospects share the Lead source list.
+	require.Equal(t, out.Data["lead_sources"], out.Data["prospect_sources"])
 }
 
 func TestOpenAPI_ExternalRefs(t *testing.T) {

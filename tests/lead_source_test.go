@@ -12,8 +12,8 @@ import (
 )
 
 // TestLeadUpdate_KeepsUnchangedInactiveSource guards that a Lead carrying a
-// source outside the active Lead source list (a Prospect-only source like
-// "Marketing Campaign", copied over by POST /prospects/:id/convert) can
+// source outside the active Lead source list (a source from the retired Prospect-only
+// list like "Marketing Campaign", copied over by POST /prospects/:id/convert) can
 // still be saved while its source is left unchanged — but not switched to
 // another invalid one.
 func TestLeadUpdate_KeepsUnchangedInactiveSource(t *testing.T) {

@@ -78,7 +78,6 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	pipelineStageH := handlers.NewPipelineStageHandler(db)
 	customFieldH := handlers.NewCustomFieldHandler(db)
 	leadSourceH := handlers.NewLeadSourceHandler(db)
-	prospectSourceH := handlers.NewProspectSourceHandler(db)
 	prospectStageH := handlers.NewProspectStageHandler(db)
 	leadStageH := handlers.NewLeadStageHandler(db)
 	industryOptionH := handlers.NewIndustryOptionHandler(db)
@@ -727,14 +726,6 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadSources.Post("/", leadSourceH.Create)
 	leadSources.Patch("/:id", leadSourceH.Update)
 	leadSources.Delete("/:id", leadSourceH.Delete)
-
-	// Prospect sources — Marketing's funnel-source list (Marketing manages
-	// Prospects via /prospects*, not this taxonomy).
-	authed.Get("/admin/prospect-sources", prospectSourceH.List)
-	prospectSources := authed.Group("/admin/prospect-sources", adminOnly)
-	prospectSources.Post("/", prospectSourceH.Create)
-	prospectSources.Patch("/:id", prospectSourceH.Update)
-	prospectSources.Delete("/:id", prospectSourceH.Delete)
 
 	// Prospect stages — Marketing's working stages ("Converted" isn't in
 	// this table; see ProspectStage's doc).

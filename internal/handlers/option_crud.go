@@ -10,7 +10,7 @@ import (
 
 // namedOptionModel is satisfied by every Admin-configurable Name/IsActive
 // lookup table — CompanySizeOption, JobTitleOption, ProductCategoryOption,
-// RevenueSizeOption, LeadSourceOption, IndustryOption, ProspectSourceOption.
+// RevenueSizeOption, LeadSourceOption, IndustryOption.
 // Their List/Create/Update/Delete handlers used to be 100+ line files that
 // were byte-for-byte identical apart from the model type and a handful of
 // message strings; OptionHandler[T, PT] below is that shared logic, and each

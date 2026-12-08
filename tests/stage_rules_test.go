@@ -67,7 +67,7 @@ func TestStageDefaults_FollowRenames(t *testing.T) {
 		} `json:"data"`
 	}
 	req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/prospects", map[string]interface{}{
-		"name": "No Status Given", "source": "Social Media",
+		"name": "No Status Given", "source": "Website",
 	}, admin.ID, admin.Role)
 	require.Equal(t, fiber.StatusCreated, doJSON(t, app, req, &prospect).StatusCode)
 	assert.Equal(t, "Fresh", prospect.Data.Status)

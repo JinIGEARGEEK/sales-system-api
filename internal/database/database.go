@@ -157,7 +157,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.Attachment{},
 		&models.PipelineStage{},
 		&models.LeadSourceOption{},
-		&models.ProspectSourceOption{},
 		&models.ProspectStage{},
 		&models.LeadStage{},
 		&models.IndustryOption{},

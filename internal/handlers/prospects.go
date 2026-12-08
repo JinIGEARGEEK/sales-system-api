@@ -125,7 +125,7 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if form.Name == "" {
 		return utils.ValidationError(c, "name is required", map[string][]string{"name": {"required"}})
 	}
-	if !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
+	if !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active potential customer source", map[string][]string{"source": {"invalid"}})
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
@@ -225,7 +225,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	}
 	// An unchanged source/status isn't re-validated: one an Admin
 	// deactivated since doesn't block editing the rest of the record.
-	if form.Source != prospect.Source && !utils.IsActiveProspectSource(h.DB, string(form.Source)) {
+	if form.Source != prospect.Source && !utils.IsActiveLeadSource(h.DB, string(form.Source)) {
 		return utils.ValidationError(c, "source is not a valid active potential customer source", map[string][]string{"source": {"invalid"}})
 	}
 	if err := validateExternalEmail(c, form.Email); err != nil {
@@ -555,15 +555,12 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 		}
 
 		lead = models.Lead{
-			// Source is carried over as-is even though ProspectSourceOption and
-			// LeadSourceOption are separate lists (see ProspectSource's doc) —
-			// the resulting Lead may end up with a source value ("LINE OA",
-			// "Cold Outreach", ...) that isn't one of Lead's own configured
-			// options. That's intentional: it preserves real information about
-			// how this Lead originated rather than lossily mapping it to
-			// "Other", the same way the frontend already lets a Contact's
-			// role_title display a since-deactivated option instead of
-			// silently blanking it.
+			// Source is carried over as-is. Prospect and Lead share one source
+			// list (LeadSourceOption), but a Prospect saved before 2026-12-08
+			// may hold a value from the retired Prospect-only list ("LINE OA",
+			// ...) or a since-deactivated source. That's kept rather than
+			// lossily mapped to "Other": it's real information about how this
+			// Lead originated, and the frontend keeps it selectable.
 			Name: prospect.Name, CompanyID: &company.ID, Email: prospect.Email, Phone: prospect.Phone, LineID: prospect.LineID,
 			Source: models.LeadSource(prospect.Source), Status: utils.DefaultLeadStage(tx), AssignedTo: req.Lead.AssignedTo,
 			ProspectID: &prospect.ID,
