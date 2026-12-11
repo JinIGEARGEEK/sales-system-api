@@ -20,9 +20,9 @@ type QuoteTotals struct {
 	GrandTotal    float64 `json:"grand_total"`
 }
 
-// quoteVatPercent is Thailand's statutory VAT rate — fixed, not configurable
+// VATPercent is Thailand's statutory VAT rate — fixed, not configurable
 // per quote (see Quote.VatEnabled's doc comment).
-const quoteVatPercent = 7.0
+const VATPercent = 7.0
 
 // RoundSatang rounds a baht amount to whole satang (2 decimals), half up
 // toward +Inf (floor(x*100 + 0.5)) — exactly like the frontend's roundSatang
@@ -70,10 +70,10 @@ func ComputeQuoteTotals(items []models.QuoteItem, discountTotal float64, priceTy
 	var vat, wht float64
 	if vatEnabled {
 		if priceType == models.QuotePriceTypeInclTax {
-			taxable = RoundSatang(net * 100 / (100 + quoteVatPercent))
+			taxable = RoundSatang(net * 100 / (100 + VATPercent))
 			vat = RoundSatang(net - taxable)
 		} else {
-			vat = RoundSatang(taxable * quoteVatPercent / 100)
+			vat = RoundSatang(taxable * VATPercent / 100)
 		}
 	}
 	if whtEnabled {

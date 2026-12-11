@@ -17,6 +17,7 @@ Implements the contract defined in [`biz_spec/api-system-spec.md`](biz_spec/api-
 
 ```
 cmd/api/            entrypoint — config load, DB connect/migrate, admin seed, Fiber app
+cmd/rules-contract/ prints the rules contract (contracts/rules.json)
 internal/
   config/           env var loading
   database/         GORM connection + AutoMigrate
@@ -27,6 +28,7 @@ internal/
   utils/            response envelopes, pagination, JWT, password hashing, uploads
   testutil/         test harness (isolated test DB + in-process Fiber app)
 tests/              integration test suite (black-box, via internal/testutil)
+contracts/          rules.json — the rules the frontend mirrors, generated from the code
 biz_spec/           api-system-spec.md — the API contract this repo implements
 ```
 
@@ -99,6 +101,10 @@ All routes are prefixed `/api/v1`. Auth is a Bearer JWT (`Authorization: Bearer 
 Resources: Auth & Users, Leads, Prospects, Companies, Contacts, Deals, Activities, Tags, Quotes, Payments, Tasks, Contracts, Products & Customer-Products, Projects, Reports, Audit log, Dashboard aggregate. See `biz_spec/api-system-spec.md` for the full endpoint list, request/response shapes, filters, and per-endpoint status (🟢 required / 🔜 planned).
 
 In development (`APP_ENV=development`), a browsable Swagger UI is also served at `GET /swagger/index.html`, generated from `@`-annotated handler doc comments, which cover most routes (see `docs/embed.go` for the regen command). `biz_spec/api-system-spec.md` remains the complete, authoritative reference.
+
+Updates: `PUT` replaces the whole record; `PATCH /leads|prospects|deals|companies|contacts|tasks/:id` changes only the keys sent (absent keeps, `null` clears) with the same checks as `PUT` (spec §1.6).
+
+**Rules contract.** The rules the frontend mirrors (campaign types, lead scoring metadata, VAT, upload limits, quote transitions, role lists) are generated from the code into `contracts/rules.json` and served at `GET /meta/rules` (spec §1.8). After changing one of them, run `go run ./cmd/rules-contract > contracts/rules.json` and commit the file; `go test ./internal/rulescontract` fails until you do.
 
 `POST /auth/login` is rate-limited to 10 attempts/minute per client IP (resolved from `X-Forwarded-For` behind Railway's proxy, falling back to the raw connection address for local/direct connections) — see `internal/routes/routes.go`.
 
