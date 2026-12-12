@@ -104,6 +104,9 @@ var tables = []string{
 	"custom_field_definitions",
 	"ad_spends",
 	"ad_campaigns",
+	// Pairs of record ids, which restart with leads/contacts/prospects — a
+	// leftover row would hide a later test's duplicate.
+	"duplicate_dismissals",
 }
 
 var (

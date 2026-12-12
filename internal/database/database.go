@@ -184,6 +184,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.CustomFieldDefinition{},
 		&models.AdCampaign{},
 		&models.AdSpend{},
+		&models.DuplicateDismissal{},
 	); err != nil {
 		return err
 	}
@@ -249,6 +250,9 @@ func AutoMigrate(db *gorm.DB) error {
 		if err := db.Migrator().DropColumn(&models.Lead{}, "company_name"); err != nil {
 			return fmt.Errorf("drop legacy company_name column: %w", err)
 		}
+	}
+	if err := BackfillLeadContactIDs(db); err != nil {
+		return err
 	}
 	if err := BackfillCardPositions(db); err != nil {
 		return err
@@ -832,6 +836,38 @@ func backfillLeadCompanyIDs(db *gorm.DB) error {
 		if err := db.Model(&models.Lead{}).Where("id = ?", row.ID).Update("company_id", company.ID).Error; err != nil {
 			return fmt.Errorf("backfill company_id for lead %d: %w", row.ID, err)
 		}
+	}
+	return nil
+}
+
+// BackfillLeadContactIDs links each Lead converted from a Potential
+// Customer (prospect_id set) that has a Company but no contact_id to the
+// Contact that conversion resolved or created: the lowest-id non-deleted
+// Contact at the Lead's Company with the same email (trimmed, lowercased),
+// else the same phone (utils.NormalizePhone). Lead.contact_id arrived on
+// 2026-12-12; Prospect Convert sets it from then on. Only rows with a match
+// are written, so a re-run touches nothing.
+func BackfillLeadContactIDs(db *gorm.DB) error {
+	phoneL, phoneC := utils.NormalizedPhoneSQL("l.phone"), utils.NormalizedPhoneSQL("c.phone")
+	err := db.Exec(`
+		WITH m AS (
+			SELECT l.id, COALESCE(
+				(SELECT c.id FROM contacts c
+				 WHERE c.deleted_at IS NULL AND c.company_id = l.company_id
+				   AND LOWER(TRIM(l.email)) <> '' AND LOWER(TRIM(c.email)) = LOWER(TRIM(l.email))
+				 ORDER BY c.id LIMIT 1),
+				(SELECT c.id FROM contacts c
+				 WHERE c.deleted_at IS NULL AND c.company_id = l.company_id
+				   AND c.phone <> '' AND ` + phoneL + ` <> '' AND ` + phoneC + ` = ` + phoneL + `
+				 ORDER BY c.id LIMIT 1)
+			) AS contact_id
+			FROM leads l
+			WHERE l.prospect_id IS NOT NULL AND l.company_id IS NOT NULL AND l.contact_id IS NULL
+		)
+		UPDATE leads SET contact_id = m.contact_id, updated_at = NOW()
+		FROM m WHERE leads.id = m.id AND m.contact_id IS NOT NULL`).Error
+	if err != nil {
+		return fmt.Errorf("backfill leads.contact_id: %w", err)
 	}
 	return nil
 }

@@ -564,6 +564,8 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			Name: prospect.Name, CompanyID: &company.ID, Email: prospect.Email, Phone: prospect.Phone, LineID: prospect.LineID,
 			Source: models.LeadSource(prospect.Source), Status: utils.DefaultLeadStage(tx), AssignedTo: req.Lead.AssignedTo,
 			ProspectID: &prospect.ID,
+			// The Contact this conversion resolved or created is this person.
+			ContactID: &contact.ID,
 			// The person's marketing consent follows them to the Lead.
 			ConsentFields: prospect.ConsentFields,
 			// Carried over as-is, same reasoning as Source above — this

@@ -1028,6 +1028,16 @@ definitions:
     - DealStatusOpen
     - DealStatusWon
     - DealStatusLost
+  github_com_igeargeek_sales-system-api_internal_models.DuplicateKind:
+    enum:
+    - lead
+    - contact
+    - prospect
+    type: string
+    x-enum-varnames:
+    - DuplicateKindLead
+    - DuplicateKindContact
+    - DuplicateKindProspect
   github_com_igeargeek_sales-system-api_internal_models.ExternalRef:
     properties:
       api_key_id:
@@ -1134,6 +1144,15 @@ definitions:
         type: string
       consent_updated_at:
         type: string
+      contact_id:
+        description: |-
+          ContactID is the Contact this person became (or already was) at the
+          Lead's Company: set by ProspectHandler.Convert to the Contact it
+          resolved or created, repointed by a Contact merge, and reused by
+          LeadHandler.Convert when the request names no contact_id. Server-
+          written only: never read from a POST/PUT/PATCH body. nil = none known.
+          Startup backfill: database.BackfillLeadContactIDs.
+        type: integer
       converted_deal_id:
         description: |-
           ConvertedDealID is set once this Lead has been converted into a Deal
@@ -3111,6 +3130,68 @@ definitions:
       stage:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.DealStage'
     type: object
+  internal_handlers.dismissDuplicateForm:
+    properties:
+      id:
+        type: integer
+      kind:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.DuplicateKind'
+    type: object
+  internal_handlers.duplicateContactRow:
+    properties:
+      company_id:
+        type: integer
+      email:
+        type: string
+      id:
+        type: integer
+      matched:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      phone:
+        type: string
+    type: object
+  internal_handlers.duplicateLeadRow:
+    properties:
+      converted_deal_id:
+        type: integer
+      email:
+        type: string
+      id:
+        type: integer
+      matched:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      phone:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus'
+    type: object
+  internal_handlers.duplicateProspectRow:
+    properties:
+      converted_lead_id:
+        type: integer
+      email:
+        type: string
+      id:
+        type: integer
+      matched:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      phone:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProspectStatus'
+    type: object
   internal_handlers.existingCompanyRef:
     properties:
       branch_code:
@@ -3188,53 +3269,6 @@ definitions:
         type: integer
       updated:
         type: integer
-    type: object
-  internal_handlers.leadDuplicateContact:
-    properties:
-      company_id:
-        type: integer
-      email:
-        type: string
-      id:
-        type: integer
-      matched:
-        items:
-          type: string
-        type: array
-      name:
-        type: string
-      phone:
-        type: string
-    type: object
-  internal_handlers.leadDuplicateLead:
-    properties:
-      converted_deal_id:
-        type: integer
-      email:
-        type: string
-      id:
-        type: integer
-      matched:
-        items:
-          type: string
-        type: array
-      name:
-        type: string
-      phone:
-        type: string
-      status:
-        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus'
-    type: object
-  internal_handlers.leadDuplicates:
-    properties:
-      contacts:
-        items:
-          $ref: '#/definitions/internal_handlers.leadDuplicateContact'
-        type: array
-      leads:
-        items:
-          $ref: '#/definitions/internal_handlers.leadDuplicateLead'
-        type: array
     type: object
   internal_handlers.leadEventForm:
     properties:
@@ -4110,6 +4144,21 @@ definitions:
         type: integer
       user_id:
         type: integer
+    type: object
+  internal_handlers.recordDuplicates:
+    properties:
+      contacts:
+        items:
+          $ref: '#/definitions/internal_handlers.duplicateContactRow'
+        type: array
+      leads:
+        items:
+          $ref: '#/definitions/internal_handlers.duplicateLeadRow'
+        type: array
+      prospects:
+        items:
+          $ref: '#/definitions/internal_handlers.duplicateProspectRow'
+        type: array
     type: object
   internal_handlers.registryLookupResult:
     properties:
@@ -7668,17 +7717,97 @@ paths:
       summary: Update a contact
       tags:
       - contacts
+  /contacts/{id}/duplicates:
+    get:
+      description: 'Other non-deleted Contacts (at any Company), Leads and Prospects
+        with the same email (trimmed, case-insensitive) or phone (digits only, +66
+        read as 0) as this Contact. At most 10 of each, ordered by id; every list
+        is always an array. Left out: the Contact itself; Leads linked to it (contact_id),
+        at its Company, or whose Deal is on it; Prospects at its Company or converted
+        into a Lead linked to it (those are this person''s other records); and any
+        record marked "Not a duplicate" of it. A Contact with no email and no phone
+        has none.'
+      parameters:
+      - description: Contact ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: leads, contacts and prospects
+          schema:
+            $ref: '#/definitions/internal_handlers.recordDuplicates'
+        "404":
+          description: Contact not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Possible duplicates of a contact (Sales pipeline roles)
+      tags:
+      - contacts
+  /contacts/{id}/duplicates/dismiss:
+    post:
+      consumes:
+      - application/json
+      description: Same as POST /leads/{id}/duplicates/dismiss, for a Contact. Writes
+        a contact/duplicate_dismissed audit row the first time.
+      parameters:
+      - description: Contact ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: The other record
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.dismissDuplicateForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: '{ data: { dismissed: true } }'
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid body
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Contact or the other record not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: fields.kind invalid, fields.id required, or fields.id self
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mark a record as not a duplicate of this contact (Sales pipeline roles)
+      tags:
+      - contacts
   /contacts/{id}/merge:
     post:
       consumes:
       - application/json
       description: Moves everything that references each source Contact (deals, contact
-        activities/tasks, lead referrals) to the target :id, fills the target's empty
-        fields from the sources (in source_ids order), unions tags, then soft-deletes
-        the sources. Sources may belong to other Companies; the target keeps its company_id.
-        A source email/phone that differs from the target's is not copied and is listed
-        in conflicts. Writes a contact/merged audit row on the target and contact/merged_into
-        on each source. One transaction.
+        activities/tasks, lead referrals, Leads linked to it by contact_id) to the
+        target :id, fills the target's empty fields from the sources (in source_ids
+        order), unions tags, then soft-deletes the sources. Sources may belong to
+        other Companies; the target keeps its company_id. A source email/phone that
+        differs from the target's is not copied and is listed in conflicts. Writes
+        a contact/merged audit row on the target and contact/merged_into on each source.
+        One transaction.
       parameters:
       - description: Target Contact ID (survives)
         in: path
@@ -9484,11 +9613,13 @@ paths:
         on a Won stage, and status following the stage''s Won/Lost flags. A Sales
         Rep cannot assign the deal to another rep. An explicit company_id/contact_id
         must exist, and the contact must belong to that company. Without contact_id,
-        a Contact in the company with the same email (case-insensitive) is reused.
-        A created Company is named company_name, else the Lead''s soft-deleted Company''s
-        name, else the Lead''s name. Fails if the lead was already converted, including
-        by a concurrent request. The Lead''s status becomes the qualified stage (disqualified_reason
-        cleared) and converted_deal_id is set.'
+        the Lead''s own linked Contact (contact_id) is reused when it is live and
+        in the resolved company, else a Contact in the company with the same email
+        (case-insensitive). A created Company is named company_name, else the Lead''s
+        soft-deleted Company''s name, else the Lead''s name. Fails if the lead was
+        already converted, including by a concurrent request. The Lead''s status becomes
+        the qualified stage (disqualified_reason cleared) and converted_deal_id is
+        set.'
       parameters:
       - description: Lead ID
         in: path
@@ -9544,13 +9675,15 @@ paths:
       - leads
   /leads/{id}/duplicates:
     get:
-      description: 'Other non-deleted Leads and Contacts with the same email (trimmed,
-        case-insensitive) or phone (digits only, +66 read as 0) as this Lead — the
-        same matching as the duplicate 409 on create. At most 10 of each, ordered
-        by id; both lists are always arrays. The Lead itself is left out, and so are
-        Contacts at the Lead''s own Company and the Contact on the Deal a converted
-        Lead became (those are this person: Potential Customer conversion creates
-        that Contact with the Lead). A Lead with no email and no phone has none.'
+      description: 'Other non-deleted Leads, Contacts and Prospects with the same
+        email (trimmed, case-insensitive) or phone (digits only, +66 read as 0) as
+        this Lead, the same matching as the duplicate 409 on create. At most 10 of
+        each, ordered by id; every list is always an array. Left out: the Lead itself;
+        Contacts at the Lead''s own Company, its linked Contact (contact_id) and the
+        Contact on the Deal it became; Prospects it came from (prospect_id), that
+        converted into it, or at its Company (those are this person''s other records);
+        and any record marked "Not a duplicate" of it. A Lead with no email and no
+        phone has none.'
       parameters:
       - description: Lead ID
         in: path
@@ -9561,10 +9694,11 @@ paths:
       - application/json
       responses:
         "200":
-          description: leads (id, name, email, phone, status, converted_deal_id, matched)
-            and contacts (id, name, company_id, email, phone, matched)
+          description: leads (id, name, email, phone, status, converted_deal_id, matched),
+            contacts (id, name, company_id, email, phone, matched) and prospects (id,
+            name, email, phone, status, converted_lead_id, matched)
           schema:
-            $ref: '#/definitions/internal_handlers.leadDuplicates'
+            $ref: '#/definitions/internal_handlers.recordDuplicates'
         "404":
           description: Lead not found
           schema:
@@ -9573,6 +9707,55 @@ paths:
       security:
       - BearerAuth: []
       summary: Possible duplicates of a lead (Sales pipeline roles)
+      tags:
+      - leads
+  /leads/{id}/duplicates/dismiss:
+    post:
+      consumes:
+      - application/json
+      description: 'Records "Not a duplicate" between this Lead and the body''s record
+        ({kind: lead|contact|prospect, id}). Neither then appears in the other''s
+        possible-duplicates list. Stored once per pair, so a repeat (or the same dismissal
+        from the other record) is fine. Writes a lead/duplicate_dismissed audit row
+        the first time.'
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: The other record
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.dismissDuplicateForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: '{ data: { dismissed: true } }'
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid body
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Lead or the other record not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: fields.kind invalid, fields.id required, or fields.id self
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mark a record as not a duplicate of this lead (Sales pipeline roles)
       tags:
       - leads
   /leads/{id}/events:
@@ -9676,6 +9859,67 @@ paths:
       security:
       - BearerAuth: []
       summary: Delete a Lead event (Sales pipeline roles)
+      tags:
+      - leads
+  /leads/{id}/merge:
+    post:
+      consumes:
+      - application/json
+      description: 'Moves everything that references each source Lead (lead activities,
+        tasks incl. campaign targets, attachments, lead events/score signals, the
+        Potential Customer it was converted from) to the target :id, fills the target''s
+        empty fields from the sources (in source_ids order: email, phone, line_id,
+        company_id, contact_id, prospect_id, notes, job_title, location, is_decision_maker,
+        budget_identified, business_unit(+item), referred_by), unions tags, re-scores
+        the target, then soft-deletes the sources. A source email/phone that differs
+        from the target''s is not copied and is listed in conflicts. A source that
+        was converted into a Deal can''t be merged (422 fields.source_ids ["converted"]);
+        the target may be converted. Writes a lead/merged audit row on the target
+        and lead/merged_into on each source. One transaction.'
+      parameters:
+      - description: Target Lead ID (survives)
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 1-20 source Lead ids
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.mergeForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.mergeResponse'
+        "400":
+          description: Invalid body
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Not Admin/Sales Manager
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Target or a source doesn't exist or is deleted (message lists
+            the ids)
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: source_ids empty, over 20, contains the target, has duplicates,
+            or names a converted Lead
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Merge duplicate leads into this one (Admin/Sales Manager only)
       tags:
       - leads
   /leads/{id}/restore:
@@ -13461,6 +13705,86 @@ paths:
       - BearerAuth: []
       summary: Convert a potential customer into a lead (Admin/Marketing/Sales Manager/Sales
         Rep)
+      tags:
+      - prospects
+  /prospects/{id}/duplicates:
+    get:
+      description: 'Other non-deleted Prospects, Leads and Contacts with the same
+        email (trimmed, case-insensitive) or phone (digits only, +66 read as 0) as
+        this Prospect. At most 10 of each, ordered by id; every list is always an
+        array. Left out: the Prospect itself; the Lead it converted into, Leads that
+        came from it (prospect_id) and Leads at its Company; the converted Lead''s
+        Contact and Contacts at its Company (those are this person''s other records);
+        and any record marked "Not a duplicate" of it. A Prospect with no email and
+        no phone has none.'
+      parameters:
+      - description: Prospect ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: leads, contacts and prospects
+          schema:
+            $ref: '#/definitions/internal_handlers.recordDuplicates'
+        "404":
+          description: Prospect not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Possible duplicates of a potential customer (Sales pipeline roles)
+      tags:
+      - prospects
+  /prospects/{id}/duplicates/dismiss:
+    post:
+      consumes:
+      - application/json
+      description: Same as POST /leads/{id}/duplicates/dismiss, for a Prospect. Writes
+        a prospect/duplicate_dismissed audit row the first time.
+      parameters:
+      - description: Prospect ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: The other record
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.dismissDuplicateForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: '{ data: { dismissed: true } }'
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid body
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Prospect or the other record not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: fields.kind invalid, fields.id required, or fields.id self
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mark a record as not a duplicate of this potential customer (Sales
+        pipeline roles)
       tags:
       - prospects
   /prospects/{id}/restore:
