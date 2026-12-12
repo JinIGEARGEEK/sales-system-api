@@ -324,7 +324,7 @@ func TestMerge_ContactsAcrossCompanies(t *testing.T) {
 
 	resp, out := postMerge(t, app, "contacts", target.ID, map[string]interface{}{"source_ids": sources}, admin)
 	require.Equal(t, http.StatusOK, resp.StatusCode, out.Error.Message)
-	assert.Equal(t, map[string]int64{"deals": 1, "activities": 1, "tasks": 1, "lead_referrals": 1, "total": 4}, out.Data.Moved)
+	assert.Equal(t, map[string]int64{"deals": 1, "activities": 1, "tasks": 1, "lead_referrals": 1, "leads_linked": 0, "total": 4}, out.Data.Moved)
 
 	var d models.Deal
 	require.NoError(t, db.First(&d, deal.ID).Error)

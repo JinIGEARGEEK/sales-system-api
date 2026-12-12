@@ -101,6 +101,13 @@ type Lead struct {
 	// via ProspectHandler.Convert (nil for a Lead created directly) — mirrors
 	// Deal.LeadID's back-reference to its own originating record.
 	ProspectID *uint `gorm:"index" json:"prospect_id,omitempty"`
+	// ContactID is the Contact this person became (or already was) at the
+	// Lead's Company: set by ProspectHandler.Convert to the Contact it
+	// resolved or created, repointed by a Contact merge, and reused by
+	// LeadHandler.Convert when the request names no contact_id. Server-
+	// written only: never read from a POST/PUT/PATCH body. nil = none known.
+	// Startup backfill: database.BackfillLeadContactIDs.
+	ContactID *uint `gorm:"index" json:"contact_id"`
 	// Score/Classification — FR-CRM-006/007. Score (0–100) = Σ part score ×
 	// its weight (internal/scoring), recomputed whenever an input changes
 	// and daily (Recency, decay). The four part scores are each 0–100.

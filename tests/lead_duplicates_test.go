@@ -30,6 +30,15 @@ type leadDuplicatesBody struct {
 			Phone     string   `json:"phone"`
 			Matched   []string `json:"matched"`
 		} `json:"contacts"`
+		Prospects []struct {
+			ID              uint     `json:"id"`
+			Name            string   `json:"name"`
+			Email           string   `json:"email"`
+			Phone           string   `json:"phone"`
+			Status          string   `json:"status"`
+			ConvertedLeadID *uint    `json:"converted_lead_id"`
+			Matched         []string `json:"matched"`
+		} `json:"prospects"`
 	} `json:"data"`
 }
 
@@ -90,7 +99,7 @@ func TestLeadDuplicates(t *testing.T) {
 		assert.Equal(t, []string{"email"}, out.Data.Contacts[1].Matched)
 	})
 
-	t.Run("no email and no phone: two empty arrays", func(t *testing.T) {
+	t.Run("no email and no phone: three empty arrays", func(t *testing.T) {
 		bare := &models.Lead{Name: "No Details", Source: models.LeadSourceWebsite, Status: models.LeadStatusNew}
 		require.NoError(t, db.Create(bare).Error)
 		var raw map[string]map[string][]interface{}
@@ -100,6 +109,8 @@ func TestLeadDuplicates(t *testing.T) {
 		assert.Empty(t, raw["data"]["leads"])
 		assert.NotNil(t, raw["data"]["contacts"])
 		assert.Empty(t, raw["data"]["contacts"])
+		assert.NotNil(t, raw["data"]["prospects"])
+		assert.Empty(t, raw["data"]["prospects"])
 	})
 
 	t.Run("a converted Lead's own Deal contact is left out", func(t *testing.T) {
@@ -147,6 +158,69 @@ func TestLeadDuplicates(t *testing.T) {
 		require.Len(t, out.Data.Contacts, 1, "contactByPhone and contactByEmail are at the Lead's company")
 		assert.Equal(t, elsewhere.ID, out.Data.Contacts[0].ID)
 		require.NoError(t, db.Delete(elsewhere).Error)
+	})
+
+	t.Run("prospects: matched, and this person's own left out", func(t *testing.T) {
+		other := &models.Company{Name: "Prospect Corp", Status: models.StatusActive}
+		require.NoError(t, db.Create(other).Error)
+		match := &models.Prospect{Name: "Sam (prospect)", Email: "SAM.PARK@example.com", Phone: "0812345678", Source: "Website", Status: models.ProspectStatusNew}
+		atCompany := &models.Prospect{Name: "Sam at company", CompanyID: &company.ID, Email: "sam.park@example.com", Source: "Website", Status: models.ProspectStatusNew}
+		origin := &models.Prospect{Name: "Sam origin", Phone: "081 234 5678", Source: "Website", Status: models.ProspectStatusConverted}
+		elsewhere := &models.Prospect{Name: "Sam elsewhere", CompanyID: &other.ID, Phone: "081-234-5678", Source: "Website", Status: models.ProspectStatusNew}
+		for _, p := range []*models.Prospect{match, atCompany, origin, elsewhere} {
+			require.NoError(t, db.Create(p).Error)
+		}
+		own := &models.Lead{Name: "Sam Park", CompanyID: &company.ID, Email: "sam.park@example.com", Phone: "0812345678",
+			ProspectID: &origin.ID, Source: models.LeadSourceWebsite, Status: models.LeadStatusNew}
+		require.NoError(t, db.Create(own).Error)
+		convertedInto := &models.Prospect{Name: "Sam converted", Email: "sam.park@example.com", Source: "Website",
+			Status: models.ProspectStatusConverted, ConvertedLeadID: &own.ID}
+		require.NoError(t, db.Create(convertedInto).Error)
+
+		resp, out := get(own.ID, rep)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		ids := []uint{}
+		for _, p := range out.Data.Prospects {
+			ids = append(ids, p.ID)
+		}
+		assert.Equal(t, []uint{match.ID, elsewhere.ID}, ids, "origin, converted-into and same-company left out")
+		assert.Equal(t, []string{"email", "phone"}, out.Data.Prospects[0].Matched)
+		assert.Equal(t, "New", out.Data.Prospects[0].Status)
+		assert.Equal(t, []string{"phone"}, out.Data.Prospects[1].Matched)
+
+		// A Lead without a company sees the same-company Prospect.
+		_, out = get(lead.ID, rep)
+		ids = []uint{}
+		for _, p := range out.Data.Prospects {
+			ids = append(ids, p.ID)
+		}
+		assert.Contains(t, ids, atCompany.ID)
+		assert.Contains(t, ids, origin.ID)
+		for _, p := range []*models.Prospect{match, atCompany, origin, elsewhere, convertedInto} {
+			require.NoError(t, db.Delete(p).Error)
+		}
+	})
+
+	t.Run("the Lead's linked Contact is left out", func(t *testing.T) {
+		other := &models.Company{Name: "Linked Corp", Status: models.StatusActive}
+		require.NoError(t, db.Create(other).Error)
+		linked := &models.Contact{CompanyID: other.ID, Name: "Sam linked", Email: "sam.park@example.com", Status: models.StatusActive}
+		require.NoError(t, db.Create(linked).Error)
+		withContact := &models.Lead{Name: "Sam Park", Email: "sam.park@example.com", ContactID: &linked.ID,
+			Source: models.LeadSourceWebsite, Status: models.LeadStatusNew}
+		require.NoError(t, db.Create(withContact).Error)
+
+		_, out := get(withContact.ID, rep)
+		for _, ct := range out.Data.Contacts {
+			assert.NotEqual(t, linked.ID, ct.ID)
+		}
+		_, out = get(lead.ID, rep)
+		found := false
+		for _, ct := range out.Data.Contacts {
+			found = found || ct.ID == linked.ID
+		}
+		assert.True(t, found, "another Lead still sees it")
+		require.NoError(t, db.Delete(linked).Error)
 	})
 
 	t.Run("404 for a missing or deleted lead", func(t *testing.T) {

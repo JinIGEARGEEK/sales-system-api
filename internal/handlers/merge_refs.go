@@ -26,6 +26,7 @@ import (
 //   - activities   related_type 'contact'
 //   - tasks        related_type 'contact'      (incl. Campaign target Tasks)
 //   - leads.referred_by_type/_id 'contact'     (moved key "lead_referrals")
+//   - leads.contact_id                         (moved key "leads_linked")
 //
 // Deliberately not moved: audit_log_entries (a source's history stays on it;
 // its merged_into row points at the target), open_api_request_logs and
@@ -76,6 +77,7 @@ var contactMergeRefs = []mergeRef{
 	{key: "activities", table: "activities", column: "related_id", typeColumn: "related_type", typeValue: string(models.RelatedTypeContact)},
 	{key: "tasks", table: "tasks", column: "related_id", typeColumn: "related_type", typeValue: string(models.RelatedTypeContact)},
 	{key: "lead_referrals", table: "leads", column: "referred_by_id", typeColumn: "referred_by_type", typeValue: string(models.RelatedTypeContact)},
+	{key: "leads_linked", table: "leads", column: "contact_id"},
 }
 
 func applyMergeRefs(tx *gorm.DB, refs []mergeRef, targetID uint, sourceIDs []uint, moved map[string]int64) error {

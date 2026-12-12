@@ -267,7 +267,7 @@ func (h *CompanyHandler) Merge(c *fiber.Ctx) error {
 
 // Merge godoc
 // @Summary Merge duplicate contacts into this one (Admin/Sales Manager only)
-// @Description Moves everything that references each source Contact (deals, contact activities/tasks, lead referrals) to the target :id, fills the target's empty fields from the sources (in source_ids order), unions tags, then soft-deletes the sources. Sources may belong to other Companies; the target keeps its company_id. A source email/phone that differs from the target's is not copied and is listed in conflicts. Writes a contact/merged audit row on the target and contact/merged_into on each source. One transaction.
+// @Description Moves everything that references each source Contact (deals, contact activities/tasks, lead referrals, Leads linked to it by contact_id) to the target :id, fills the target's empty fields from the sources (in source_ids order), unions tags, then soft-deletes the sources. Sources may belong to other Companies; the target keeps its company_id. A source email/phone that differs from the target's is not copied and is listed in conflicts. Writes a contact/merged audit row on the target and contact/merged_into on each source. One transaction.
 // @Tags contacts
 // @Security BearerAuth
 // @Accept json

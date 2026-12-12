@@ -438,8 +438,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Same gating as Get above (no extra role restriction beyond `authed`) —
 	// this is read-only detail about a Lead a caller can already view.
 	leads.Get("/:id/score-breakdown", leadH.ScoreBreakdown)
-	// Possible duplicates (same email/phone) among Leads and Contacts.
+	// Possible duplicates (same email/phone) among Leads, Contacts and
+	// Prospects, "Not a duplicate", and merging duplicate Leads.
 	leads.Get("/:id/duplicates", salesPipelineRoles, leadH.Duplicates)
+	leads.Post("/:id/duplicates/dismiss", salesPipelineRoles, leadH.DismissDuplicate)
+	leads.Post("/:id/merge", managerRoles, leadH.Merge)
 	// Marketing/buying signals that feed event-based scoring criteria.
 	leads.Get("/:id/events", salesPipelineRoles, leadEventH.List)
 	leads.Post("/:id/events", salesPipelineRoles, leadEventH.Create)
@@ -468,6 +471,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospects.Patch("/bulk-tag", managerRoles, prospectH.BulkTag)
 	prospects.Patch("/bulk-archive", managerRoles, prospectH.BulkArchive)
 	prospects.Get("/:id", prospectH.Get)
+	prospects.Get("/:id/duplicates", prospectH.Duplicates)
+	prospects.Post("/:id/duplicates/dismiss", prospectH.DismissDuplicate)
 	prospects.Put("/:id", prospectH.Update)
 	prospects.Patch("/:id", prospectH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
@@ -513,6 +518,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	contacts.Get("/trash", managerRoles, contactH.Trash)
 	contacts.Get("/export", managerRoles, exportH.Contacts)
 	contacts.Get("/:id", contactH.Get)
+	contacts.Get("/:id/duplicates", contactH.Duplicates)
+	contacts.Post("/:id/duplicates/dismiss", contactH.DismissDuplicate)
 	contacts.Put("/:id", contactH.Update)
 	contacts.Patch("/:id", contactH.Patch)
 	contacts.Put("/:id/consent", consentH.Contact)

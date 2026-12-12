@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 	"net/mail"
 	"strings"
@@ -844,7 +845,7 @@ type convertRequest struct {
 
 // Convert godoc
 // @Summary Convert a lead to a deal (Sales pipeline roles)
-// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.
+// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, the Lead's own linked Contact (contact_id) is reused when it is live and in the resolved company, else a Contact in the company with the same email (case-insensitive). A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -924,7 +925,21 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		contact, err = resolveOrCreateContact(tx, req.ContactID, company.ID, lead.Name, lead.Email, lead.Phone, lead.LineID)
+		// Without an explicit contact_id, the Contact the Lead is linked to
+		// (Lead.contact_id, set by Prospect Convert) is this person when it's
+		// still live and at the resolved Company; else match/create by email.
+		explicitContact := req.ContactID
+		if explicitContact == nil && lead.ContactID != nil {
+			var linked models.Contact
+			err := tx.Select("id", "company_id").First(&linked, *lead.ContactID).Error
+			switch {
+			case err == nil && linked.CompanyID == company.ID:
+				explicitContact = lead.ContactID
+			case err != nil && !errors.Is(err, gorm.ErrRecordNotFound):
+				return err
+			}
+		}
+		contact, err = resolveOrCreateContact(tx, explicitContact, company.ID, lead.Name, lead.Email, lead.Phone, lead.LineID)
 		if err != nil {
 			return err
 		}
