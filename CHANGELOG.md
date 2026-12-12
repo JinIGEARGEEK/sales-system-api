@@ -4,6 +4,10 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Lead duplicates leave out the Lead's own Contact
+
+- **Fixed:** `GET /leads/:id/duplicates` no longer lists Contacts at the Lead's own Company (`leads.company_id`). Converting a Potential Customer creates the Lead and a Contact with the same email/phone at the same Company, so every converted Potential Customer's Lead flagged its own Contact as a possible duplicate. Spec §3. Test: `tests/lead_duplicates_test.go`.
+
 ## Unreleased — Lead disqualification reason and possible duplicates
 
 - **Added:** `Lead.disqualified_reason` (nullable; new `leads.disqualified_reason` varchar(32) column, added by AutoMigrate): `no_budget`, `no_need`, `no_authority`, `bad_timing`, `competitor`, `unreachable`, `not_a_fit`, `duplicate`, `other` (`models.ValidLeadDisqualifyReasons`). Accepted on `PUT`/`PATCH /leads/:id` and `PATCH /leads/:id/status` (and `POST /leads`, same rule), applied once the final status is known: an unknown non-empty value is `422` (`fields.disqualified_reason: ["invalid"]`); outside the disqualified stage it is always cleared (leaving Disqualified wipes it); in it, a sent value is stored, `null`/`""` clears it and an omitted key keeps it (`PUT` included). Not required: the Kanban drag and bulk tools don't send it. `POST /leads/:id/convert` clears it (the Lead moves to the qualified stage). Spec §3.
