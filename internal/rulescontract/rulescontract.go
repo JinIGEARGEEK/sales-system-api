@@ -35,6 +35,9 @@ type Rules struct {
 	Quotes      Quotes      `json:"quotes"`
 	Roles       Roles       `json:"roles"`
 	LeadScoring LeadScoring `json:"lead_scoring"`
+	// LeadDisqualifyReasons: the accepted Lead disqualified_reason values,
+	// in display order.
+	LeadDisqualifyReasons []models.LeadDisqualifyReason `json:"lead_disqualify_reasons"`
 }
 
 type Uploads struct {
@@ -156,7 +159,8 @@ func Build() Rules {
 			AdReport:            models.AdReportRoles,
 			AttachmentUpload:    models.AttachmentUploadRoles,
 		},
-		LeadScoring: leadScoring(),
+		LeadScoring:           leadScoring(),
+		LeadDisqualifyReasons: append([]models.LeadDisqualifyReason{}, models.ValidLeadDisqualifyReasons...),
 	}
 }
 

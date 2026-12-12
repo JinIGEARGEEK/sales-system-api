@@ -480,5 +480,16 @@
       "marketing",
       "sales"
     ]
-  }
+  },
+  "lead_disqualify_reasons": [
+    "no_budget",
+    "no_need",
+    "no_authority",
+    "bad_timing",
+    "competitor",
+    "unreachable",
+    "not_a_fit",
+    "duplicate",
+    "other"
+  ]
 }

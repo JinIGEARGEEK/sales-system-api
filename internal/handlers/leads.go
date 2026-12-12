@@ -117,11 +117,15 @@ type leadForm struct {
 	Phone     string `json:"phone"`
 	// LineID: trimmed, blank = null, ≤ maxLineIDLen; kept on update when
 	// the key is omitted (newer than existing clients).
-	LineID     *string           `json:"line_id"`
-	Source     models.LeadSource `json:"source"`
-	Status     models.LeadStatus `json:"status"`
-	Notes      string            `json:"notes"`
-	AssignedTo *uint             `json:"assigned_to"`
+	LineID *string           `json:"line_id"`
+	Source models.LeadSource `json:"source"`
+	Status models.LeadStatus `json:"status"`
+	// DisqualifiedReason — see resolveLeadDisqualifiedReason: kept while
+	// the Lead stays disqualified and the key is omitted, cleared when it
+	// leaves the disqualified stage.
+	DisqualifiedReason *string `json:"disqualified_reason"`
+	Notes              string  `json:"notes"`
+	AssignedTo         *uint   `json:"assigned_to"`
 	// Classification — FR-CRM-007. Only "sql" is honored as an explicit
 	// manual override (a rep marking a Lead "sales-ready"); any other value
 	// (including empty) falls back to the auto-computed mql/none result from
@@ -222,6 +226,37 @@ func validateLeadStatus(c *fiber.Ctx, db *gorm.DB, status models.LeadStatus) err
 	return utils.ErrHandled
 }
 
+// resolveLeadDisqualifiedReason is the Lead's disqualified_reason once its
+// final status is known (Create, Update and UpdateStatus share it). A
+// non-empty value outside models.ValidLeadDisqualifyReasons is a 422
+// (fields.disqualified_reason ["invalid"]) whatever the status. Outside the
+// disqualified stage (utils.DisqualifiedLeadStage) the reason is always nil,
+// so leaving Disqualified wipes it. In it: a sent value is stored, a sent
+// null or "" clears it, and an omitted key (sent == false) keeps stored.
+// Never required: the Kanban drag and bulk tools don't send it.
+//
+// Returns utils.ErrHandled once a 422 is written — the caller should
+// `return nil`, like the validateX helpers.
+func resolveLeadDisqualifiedReason(c *fiber.Ctx, db *gorm.DB, value *string, sent bool, status models.LeadStatus, stored *string) (*string, error) {
+	var reason *string
+	if value != nil {
+		if v := strings.TrimSpace(*value); v != "" {
+			if !models.IsValidLeadDisqualifyReason(models.LeadDisqualifyReason(v)) {
+				_ = utils.ValidationError(c, "disqualified_reason is not a valid reason", map[string][]string{"disqualified_reason": {"invalid"}})
+				return nil, utils.ErrHandled
+			}
+			reason = &v
+		}
+	}
+	if status != utils.DisqualifiedLeadStage(db) {
+		return nil, nil
+	}
+	if !sent {
+		return stored, nil
+	}
+	return reason, nil
+}
+
 // Create godoc
 // @Summary Create a lead (Sales pipeline roles)
 // @Description Admin/Sales Rep/Sales Manager only. A Sales Rep cannot assign the new lead to another rep; assigned_to must be an active user in a sales role. If assigned_to is omitted, the lead is auto-assigned round-robin among active Sales Reps by current open-record load. A lead whose email (case-insensitive) or phone (digits only, +66 read as 0) matches an existing lead is a 409 unless allow_duplicate=true.
@@ -297,6 +332,10 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	}
 	if lead.Status == "" {
 		lead.Status = utils.DefaultLeadStage(h.DB)
+	}
+	// Same rule as Update; only kept if the Lead is created Disqualified.
+	if lead.DisqualifiedReason, err = resolveLeadDisqualifiedReason(c, h.DB, form.DisqualifiedReason, true, lead.Status, nil); err != nil {
+		return nil
 	}
 	form.applyScoringInputs(&lead)
 	if err := h.score(&lead); err != nil {
@@ -461,7 +500,7 @@ func (h *LeadHandler) ScoreBreakdown(c *fiber.Ctx) error {
 
 // Update godoc
 // @Summary Update a lead (Sales pipeline roles)
-// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Reassigning to another rep is likewise restricted. Omitting classification leaves an existing manual "sql" override in place rather than letting it be auto-recomputed away; omitting status keeps the stored one. An unchanged source is not re-validated against the active Lead sources (a Prospect-converted Lead may carry a Prospect source).
+// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Reassigning to another rep is likewise restricted. Omitting classification leaves an existing manual "sql" override in place rather than letting it be auto-recomputed away; omitting status keeps the stored one. An unchanged source is not re-validated against the active Lead sources (a Prospect-converted Lead may carry a Prospect source). disqualified_reason (no_budget, no_need, no_authority, bad_timing, competitor, unreachable, not_a_fit, duplicate, other; optional) is kept only while the final status is the disqualified stage: sent = stored, null or "" = cleared, omitted = kept; any other status clears it.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -472,7 +511,7 @@ func (h *LeadHandler) ScoreBreakdown(c *fiber.Ctx) error {
 // @Failure 400 {object} map[string]interface{} "Invalid body"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this lead"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
-// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), or a changed assigned_to is not an active sales user"
+// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), a changed assigned_to is not an active sales user, or disqualified_reason is not a valid reason"
 // @Router /leads/{id} [put]
 func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	var lead models.Lead
@@ -529,6 +568,10 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if form.Status == "" {
 		form.Status = lead.Status // omitted keeps the stored status, not ""
 	}
+	disqualifiedReason, err := resolveLeadDisqualifiedReason(c, h.DB, form.DisqualifiedReason, bodyHas(c, "disqualified_reason"), form.Status, lead.DisqualifiedReason)
+	if err != nil {
+		return nil
+	}
 
 	lineID, err := optionalText(c, "line_id", form.LineID, maxLineIDLen)
 	if err != nil {
@@ -546,6 +589,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 		lead.LineID = lineID
 	}
 	lead.Source, lead.Status, lead.Notes, lead.AssignedTo = form.Source, form.Status, form.Notes, form.AssignedTo
+	lead.DisqualifiedReason = disqualifiedReason
 	lead.BusinessUnit, lead.BusinessUnitItem = form.BusinessUnit, form.BusinessUnitItem
 	lead.ReferredByType, lead.ReferredByID = form.ReferredByType, form.ReferredByID
 	if oldStatus != lead.Status {
@@ -590,23 +634,27 @@ type leadStatusForm struct {
 	// dropdown-move, is distinguishable from an explicit 0) — see
 	// Lead.Position's doc comment (models/lead.go).
 	Position *float64 `json:"position"`
+	// DisqualifiedReason (optional) — see resolveLeadDisqualifiedReason:
+	// stored when moving into the disqualified stage, kept there when
+	// omitted, cleared on any move out of it.
+	DisqualifiedReason *string `json:"disqualified_reason"`
 }
 
 // UpdateStatus godoc
 // @Summary Move a lead to a new status (Kanban drag-and-drop) (Sales pipeline roles)
-// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage.
+// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or "" clears it, omitted keeps it); a move to any other status clears it.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
 // @Produce json
 // @Param id path int true "Lead ID"
-// @Param body body leadStatusForm true "New status/position"
+// @Param body body leadStatusForm true "New status/position, optional disqualified_reason"
 // @Success 200 {object} models.Lead
 // @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
 // @Failure 400 {object} map[string]interface{} "status is required"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this lead"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
-// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), or position out of range (±1e9)"
+// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), position out of range (±1e9), or disqualified_reason is not a valid reason"
 // @Router /leads/{id}/status [patch]
 func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	var lead models.Lead
@@ -630,9 +678,14 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	if err := validateCardPosition(c, form.Position); err != nil {
 		return nil
 	}
+	disqualifiedReason, err := resolveLeadDisqualifiedReason(c, h.DB, form.DisqualifiedReason, bodyHas(c, "disqualified_reason"), form.Status, lead.DisqualifiedReason)
+	if err != nil {
+		return nil
+	}
 
 	oldStatus := lead.Status
 	lead.Status = form.Status
+	lead.DisqualifiedReason = disqualifiedReason
 	lead.Position = leadLanes.placeOnMove(h.DB, form.Position, oldStatus != lead.Status, lead.Status, lead.Position)
 	if oldStatus != lead.Status {
 		lead.MarkStageEntered(string(oldStatus))
@@ -643,7 +696,7 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	}
 
 	rebalanced := false
-	err := h.DB.Transaction(func(tx *gorm.DB) error {
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&lead).Error; err != nil {
 			return err
 		}
@@ -791,7 +844,7 @@ type convertRequest struct {
 
 // Convert godoc
 // @Summary Convert a lead to a deal (Sales pipeline roles)
-// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.
+// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -916,6 +969,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 		// (FR-CRM-123), so conversion is a lane change there.
 		lead.MarkStageEntered(string(lead.Status))
 		lead.Status = utils.QualifiedLeadStage(tx)
+		lead.DisqualifiedReason = nil // no longer disqualified
 		lead.Position = leadLanes.next(tx, lead.Status)
 		lead.ConvertedDealID = &deal.ID
 		if err := tx.Save(&lead).Error; err != nil {

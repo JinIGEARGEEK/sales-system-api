@@ -438,6 +438,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Same gating as Get above (no extra role restriction beyond `authed`) —
 	// this is read-only detail about a Lead a caller can already view.
 	leads.Get("/:id/score-breakdown", leadH.ScoreBreakdown)
+	// Possible duplicates (same email/phone) among Leads and Contacts.
+	leads.Get("/:id/duplicates", salesPipelineRoles, leadH.Duplicates)
 	// Marketing/buying signals that feed event-based scoring criteria.
 	leads.Get("/:id/events", salesPipelineRoles, leadEventH.List)
 	leads.Post("/:id/events", salesPipelineRoles, leadEventH.Create)

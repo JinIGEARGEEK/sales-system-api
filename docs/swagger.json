@@ -7199,7 +7199,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Reassigning to another rep is likewise restricted. Omitting classification leaves an existing manual \"sql\" override in place rather than letting it be auto-recomputed away; omitting status keeps the stored one. An unchanged source is not re-validated against the active Lead sources (a Prospect-converted Lead may carry a Prospect source).",
+                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Reassigning to another rep is likewise restricted. Omitting classification leaves an existing manual \"sql\" override in place rather than letting it be auto-recomputed away; omitting status keeps the stored one. An unchanged source is not re-validated against the active Lead sources (a Prospect-converted Lead may carry a Prospect source). disqualified_reason (no_budget, no_need, no_authority, bad_timing, competitor, unreachable, not_a_fit, duplicate, other; optional) is kept only while the final status is the disqualified stage: sent = stored, null or \"\" = cleared, omitted = kept; any other status clears it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7257,7 +7257,7 @@
                         }
                     },
                     "422": {
-                        "description": "status is not an active Lead status (GET /admin/lead-stages), or a changed assigned_to is not an active sales user",
+                        "description": "status is not an active Lead status (GET /admin/lead-stages), a changed assigned_to is not an active sales user, or disqualified_reason is not a valid reason",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7385,7 +7385,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request.",
+                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, a Contact in the company with the same email (case-insensitive) is reused. A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7452,6 +7452,47 @@
                     },
                     "422": {
                         "description": "Validation error (value, expected_close_date, stage/channel/business_unit, lost_reason, signed contract required, contact not in company)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/leads/{id}/duplicates": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Other non-deleted Leads and Contacts with the same email (trimmed, case-insensitive) or phone (digits only, +66 read as 0) as this Lead — the same matching as the duplicate 409 on create. At most 10 of each, ordered by id; both lists are always arrays. The Lead itself is left out, and so is the Contact on the Deal a converted Lead became (that Contact is this person). A Lead with no email and no phone has none.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "leads"
+                ],
+                "summary": "Possible duplicates of a lead (Sales pipeline roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "leads (id, name, email, phone, status, converted_deal_id, matched) and contacts (id, name, company_id, email, phone, matched)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.leadDuplicates"
+                        }
+                    },
+                    "404": {
+                        "description": "Lead not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7701,7 +7742,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage.",
+                "description": "Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or \"\" clears it, omitted keeps it); a move to any other status clears it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7721,7 +7762,7 @@
                         "required": true
                     },
                     {
-                        "description": "New status/position",
+                        "description": "New status/position, optional disqualified_reason",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -7765,7 +7806,7 @@
                         }
                     },
                     "422": {
-                        "description": "status is not an active Lead status (GET /admin/lead-stages), or position out of range (±1e9)",
+                        "description": "status is not an active Lead status (GET /admin/lead-stages), position out of range (±1e9), or disqualified_reason is not a valid reason",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -17126,6 +17167,10 @@
                 "deleted_by": {
                     "type": "integer"
                 },
+                "disqualified_reason": {
+                    "description": "DisqualifiedReason is one of ValidLeadDisqualifyReasons, set only\nwhile Status is the disqualified stage (nil otherwise; optional even\nthen, since the Kanban drag and bulk tools don't send it).",
+                    "type": "string"
+                },
                 "email": {
                     "type": "string"
                 },
@@ -19771,6 +19816,78 @@
                 }
             }
         },
+        "internal_handlers.leadDuplicateContact": {
+            "type": "object",
+            "properties": {
+                "company_id": {
+                    "type": "integer"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "matched": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.leadDuplicateLead": {
+            "type": "object",
+            "properties": {
+                "converted_deal_id": {
+                    "type": "integer"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "matched": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus"
+                }
+            }
+        },
+        "internal_handlers.leadDuplicates": {
+            "type": "object",
+            "properties": {
+                "contacts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.leadDuplicateContact"
+                    }
+                },
+                "leads": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.leadDuplicateLead"
+                    }
+                }
+            }
+        },
         "internal_handlers.leadEventForm": {
             "type": "object",
             "properties": {
@@ -19830,6 +19947,10 @@
                 },
                 "company_id": {
                     "type": "integer"
+                },
+                "disqualified_reason": {
+                    "description": "DisqualifiedReason — see resolveLeadDisqualifiedReason: kept while\nthe Lead stays disqualified and the key is omitted, cleared when it\nleaves the disqualified stage.",
+                    "type": "string"
                 },
                 "email": {
                     "type": "string"
@@ -19991,6 +20112,10 @@
         "internal_handlers.leadStatusForm": {
             "type": "object",
             "properties": {
+                "disqualified_reason": {
+                    "description": "DisqualifiedReason (optional) — see resolveLeadDisqualifiedReason:\nstored when moving into the disqualified stage, kept there when\nomitted, cleared on any move out of it.",
+                    "type": "string"
+                },
                 "position": {
                     "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Status lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0) — see\nLead.Position's doc comment (models/lead.go).",
                     "type": "number"

@@ -22,6 +22,41 @@ const (
 	LeadStatusDisqualified LeadStatus = "Disqualified"
 )
 
+// LeadDisqualifyReason is why a Lead was disqualified: optional, kept only
+// while the Lead sits in the disqualified stage (LeadHandler.Update/
+// UpdateStatus clear it once it leaves). A fixed list like LostReason
+// (deal.go) rather than an Admin-configurable option table.
+type LeadDisqualifyReason string
+
+const (
+	LeadDisqualifyNoBudget    LeadDisqualifyReason = "no_budget"
+	LeadDisqualifyNoNeed      LeadDisqualifyReason = "no_need"
+	LeadDisqualifyNoAuthority LeadDisqualifyReason = "no_authority"
+	LeadDisqualifyBadTiming   LeadDisqualifyReason = "bad_timing"
+	LeadDisqualifyCompetitor  LeadDisqualifyReason = "competitor"
+	LeadDisqualifyUnreachable LeadDisqualifyReason = "unreachable"
+	LeadDisqualifyNotAFit     LeadDisqualifyReason = "not_a_fit"
+	LeadDisqualifyDuplicate   LeadDisqualifyReason = "duplicate"
+	LeadDisqualifyOther       LeadDisqualifyReason = "other"
+)
+
+// ValidLeadDisqualifyReasons lists every accepted LeadDisqualifyReason, in
+// display order, for handler-layer validation and the rules contract.
+var ValidLeadDisqualifyReasons = []LeadDisqualifyReason{
+	LeadDisqualifyNoBudget, LeadDisqualifyNoNeed, LeadDisqualifyNoAuthority,
+	LeadDisqualifyBadTiming, LeadDisqualifyCompetitor, LeadDisqualifyUnreachable,
+	LeadDisqualifyNotAFit, LeadDisqualifyDuplicate, LeadDisqualifyOther,
+}
+
+func IsValidLeadDisqualifyReason(r LeadDisqualifyReason) bool {
+	for _, v := range ValidLeadDisqualifyReasons {
+		if v == r {
+			return true
+		}
+	}
+	return false
+}
+
 // LeadSource is shared by Lead.source and Deal.channel (api-system-spec.md §3/§7.1).
 type LeadSource string
 
@@ -49,12 +84,16 @@ type Lead struct {
 	Phone     string `json:"phone"`
 	// LineID — the contact's LINE ID (optional; carried over from the
 	// Potential Customer on conversion).
-	LineID     *string        `json:"line_id"`
-	Source     LeadSource     `gorm:"type:varchar(64);index" json:"source"`
-	Status     LeadStatus     `gorm:"type:varchar(25);default:'New';index" json:"status"`
-	Notes      string         `json:"notes"`
-	AssignedTo *uint          `gorm:"index" json:"assigned_to"`
-	Tags       pq.StringArray `gorm:"type:text[];index:idx_leads_tags,type:gin" json:"tags"`
+	LineID *string    `json:"line_id"`
+	Source LeadSource `gorm:"type:varchar(64);index" json:"source"`
+	Status LeadStatus `gorm:"type:varchar(25);default:'New';index" json:"status"`
+	// DisqualifiedReason is one of ValidLeadDisqualifyReasons, set only
+	// while Status is the disqualified stage (nil otherwise; optional even
+	// then, since the Kanban drag and bulk tools don't send it).
+	DisqualifiedReason *string        `gorm:"type:varchar(32)" json:"disqualified_reason"`
+	Notes              string         `json:"notes"`
+	AssignedTo         *uint          `gorm:"index" json:"assigned_to"`
+	Tags               pq.StringArray `gorm:"type:text[];index:idx_leads_tags,type:gin" json:"tags"`
 	// ConvertedDealID is set once this Lead has been converted into a Deal
 	// (nil = not yet converted). Prevents double-conversion.
 	ConvertedDealID *uint `gorm:"index" json:"converted_deal_id"`
