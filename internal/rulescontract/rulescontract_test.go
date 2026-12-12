@@ -42,6 +42,9 @@ func TestContractShape(t *testing.T) {
 	if len(r.LeadScoring.Bands.Stages) != 5 || len(r.LeadScoring.Bands.Grades) != 4 {
 		t.Fatalf("bands = %+v", r.LeadScoring.Bands)
 	}
+	if len(r.LeadDisqualifyReasons) == 0 || r.LeadDisqualifyReasons[0] != "no_budget" || r.LeadDisqualifyReasons[len(r.LeadDisqualifyReasons)-1] != "other" {
+		t.Fatalf("lead_disqualify_reasons = %v", r.LeadDisqualifyReasons)
+	}
 	if r.Quotes.Transitions["rejected"] == nil {
 		t.Fatal("a terminal status must list [] (not null)")
 	}

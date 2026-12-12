@@ -1147,6 +1147,12 @@ definitions:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
         type: integer
+      disqualified_reason:
+        description: |-
+          DisqualifiedReason is one of ValidLeadDisqualifyReasons, set only
+          while Status is the disqualified stage (nil otherwise; optional even
+          then, since the Kanban drag and bulk tools don't send it).
+        type: string
       email:
         type: string
       id:
@@ -3183,6 +3189,53 @@ definitions:
       updated:
         type: integer
     type: object
+  internal_handlers.leadDuplicateContact:
+    properties:
+      company_id:
+        type: integer
+      email:
+        type: string
+      id:
+        type: integer
+      matched:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      phone:
+        type: string
+    type: object
+  internal_handlers.leadDuplicateLead:
+    properties:
+      converted_deal_id:
+        type: integer
+      email:
+        type: string
+      id:
+        type: integer
+      matched:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      phone:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus'
+    type: object
+  internal_handlers.leadDuplicates:
+    properties:
+      contacts:
+        items:
+          $ref: '#/definitions/internal_handlers.leadDuplicateContact'
+        type: array
+      leads:
+        items:
+          $ref: '#/definitions/internal_handlers.leadDuplicateLead'
+        type: array
+    type: object
   internal_handlers.leadEventForm:
     properties:
       note:
@@ -3225,6 +3278,12 @@ definitions:
         type: string
       company_id:
         type: integer
+      disqualified_reason:
+        description: |-
+          DisqualifiedReason — see resolveLeadDisqualifiedReason: kept while
+          the Lead stays disqualified and the key is omitted, cleared when it
+          leaves the disqualified stage.
+        type: string
       email:
         type: string
       is_decision_maker:
@@ -3337,6 +3396,12 @@ definitions:
     type: object
   internal_handlers.leadStatusForm:
     properties:
+      disqualified_reason:
+        description: |-
+          DisqualifiedReason (optional) — see resolveLeadDisqualifiedReason:
+          stored when moving into the disqualified stage, kept there when
+          omitted, cleared on any move out of it.
+        type: string
       position:
         description: |-
           Position is the Kanban drag-drop's computed insertion point within the
@@ -9349,12 +9414,16 @@ paths:
     put:
       consumes:
       - application/json
-      description: Admin/Sales Rep/Sales Manager, and only if the caller owns the
+      description: 'Admin/Sales Rep/Sales Manager, and only if the caller owns the
         lead or has manager-level write access. Reassigning to another rep is likewise
         restricted. Omitting classification leaves an existing manual "sql" override
         in place rather than letting it be auto-recomputed away; omitting status keeps
         the stored one. An unchanged source is not re-validated against the active
-        Lead sources (a Prospect-converted Lead may carry a Prospect source).
+        Lead sources (a Prospect-converted Lead may carry a Prospect source). disqualified_reason
+        (no_budget, no_need, no_authority, bad_timing, competitor, unreachable, not_a_fit,
+        duplicate, other; optional) is kept only while the final status is the disqualified
+        stage: sent = stored, null or "" = cleared, omitted = kept; any other status
+        clears it.'
       parameters:
       - description: Lead ID
         in: path
@@ -9391,7 +9460,8 @@ paths:
             type: object
         "422":
           description: status is not an active Lead status (GET /admin/lead-stages),
-            or a changed assigned_to is not an active sales user
+            a changed assigned_to is not an active sales user, or disqualified_reason
+            is not a valid reason
           schema:
             additionalProperties: true
             type: object
@@ -9417,7 +9487,8 @@ paths:
         a Contact in the company with the same email (case-insensitive) is reused.
         A created Company is named company_name, else the Lead''s soft-deleted Company''s
         name, else the Lead''s name. Fails if the lead was already converted, including
-        by a concurrent request.'
+        by a concurrent request. The Lead''s status becomes the qualified stage (disqualified_reason
+        cleared) and converted_deal_id is set.'
       parameters:
       - description: Lead ID
         in: path
@@ -9469,6 +9540,38 @@ paths:
       security:
       - BearerAuth: []
       summary: Convert a lead to a deal (Sales pipeline roles)
+      tags:
+      - leads
+  /leads/{id}/duplicates:
+    get:
+      description: Other non-deleted Leads and Contacts with the same email (trimmed,
+        case-insensitive) or phone (digits only, +66 read as 0) as this Lead — the
+        same matching as the duplicate 409 on create. At most 10 of each, ordered
+        by id; both lists are always arrays. The Lead itself is left out, and so is
+        the Contact on the Deal a converted Lead became (that Contact is this person).
+        A Lead with no email and no phone has none.
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: leads (id, name, email, phone, status, converted_deal_id, matched)
+            and contacts (id, name, company_id, email, phone, matched)
+          schema:
+            $ref: '#/definitions/internal_handlers.leadDuplicates'
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Possible duplicates of a lead (Sales pipeline roles)
       tags:
       - leads
   /leads/{id}/events:
@@ -9639,13 +9742,16 @@ paths:
       description: Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move
         — unlike the full-record `PUT /leads/:id`, this only ever touches status/position,
         so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage.
+        disqualified_reason (optional) is stored when the new status is the disqualified
+        stage (null or "" clears it, omitted keeps it); a move to any other status
+        clears it.
       parameters:
       - description: Lead ID
         in: path
         name: id
         required: true
         type: integer
-      - description: New status/position
+      - description: New status/position, optional disqualified_reason
         in: body
         name: body
         required: true
@@ -9680,7 +9786,7 @@ paths:
             type: object
         "422":
           description: status is not an active Lead status (GET /admin/lead-stages),
-            or position out of range (±1e9)
+            position out of range (±1e9), or disqualified_reason is not a valid reason
           schema:
             additionalProperties: true
             type: object

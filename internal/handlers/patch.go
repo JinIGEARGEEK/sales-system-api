@@ -139,7 +139,7 @@ func (h *LeadHandler) Patch(c *fiber.Ctx) error {
 	return patchViaPut(c, h.DB, &lead, patchSpec{
 		notFound: "Lead not found",
 		form:     reflect.TypeOf(leadForm{}),
-		keepOnOmit: withAttributionKeys("line_id", "classification",
+		keepOnOmit: withAttributionKeys("line_id", "classification", "disqualified_reason",
 			"job_title", "is_decision_maker", "location", "budget_identified", "sales_ready"),
 	}, h.Update)
 }
