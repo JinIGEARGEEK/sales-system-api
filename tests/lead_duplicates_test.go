@@ -132,6 +132,23 @@ func TestLeadDuplicates(t *testing.T) {
 		}
 	})
 
+	t.Run("a Contact at the Lead's own Company is left out", func(t *testing.T) {
+		// Prospect→Lead Convert creates the Lead and its Contact together.
+		own := &models.Lead{Name: "Sam Park", CompanyID: &company.ID, Email: "sam.park@example.com", Phone: "0812345678",
+			Source: models.LeadSourceWebsite, Status: models.LeadStatusNew}
+		require.NoError(t, db.Create(own).Error)
+		other := &models.Company{Name: "Other Corp", Status: models.StatusActive}
+		require.NoError(t, db.Create(other).Error)
+		elsewhere := &models.Contact{CompanyID: other.ID, Name: "Sam at Other", Phone: "081-234-5678", Status: models.StatusActive}
+		require.NoError(t, db.Create(elsewhere).Error)
+
+		resp, out := get(own.ID, rep)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Len(t, out.Data.Contacts, 1, "contactByPhone and contactByEmail are at the Lead's company")
+		assert.Equal(t, elsewhere.ID, out.Data.Contacts[0].ID)
+		require.NoError(t, db.Delete(elsewhere).Error)
+	})
+
 	t.Run("404 for a missing or deleted lead", func(t *testing.T) {
 		resp, _ := get(999999, rep)
 		assert.Equal(t, http.StatusNotFound, resp.StatusCode)

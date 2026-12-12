@@ -145,7 +145,7 @@ type leadDuplicates struct {
 
 // Duplicates godoc
 // @Summary Possible duplicates of a lead (Sales pipeline roles)
-// @Description Other non-deleted Leads and Contacts with the same email (trimmed, case-insensitive) or phone (digits only, +66 read as 0) as this Lead — the same matching as the duplicate 409 on create. At most 10 of each, ordered by id; both lists are always arrays. The Lead itself is left out, and so is the Contact on the Deal a converted Lead became (that Contact is this person). A Lead with no email and no phone has none.
+// @Description Other non-deleted Leads and Contacts with the same email (trimmed, case-insensitive) or phone (digits only, +66 read as 0) as this Lead — the same matching as the duplicate 409 on create. At most 10 of each, ordered by id; both lists are always arrays. The Lead itself is left out, and so are Contacts at the Lead's own Company and the Contact on the Deal a converted Lead became (those are this person: Potential Customer conversion creates that Contact with the Lead). A Lead with no email and no phone has none.
 // @Tags leads
 // @Security BearerAuth
 // @Produce json
@@ -178,6 +178,12 @@ func (h *LeadHandler) Duplicates(c *fiber.Ctx) error {
 	}
 
 	contactQuery := whereSameEmailOrPhone(h.DB.Model(&models.Contact{}), email, phone)
+	if lead.CompanyID != nil {
+		// A Contact at the Lead's own Company with the same email or phone is
+		// this person, not a duplicate: Prospect→Lead Convert creates that
+		// Contact together with the Lead, and Lead→Deal Convert reuses it.
+		contactQuery = contactQuery.Where("company_id <> ?", *lead.CompanyID)
+	}
 	if lead.ConvertedDealID != nil {
 		// The converted Deal's Contact is this person, not a duplicate.
 		// Unscoped: the Deal may since have been soft-deleted.

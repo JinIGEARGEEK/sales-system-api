@@ -9544,12 +9544,13 @@ paths:
       - leads
   /leads/{id}/duplicates:
     get:
-      description: Other non-deleted Leads and Contacts with the same email (trimmed,
+      description: 'Other non-deleted Leads and Contacts with the same email (trimmed,
         case-insensitive) or phone (digits only, +66 read as 0) as this Lead — the
         same matching as the duplicate 409 on create. At most 10 of each, ordered
-        by id; both lists are always arrays. The Lead itself is left out, and so is
-        the Contact on the Deal a converted Lead became (that Contact is this person).
-        A Lead with no email and no phone has none.
+        by id; both lists are always arrays. The Lead itself is left out, and so are
+        Contacts at the Lead''s own Company and the Contact on the Deal a converted
+        Lead became (those are this person: Potential Customer conversion creates
+        that Contact with the Lead). A Lead with no email and no phone has none.'
       parameters:
       - description: Lead ID
         in: path
