@@ -367,7 +367,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openTasks.Get("/", scope(models.ScopeTasksRead), taskH.List)
 	openTasks.Post("/", scope(models.ScopeTasksWrite), idempotency, taskH.Create)
 	openTasks.Patch("/:id/toggle", scope(models.ScopeTasksWrite), taskH.Toggle)
-	openTasks.Patch("/:id", scope(models.ScopeTasksWrite), taskH.Update)
+	openTasks.Patch("/:id", scope(models.ScopeTasksWrite), taskH.Patch)
 
 	openActivities := open.Group("/activities")
 	openActivities.Get("/", scope(models.ScopeActivitiesRead), activityH.List)
@@ -398,6 +398,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	authed.Post("/auth/logout", authH.Logout)
 	authed.Get("/auth/me", authH.Me)
+	// The rules contract (internal/rulescontract): fixed per build.
+	authed.Get("/meta/rules", handlers.Rules)
 	authed.Post("/auth/change-password", authH.ChangePassword)
 
 	// Role gates (declared above the Open API group). salesPipelineRoles is
@@ -441,6 +443,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leads.Post("/:id/events", salesPipelineRoles, leadEventH.Create)
 	leads.Delete("/:id/events/:eventId", salesPipelineRoles, leadEventH.Delete)
 	leads.Put("/:id", salesPipelineRoles, leadH.Update)
+	leads.Patch("/:id", salesPipelineRoles, leadH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
 	// only) — see leadH.UpdateStatus's doc comment for why this exists
 	// alongside the full-record PUT above.
@@ -464,6 +467,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospects.Patch("/bulk-archive", managerRoles, prospectH.BulkArchive)
 	prospects.Get("/:id", prospectH.Get)
 	prospects.Put("/:id", prospectH.Update)
+	prospects.Patch("/:id", prospectH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
 	// only) — see prospectH.UpdateStatus's doc comment for why this exists
 	// alongside the full-record PUT above.
@@ -488,6 +492,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	companies.Get("/export", managerRoles, exportH.Companies)
 	companies.Get("/:id", companyH.Get)
 	companies.Put("/:id", companyH.Update)
+	companies.Patch("/:id", companyH.Patch)
 	companies.Delete("/:id", managerRoles, companyH.Delete)
 	companies.Post("/:id/restore", managerRoles, companyH.Restore)
 	companies.Post("/:id/merge", managerRoles, companyH.Merge)
@@ -507,6 +512,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	contacts.Get("/export", managerRoles, exportH.Contacts)
 	contacts.Get("/:id", contactH.Get)
 	contacts.Put("/:id", contactH.Update)
+	contacts.Patch("/:id", contactH.Patch)
 	contacts.Put("/:id/consent", consentH.Contact)
 	contacts.Delete("/:id", managerRoles, contactH.Delete)
 	contacts.Post("/:id/restore", managerRoles, contactH.Restore)
@@ -525,6 +531,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	deals.Get("/export", managerRoles, exportH.Deals)
 	deals.Get("/:id", dealH.Get)
 	deals.Put("/:id", dealH.Update)
+	deals.Patch("/:id", dealH.Patch)
 	deals.Delete("/:id", dealH.Delete)
 	deals.Patch("/:id/stage", dealH.UpdateStage)
 	deals.Patch("/:id/reassign", managerRoles, dealH.Reassign)
@@ -607,7 +614,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	tasks.Patch("/bulk-mark-done", taskH.BulkMarkDone)
 	tasks.Patch("/bulk-reassign", taskH.BulkReassign)
 	tasks.Patch("/:id/toggle", taskH.Toggle)
-	tasks.Patch("/:id", taskH.Update)
+	tasks.Patch("/:id", taskH.Patch)
 	tasks.Delete("/:id", taskH.Delete)
 
 	// Campaigns — named, typed batches of outreach (e.g. dormant-company

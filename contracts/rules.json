@@ -1,0 +1,484 @@
+{
+  "version": 1,
+  "vat_percent": 7,
+  "uploads": {
+    "max_file_bytes": 20971520,
+    "max_files_per_upload": 5
+  },
+  "campaigns": {
+    "types": [
+      "win_back",
+      "upsell",
+      "cross_sell",
+      "renewal",
+      "re_engagement",
+      "lead_nurturing",
+      "promotion",
+      "event_follow_up"
+    ],
+    "retired_types": [
+      "new_channel"
+    ],
+    "max_targets": {
+      "min": 1,
+      "max": 5000,
+      "default": 200
+    }
+  },
+  "quotes": {
+    "statuses": [
+      "draft",
+      "sent",
+      "accepted",
+      "rejected"
+    ],
+    "transitions": {
+      "accepted": [
+        "rejected"
+      ],
+      "draft": [
+        "sent",
+        "accepted",
+        "rejected"
+      ],
+      "rejected": [],
+      "sent": [
+        "draft",
+        "accepted",
+        "rejected"
+      ]
+    },
+    "expired_transitions": [
+      "draft",
+      "rejected"
+    ],
+    "locked_statuses": [
+      "accepted",
+      "rejected"
+    ]
+  },
+  "roles": {
+    "all": [
+      "Admin",
+      "Sales Rep",
+      "Sales Manager",
+      "Marketing",
+      "Operation"
+    ],
+    "sales_pipeline": [
+      "Admin",
+      "Sales Rep",
+      "Sales Manager",
+      "Marketing"
+    ],
+    "task_assignee": [
+      "Admin",
+      "Sales Rep",
+      "Sales Manager",
+      "Marketing",
+      "Operation"
+    ],
+    "product_catalog": [
+      "Admin",
+      "Sales Manager",
+      "Marketing"
+    ],
+    "project_close": [
+      "Admin",
+      "Sales Rep",
+      "Sales Manager",
+      "Marketing",
+      "Operation"
+    ],
+    "project_field_limited": [
+      "Operation"
+    ],
+    "ad_campaign_read": [
+      "Admin",
+      "Sales Rep",
+      "Sales Manager",
+      "Marketing"
+    ],
+    "ad_campaign_write": [
+      "Admin",
+      "Sales Manager",
+      "Marketing"
+    ],
+    "ad_report": [
+      "Admin",
+      "Sales Manager",
+      "Marketing"
+    ],
+    "attachment_upload": [
+      "Admin",
+      "Sales Rep",
+      "Sales Manager",
+      "Marketing",
+      "Operation"
+    ]
+  },
+  "lead_scoring": {
+    "parts": [
+      "fit",
+      "behavior",
+      "intent",
+      "recency"
+    ],
+    "bands": {
+      "stages": [
+        "cold",
+        "warm",
+        "mql",
+        "sql",
+        "hot"
+      ],
+      "grades": [
+        "d",
+        "c",
+        "b",
+        "a"
+      ]
+    },
+    "defaults": {
+      "weights": {
+        "behavior": 35,
+        "fit": 40,
+        "intent": 15,
+        "recency": 10
+      },
+      "full_points": {
+        "behavior": 100,
+        "fit": 75,
+        "intent": 60
+      },
+      "recency_tiers": [
+        {
+          "within_days": 1,
+          "score": 100
+        },
+        {
+          "within_days": 7,
+          "score": 75
+        },
+        {
+          "within_days": 30,
+          "score": 50
+        },
+        {
+          "within_days": 60,
+          "score": 25
+        }
+      ],
+      "decay_percent": 10,
+      "decay_period_days": 30,
+      "band_style": "stages",
+      "stage_thresholds": {
+        "hot": 85,
+        "mql": 50,
+        "sql": 70,
+        "warm": 30
+      },
+      "grade_thresholds": {
+        "a": 80,
+        "b": 60,
+        "c": 40
+      }
+    },
+    "fields": {
+      "activity_call": {
+        "categories": [
+          "behavior"
+        ],
+        "needs_match_value": false,
+        "threshold": "occurrences",
+        "min_threshold": 0,
+        "activity_type": "call",
+        "default_track": "sales"
+      },
+      "activity_email": {
+        "categories": [
+          "behavior"
+        ],
+        "needs_match_value": false,
+        "threshold": "occurrences",
+        "min_threshold": 0,
+        "activity_type": "email",
+        "default_track": "sales"
+      },
+      "activity_meeting": {
+        "categories": [
+          "behavior"
+        ],
+        "needs_match_value": false,
+        "threshold": "occurrences",
+        "min_threshold": 0,
+        "activity_type": "meeting",
+        "default_track": "sales"
+      },
+      "budget_identified": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "business_unit": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "company_industry": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "company_lead_count": {
+        "categories": [
+          "intent"
+        ],
+        "needs_match_value": false,
+        "threshold": "people",
+        "min_threshold": 2,
+        "activity_type": "",
+        "default_track": "sales"
+      },
+      "company_revenue": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "company_size": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "decision_maker": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "event": {
+        "categories": [
+          "behavior",
+          "intent"
+        ],
+        "needs_match_value": true,
+        "threshold": "occurrences",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "has_company_name": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "has_email": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "has_interest_item": {
+        "categories": [
+          "intent"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": "sales"
+      },
+      "has_phone": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "has_tag": {
+        "categories": [
+          "intent",
+          "fit",
+          "behavior"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "job_title": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "location": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "no_activity_days": {
+        "categories": [
+          "behavior"
+        ],
+        "needs_match_value": false,
+        "threshold": "days",
+        "min_threshold": 1,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "personal_email": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": false,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "source": {
+        "categories": [
+          "fit"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": ""
+      },
+      "status": {
+        "categories": [
+          "intent"
+        ],
+        "needs_match_value": true,
+        "threshold": "",
+        "min_threshold": 0,
+        "activity_type": "",
+        "default_track": "sales"
+      }
+    },
+    "event_types": {
+      "case_study_download": {
+        "track": "marketing",
+        "negative": false
+      },
+      "competitor_comparison_view": {
+        "track": "sales",
+        "negative": false
+      },
+      "contact_sales": {
+        "track": "sales",
+        "negative": false
+      },
+      "demo_request": {
+        "track": "sales",
+        "negative": false
+      },
+      "email_bounced": {
+        "track": "marketing",
+        "negative": true
+      },
+      "email_click": {
+        "track": "marketing",
+        "negative": false
+      },
+      "email_open": {
+        "track": "marketing",
+        "negative": false
+      },
+      "enterprise_plan_view": {
+        "track": "sales",
+        "negative": false
+      },
+      "integration_docs_view": {
+        "track": "sales",
+        "negative": false
+      },
+      "pricing_page_visit": {
+        "track": "sales",
+        "negative": false
+      },
+      "product_category_search": {
+        "track": "sales",
+        "negative": false
+      },
+      "trial_signup": {
+        "track": "sales",
+        "negative": false
+      },
+      "unsubscribe": {
+        "track": "marketing",
+        "negative": true
+      },
+      "webinar_attended": {
+        "track": "marketing",
+        "negative": false
+      },
+      "website_visit": {
+        "track": "marketing",
+        "negative": false
+      },
+      "whitepaper_download": {
+        "track": "marketing",
+        "negative": false
+      }
+    },
+    "tracks": [
+      "",
+      "marketing",
+      "sales"
+    ]
+  }
+}

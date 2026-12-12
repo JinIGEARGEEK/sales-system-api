@@ -111,9 +111,13 @@ type CompanyProfile struct {
 
 func (AppSettings) TableName() string { return "app_settings" }
 
-// MaxCampaignTargetsLimit caps AppSettings.CampaignMaxTargets: one run
-// creates one task per target in a single transaction.
-const MaxCampaignTargetsLimit = 5000
+// MinCampaignTargetsLimit and MaxCampaignTargetsLimit bound
+// AppSettings.CampaignMaxTargets: one run creates one task per target in a
+// single transaction.
+const (
+	MinCampaignTargetsLimit = 1
+	MaxCampaignTargetsLimit = 5000
+)
 
 // DefaultAppSettings is the seed row inserted on first run if app_settings is
 // empty — mirrors DefaultPipelineStages/DefaultLeadSourceOptions.

@@ -106,11 +106,13 @@ type taskUpdateForm struct {
 	AssignedTo  *uint               `json:"assigned_to"`
 }
 
-// Update — PATCH /tasks/:id. Edits the fields a rep fills in on creation
+// replace is the full-form Task edit behind PATCH /tasks/:id (Patch, in
+// patch.go, merges the body over the stored Task first, so an omitted key
+// keeps its value). Edits the fields a rep fills in on creation
 // (title/description/due date/priority/assigned_to) — related_type/related_id
 // stay fixed after creation (same immutability as Contract.quote_id and
 // CustomerProduct.product_id), and status changes go through Toggle instead.
-func (h *TaskHandler) Update(c *fiber.Ctx) error {
+func (h *TaskHandler) replace(c *fiber.Ctx) error {
 	var task models.Task
 	if err := utils.FindByID(c, h.DB, &task, "Task not found"); err != nil {
 		return nil

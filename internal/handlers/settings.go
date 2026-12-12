@@ -181,8 +181,8 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	}
 
 	// Optional: the campaign run size limit (1 to MaxCampaignTargetsLimit).
-	if form.CampaignMaxTargets != nil && (*form.CampaignMaxTargets < 1 || *form.CampaignMaxTargets > models.MaxCampaignTargetsLimit) {
-		return utils.ValidationError(c, fmt.Sprintf("campaign_max_targets must be between 1 and %d", models.MaxCampaignTargetsLimit), map[string][]string{"campaign_max_targets": {"out_of_range"}})
+	if form.CampaignMaxTargets != nil && (*form.CampaignMaxTargets < models.MinCampaignTargetsLimit || *form.CampaignMaxTargets > models.MaxCampaignTargetsLimit) {
+		return utils.ValidationError(c, fmt.Sprintf("campaign_max_targets must be between %d and %d", models.MinCampaignTargetsLimit, models.MaxCampaignTargetsLimit), map[string][]string{"campaign_max_targets": {"out_of_range"}})
 	}
 
 	oldQuarterlyTarget, oldAnnualGoal, oldMqlThreshold := settings.QuarterlySalesTarget, settings.AnnualRevenueGoal, settings.LeadScoringMqlThreshold

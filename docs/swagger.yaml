@@ -3571,6 +3571,9 @@ definitions:
           type: string
         type: array
       prospect_sources:
+        description: |-
+          Same list as LeadSources: Prospects validate against the Lead source
+          list since 2026-12-08. Kept so existing integrations keep working.
         items:
           type: string
         type: array
@@ -4209,6 +4212,19 @@ definitions:
         type: string
       status:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TagStatus'
+    type: object
+  internal_handlers.taskUpdateForm:
+    properties:
+      assigned_to:
+        type: integer
+      description:
+        type: string
+      due_date:
+        type: string
+      priority:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority'
+      title:
+        type: string
     type: object
   internal_handlers.teamMember:
     properties:
@@ -6906,6 +6922,59 @@ paths:
       summary: Get a company
       tags:
       - companies
+    patch:
+      consumes:
+      - application/json
+      description: Changes only the keys the JSON body sends; an omitted key keeps
+        the stored value and an explicit null clears a nullable field; custom_fields
+        merges by key as on PUT. Same validation (422/409) and side effects as PUT
+        /companies/{id}, which it runs on the stored record merged with the body.
+        registry is server-written and ignored. api-system-spec.md §1.6.
+      parameters:
+      - description: Company ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the Company fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.companyForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Company'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Company not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Another Company has this website's domain, or (when changed)
+            this tax_id + branch_code
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (as PUT)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a company
+      tags:
+      - companies
     put:
       consumes:
       - application/json
@@ -7438,6 +7507,53 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a contact
+      tags:
+      - contacts
+    patch:
+      consumes:
+      - application/json
+      description: Changes only the keys the JSON body sends; an omitted key keeps
+        the stored value and an explicit null clears a nullable field; custom_fields
+        merges by key as on PUT. Same validation and side effects as PUT /contacts/{id}
+        (is_primary true clears it on the Company's other Contacts), which it runs
+        on the stored record merged with the body. api-system-spec.md §1.6.
+      parameters:
+      - description: Contact ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the Contact fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contactForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Contact'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Contact not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (as PUT)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a contact
       tags:
       - contacts
     put:
@@ -8579,6 +8695,72 @@ paths:
       summary: Get a deal (Admin/Sales Rep/Sales Manager)
       tags:
       - deals
+    patch:
+      consumes:
+      - application/json
+      description: 'Changes only the keys the JSON body sends; an omitted key keeps
+        the stored value and an explicit null clears a nullable field; custom_fields
+        merges by key as on PUT. Same permission checks, validation, audit entries
+        and side effects as PUT /deals/{id}, which it runs on the stored record merged
+        with the body: a stage change stamps stage_entered_at and writes stage_changed;
+        leaving Won with money attached is 409 WON_DEAL_PROTECTED / REASON_REQUIRED
+        (pass ?reason=); a value different from the stored one while value_quote_id
+        is set is 422 fields.value ["synced_from_quote"]. api-system-spec.md §1.6.'
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the Deal fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.dealForm'
+      - description: Required from a manager moving a Won Deal with money out of Won
+          (max 500 chars)
+        in: query
+        name: reason
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.dealDetail'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Not authorized to update this deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: 'Won Deal with money: WON_DEAL_PROTECTED (not a manager) or
+            REASON_REQUIRED'
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (as PUT), including fields.value synced_from_quote
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a deal (Admin/Sales Rep/Sales Manager)
+      tags:
+      - deals
     put:
       consumes:
       - application/json
@@ -9111,6 +9293,59 @@ paths:
       summary: Get a lead
       tags:
       - leads
+    patch:
+      consumes:
+      - application/json
+      description: 'Changes only the keys the JSON body sends; an omitted key keeps
+        the stored value and an explicit null clears a nullable field. Same permission
+        checks, validation (422 error.fields), audit entries and side effects as PUT
+        /leads/{id}, which it runs on the stored record merged with the body: a status
+        change stamps stage_entered_at, an assigned_to change writes a reassigned
+        audit entry. api-system-spec.md §1.6.'
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the Lead fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.leadForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Not authorized to update this lead
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (as PUT)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a lead (Sales pipeline roles)
+      tags:
+      - leads
     put:
       consumes:
       - application/json
@@ -9625,6 +9860,27 @@ paths:
       summary: List deleted leads (Admin/Sales Manager only)
       tags:
       - leads
+  /meta/rules:
+    get:
+      description: 'Read-only, any signed-in user. The same document as contracts/rules.json
+        (internal/rulescontract), wrapped in data: version, vat_percent, upload limits,
+        campaign types and max-targets bounds, the quote status transitions, the role
+        lists and the lead scoring metadata (parts, bands, defaults, fields, event
+        types). Fixed per build, so it is cacheable (Cache-Control private, 1 hour).
+        api-system-spec.md §1.8.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 'data: the rules contract'
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: The business rules the app mirrors (rules contract)
+      tags:
+      - meta
   /notifications:
     get:
       description: The caller's own notifications (task_due, task_overdue, mention),
@@ -12927,6 +13183,59 @@ paths:
         Rep)
       tags:
       - prospects
+    patch:
+      consumes:
+      - application/json
+      description: Changes only the keys the JSON body sends; an omitted key keeps
+        the stored value and an explicit null clears a nullable field. Same permission
+        checks, validation, audit entries and side effects as PUT /prospects/{id},
+        which it runs on the stored record merged with the body. api-system-spec.md
+        §1.6.
+      parameters:
+      - description: Prospect ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the Prospect fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.prospectForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Not authorized to update this potential customer
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Potential Customer not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (as PUT)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a potential customer (Admin/Marketing/Sales Manager/Sales
+        Rep)
+      tags:
+      - prospects
     put:
       consumes:
       - application/json
@@ -14630,6 +14939,61 @@ paths:
       summary: Update a tag (Admin/SalesManager only)
       tags:
       - tags
+  /tasks/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Edits title, description, due_date, priority and assigned_to; only
+        the keys the JSON body sends change (an omitted key keeps the stored value,
+        assigned_to null unassigns). related_type/related_id stay fixed and status
+        changes go through PATCH /tasks/{id}/toggle. Only the assignee (or a manager)
+        may edit; a changed assigned_to must be an active user in models.TaskAssigneeRoles
+        (422) and writes a reassigned audit entry; a new due_date re-arms the due
+        and overdue reminders. api-system-spec.md §1.6.
+      parameters:
+      - description: Task ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the Task fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.taskUpdateForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Task'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Not authorized to update this task
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Task not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: title blank, invalid priority, or an invalid assigned_to
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a task
+      tags:
+      - tasks
   /team-members:
     get:
       description: Any authenticated role — not Admin-restricted, §2.2. Lightweight
