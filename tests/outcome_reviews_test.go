@@ -547,26 +547,32 @@ func TestOutcomeNotes(t *testing.T) {
 	code, out := sendOutcome(t, app, http.MethodPost, path, map[string]interface{}{}, author)
 	require.Equal(t, http.StatusUnprocessableEntity, code)
 	assert.Equal(t, []string{"required"}, out.Error.Fields["note_date"])
-	assert.Equal(t, []string{"required"}, out.Error.Fields["note_type"])
+	assert.Empty(t, out.Error.Fields["note_types"], "tags are optional")
 	assert.Equal(t, []string{"required"}, out.Error.Fields["content"])
-	code, out = sendOutcome(t, app, http.MethodPost, path, map[string]interface{}{"note_date": tomorrow, "note_type": "gossip", "content": strings.Repeat("x", 2001)}, author)
+	code, out = sendOutcome(t, app, http.MethodPost, path, map[string]interface{}{"note_date": tomorrow, "note_types": []string{"gossip"}, "content": strings.Repeat("x", 2001)}, author)
 	require.Equal(t, http.StatusUnprocessableEntity, code)
 	assert.Equal(t, []string{"invalid"}, out.Error.Fields["note_date"])
-	assert.Equal(t, []string{"invalid"}, out.Error.Fields["note_type"])
+	assert.Equal(t, []string{"invalid"}, out.Error.Fields["note_types"])
 	assert.Equal(t, []string{"too_long"}, out.Error.Fields["content"])
+	code, out = sendOutcome(t, app, http.MethodPost, path, map[string]interface{}{"note_date": yesterday, "note_types": []string{"upsell", "upsell"}, "content": "x"}, author)
+	require.Equal(t, http.StatusUnprocessableEntity, code)
+	assert.Equal(t, []string{"duplicate"}, out.Error.Fields["note_types"])
 
 	var older, newer struct {
 		Data models.OutcomeNote `json:"data"`
 	}
 	resp := doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, path,
-		map[string]interface{}{"note_date": yesterday, "note_type": "upsell", "content": " Wants a second site "}, author.ID, author.Role), &older)
+		map[string]interface{}{"note_date": yesterday, "note_types": []string{"upsell", "follow_up"}, "content": " Wants a second site "}, author.ID, author.Role), &older)
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	assert.Equal(t, "Wants a second site", older.Data.Content)
+	assert.Equal(t, []string{"upsell", "follow_up"}, []string(older.Data.NoteTypes))
 	assert.Equal(t, author.ID, older.Data.CreatedBy)
 	assert.Equal(t, "deal", older.Data.EntityType)
 	resp = doJSON(t, app, testutil.AuthRequest(t, http.MethodPost, path,
-		map[string]interface{}{"note_date": outcomeToday(), "note_type": "customer_feedback", "content": "Happy"}, author.ID, author.Role), &newer)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+		map[string]interface{}{"note_date": outcomeToday(), "content": "Happy"}, author.ID, author.Role), &newer)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, "a note with no tags yet")
+	assert.NotNil(t, newer.Data.NoteTypes)
+	assert.Empty(t, newer.Data.NoteTypes)
 
 	var list struct {
 		Data []models.OutcomeNote `json:"data"`
@@ -577,7 +583,7 @@ func TestOutcomeNotes(t *testing.T) {
 	assert.Equal(t, newer.Data.ID, list.Data[0].ID, "note_date DESC")
 
 	notePath := "/api/v1/outcome-notes/" + itoa(older.Data.ID)
-	edit := map[string]interface{}{"note_date": yesterday, "note_type": "cross_sell", "content": "Edited"}
+	edit := map[string]interface{}{"note_date": yesterday, "note_types": []string{"cross_sell"}, "content": "Edited"}
 	code, _ = sendOutcome(t, app, http.MethodPut, notePath, edit, other)
 	assert.Equal(t, http.StatusForbidden, code, "only the author or a manager")
 	code, _ = sendOutcome(t, app, http.MethodDelete, notePath, nil, other)
@@ -588,9 +594,9 @@ func TestOutcomeNotes(t *testing.T) {
 	}
 	resp = doJSON(t, app, testutil.AuthRequest(t, http.MethodPut, notePath, edit, author.ID, author.Role), &edited)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Equal(t, "cross_sell", edited.Data.NoteType)
+	assert.Equal(t, []string{"cross_sell"}, []string(edited.Data.NoteTypes))
 	assert.Equal(t, "Edited", edited.Data.Content)
-	code, out = sendOutcome(t, app, http.MethodPut, notePath, map[string]interface{}{"note_date": yesterday, "note_type": "upsell", "content": ""}, author)
+	code, out = sendOutcome(t, app, http.MethodPut, notePath, map[string]interface{}{"note_date": yesterday, "note_types": []string{"upsell"}, "content": ""}, author)
 	require.Equal(t, http.StatusUnprocessableEntity, code)
 	assert.Equal(t, []string{"required"}, out.Error.Fields["content"])
 	code, _ = sendOutcome(t, app, http.MethodPut, notePath, edit, manager)
@@ -604,7 +610,7 @@ func TestOutcomeNotes(t *testing.T) {
 	// A rep can't add a note to someone else's record; a manager can.
 	owned := seedDeal(t, db, &other.ID)
 	ownedPath := "/api/v1/deals/" + itoa(owned.ID) + "/outcome-notes"
-	note := map[string]interface{}{"note_date": outcomeToday(), "note_type": "follow_up", "content": "Call in Q2"}
+	note := map[string]interface{}{"note_date": outcomeToday(), "note_types": []string{"follow_up"}, "content": "Call in Q2"}
 	code, _ = sendOutcome(t, app, http.MethodPost, ownedPath, note, author)
 	assert.Equal(t, http.StatusForbidden, code)
 	code, _ = sendOutcome(t, app, http.MethodPost, ownedPath, note, manager)

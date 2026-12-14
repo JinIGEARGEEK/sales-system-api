@@ -1573,8 +1573,13 @@ definitions:
       note_date:
         description: NoteDate is a date-only 'YYYY-MM-DD' string end to end.
         type: string
-      note_type:
-        type: string
+      note_types:
+        description: |-
+          NoteTypes: zero or more tags from OutcomeNoteTypes, unique. Optional,
+          so a note can be saved before its kind is known and tagged later.
+        items:
+          type: string
+        type: array
       updated_at:
         type: string
     type: object
@@ -3884,8 +3889,10 @@ definitions:
         type: string
       note_date:
         type: string
-      note_type:
-        type: string
+      note_types:
+        items:
+          type: string
+        type: array
     type: object
   internal_handlers.outcomePricing:
     properties:
@@ -9313,9 +9320,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: note_date YYYY-MM-DD (not in the future), note_type from GET /meta/rules
-        outcomes.note_types, content 1..2000. Owner (Sales Rep, own or unassigned)
-        or Admin/Sales Manager.
+      description: note_date YYYY-MM-DD (not in the future), note_types (optional,
+        zero or more unique tags) from GET /meta/rules outcomes.note_types, content
+        1..2000. Owner (Sales Rep, own or unassigned) or Admin/Sales Manager.
       parameters:
       - description: Deal ID
         in: path
@@ -13368,7 +13375,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: Full replace of note_date, note_type and content; same validation
+      description: Full replace of note_date, note_types and content; same validation
         as create.
       parameters:
       - description: Note ID

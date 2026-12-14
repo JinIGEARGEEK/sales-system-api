@@ -6678,7 +6678,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "note_date YYYY-MM-DD (not in the future), note_type from GET /meta/rules outcomes.note_types, content 1..2000. Owner (Sales Rep, own or unassigned) or Admin/Sales Manager.",
+                "description": "note_date YYYY-MM-DD (not in the future), note_types (optional, zero or more unique tags) from GET /meta/rules outcomes.note_types, content 1..2000. Owner (Sales Rep, own or unassigned) or Admin/Sales Manager.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12344,7 +12344,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Full replace of note_date, note_type and content; same validation as create.",
+                "description": "Full replace of note_date, note_types and content; same validation as create.",
                 "consumes": [
                     "application/json"
                 ],
@@ -18804,8 +18804,12 @@
                     "description": "NoteDate is a date-only 'YYYY-MM-DD' string end to end.",
                     "type": "string"
                 },
-                "note_type": {
-                    "type": "string"
+                "note_types": {
+                    "description": "NoteTypes: zero or more tags from OutcomeNoteTypes, unique. Optional,\nso a note can be saved before its kind is known and tagged later.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "updated_at": {
                     "type": "string"
@@ -21895,8 +21899,11 @@
                 "note_date": {
                     "type": "string"
                 },
-                "note_type": {
-                    "type": "string"
+                "note_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

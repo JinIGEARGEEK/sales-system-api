@@ -190,6 +190,9 @@ func AutoMigrate(db *gorm.DB) error {
 	); err != nil {
 		return err
 	}
+	if err := migrateOutcomeNoteTypes(db); err != nil {
+		return err
+	}
 	if err := MergeProductionIntoOperation(db); err != nil {
 		return err
 	}
@@ -898,6 +901,22 @@ func MergeProductionIntoOperation(db *gorm.DB) error {
 		models.RoleOperation, models.RoleProduction,
 	).Error; err != nil {
 		return fmt.Errorf("merge Production users into Operation: %w", err)
+	}
+	return nil
+}
+
+// migrateOutcomeNoteTypes moves a post-closure note's single required
+// note_type (2026-12-14 first release) into the note_types tag list, then
+// drops the old column. Idempotent: does nothing once note_type is gone.
+func migrateOutcomeNoteTypes(db *gorm.DB) error {
+	if !db.Migrator().HasColumn(&models.OutcomeNote{}, "note_type") {
+		return nil
+	}
+	if err := db.Exec(`UPDATE outcome_notes SET note_types = ARRAY[note_type] WHERE note_type <> '' AND note_types = '{}'`).Error; err != nil {
+		return fmt.Errorf("backfill outcome_notes.note_types: %w", err)
+	}
+	if err := db.Migrator().DropColumn(&models.OutcomeNote{}, "note_type"); err != nil {
+		return fmt.Errorf("drop outcome_notes.note_type: %w", err)
 	}
 	return nil
 }
