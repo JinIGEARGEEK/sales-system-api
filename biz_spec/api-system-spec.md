@@ -612,7 +612,7 @@ interface OutcomeReview {
 interface OutcomeNote {
   id: number; entity_type: 'deal' | 'lead'; entity_id: number
   note_date: string                   // 'YYYY-MM-DD', required, not after today
-  note_type: string                   // outcomes.note_types
+  note_types: string[]                // optional tags from outcomes.note_types, unique, [] when none
   content: string                     // required, trimmed, ≤2000
   created_by: number; created_at: string; updated_at: string
 }
@@ -628,8 +628,8 @@ Access follows the parent: reads for anyone who may read it (deal routes: `sales
 | `POST` | `/deals/:id/outcome-reviews`, `/leads/:id/outcome-reviews` | 🟢 | `201 OutcomeReview`. Body = editable fields + `result`. `result` must be the record's current outcome — a Deal's status (`won`/`lost`); a Lead's `qualified` in the Qualified-flagged stage, `disqualified` in the Disqualified-flagged one (§8.8) — else `422 fields.result: ['invalid']` (`['required']` when missing). Writes an `outcome_reviewed` audit entry (`after: { outcome_review_id, result, primary_reason }`). On a lost Deal / a disqualified Lead the new (newest) review's `primary_reason` also sets `lost_reason` (mapped) / `disqualified_reason`. |
 | `PUT` | `/outcome-reviews/:id` | 🟢 | `200 OutcomeReview`. Full replace of the editable fields, same validation; `result`, entity, `deal_value` and `reviewed_by` stay (a sent `result` is ignored), `updated_by` is set. Editing the newest review of a currently Lost Deal re-syncs `lost_reason`; of a Lead still in the Disqualified stage, `disqualified_reason`. |
 | `GET` | `/deals/:id/outcome-notes`, `/leads/:id/outcome-notes` | 🟢 | `OutcomeNote[]`, `note_date DESC, id DESC`. |
-| `POST` | `/deals/:id/outcome-notes`, `/leads/:id/outcome-notes` | 🟢 | `201 OutcomeNote`. Body `{ note_date, note_type, content }`. |
-| `PUT` | `/outcome-notes/:id` | 🟢 | `200 OutcomeNote`. Full replace of `note_date`, `note_type`, `content`. Author or manager. |
+| `POST` | `/deals/:id/outcome-notes`, `/leads/:id/outcome-notes` | 🟢 | `201 OutcomeNote`. Body `{ note_date, note_types?, content }` (`note_types` optional: zero or more tags, so a note can be tagged later; `422 fields.note_types` `invalid`/`duplicate`). |
+| `PUT` | `/outcome-notes/:id` | 🟢 | `200 OutcomeNote`. Full replace of `note_date`, `note_types`, `content`. Author or manager. |
 | `DELETE` | `/outcome-notes/:id` | 🟢 | `204`. Hard delete. Author or manager. |
 
 A review can also be captured with the move that closes the record: `outcome_review` on `PATCH /deals/:id/stage` (§7.1) and `PATCH /leads/:id/status` (§3). A Lead merge moves the sources' reviews and notes to the target (`moved.outcome_reviews`, `moved.outcome_notes`).

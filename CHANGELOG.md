@@ -4,6 +4,12 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Outcome notes take tags
+
+- **Changed:** a post-closure `OutcomeNote`'s single required `note_type` is now `note_types`: zero or more unique tags from `outcomes.note_types` (`text[]`, `[]` when none), so a note can be saved untagged and tagged later. `POST /deals|leads/:id/outcome-notes` and `PUT /outcome-notes/:id` take `note_types` (omitted = none); `422 fields.note_types` is `invalid` or `duplicate`. Spec §7.1a.
+- **Migration:** startup step `migrateOutcomeNoteTypes` (idempotent) copies each note's `note_type` into `note_types`, then drops `outcome_notes.note_type`.
+- **Docs:** `docs/swagger.*` regenerated. Tests: `tests/outcome_reviews_test.go`.
+
 ## Unreleased — Deal Outcome Factors (closure reviews, post-closure notes, outcome reports)
 
 - **Added:** `OutcomeReview` (`outcome_reviews`) and `OutcomeNote` (`outcome_notes`), new tables added by AutoMigrate (`models/outcome.go`): why a Deal was Won/Lost or a Lead Qualified/Disqualified, and notes added after it closed. Endpoints: `GET`/`POST /deals/:id/outcome-reviews`, `GET`/`POST /leads/:id/outcome-reviews`, `PUT /outcome-reviews/:id`, `GET`/`POST /deals|leads/:id/outcome-notes`, `PUT`/`DELETE /outcome-notes/:id`. A review's `result` must be the record's current outcome (`422 fields.result`); writing needs `CanWrite` on the parent, a note's edit/delete its author or a manager. Creating a review writes an `outcome_reviewed` audit entry. The newest review of a lost Deal / disqualified Lead keeps `lost_reason` (mapped) / `disqualified_reason` in step (on `POST` and `PUT`). Spec §7.1a.

@@ -560,9 +560,9 @@ func captureOutcomeReview(c *fiber.Ctx, form *outcomeReviewForm, entityType, res
 // ── Notes ──────────────────────────────────────────────────────────
 
 type outcomeNoteForm struct {
-	NoteDate string `json:"note_date"`
-	NoteType string `json:"note_type"`
-	Content  string `json:"content"`
+	NoteDate  string   `json:"note_date"`
+	NoteTypes []string `json:"note_types"`
+	Content   string   `json:"content"`
 }
 
 // buildOutcomeNote validates a note body.
@@ -570,12 +570,21 @@ func buildOutcomeNote(form outcomeNoteForm, now time.Time) (models.OutcomeNote, 
 	errs := &outcomeErrors{}
 	n := models.OutcomeNote{}
 	n.NoteDate = parseOutcomeDate(errs, "note_date", form.NoteDate, now)
-	n.NoteType = strings.TrimSpace(form.NoteType)
-	switch {
-	case n.NoteType == "":
-		errs.add("note_type", "required", "note_type is required")
-	case !models.InOutcomeList(models.OutcomeNoteTypes, n.NoteType):
-		errs.add("note_type", "invalid", "note_type is not a known note type")
+	// note_types is optional (a note can be tagged later); each tag must be
+	// known and appear once.
+	n.NoteTypes = pq.StringArray{}
+	seen := map[string]bool{}
+	for _, raw := range form.NoteTypes {
+		tag := strings.TrimSpace(raw)
+		switch {
+		case !models.InOutcomeList(models.OutcomeNoteTypes, tag):
+			errs.add("note_types", "invalid", "note_types has an unknown note type")
+		case seen[tag]:
+			errs.add("note_types", "duplicate", "note_types lists a type twice")
+		default:
+			seen[tag] = true
+			n.NoteTypes = append(n.NoteTypes, tag)
+		}
 	}
 	n.Content = checkOutcomeText(errs, "content", form.Content, models.MaxOutcomeText)
 	if n.Content == "" {
@@ -627,7 +636,7 @@ func (h *OutcomeHandler) listNotes(c *fiber.Ctx, entityType string) error {
 
 // CreateDealNote godoc
 // @Summary Add a post-closure note to a Deal (Sales pipeline roles)
-// @Description note_date YYYY-MM-DD (not in the future), note_type from GET /meta/rules outcomes.note_types, content 1..2000. Owner (Sales Rep, own or unassigned) or Admin/Sales Manager.
+// @Description note_date YYYY-MM-DD (not in the future), note_types (optional, zero or more unique tags) from GET /meta/rules outcomes.note_types, content 1..2000. Owner (Sales Rep, own or unassigned) or Admin/Sales Manager.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json
@@ -710,7 +719,7 @@ func (h *OutcomeHandler) noteForWrite(c *fiber.Ctx) (*models.OutcomeNote, bool) 
 
 // UpdateNote godoc
 // @Summary Edit a post-closure note (its author or Admin/Sales Manager)
-// @Description Full replace of note_date, note_type and content; same validation as create.
+// @Description Full replace of note_date, note_types and content; same validation as create.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json
@@ -735,7 +744,7 @@ func (h *OutcomeHandler) UpdateNote(c *fiber.Ctx) error {
 	if !errs.empty() {
 		return utils.ValidationError(c, errs.message, errs.fields)
 	}
-	note.NoteDate, note.NoteType, note.Content = next.NoteDate, next.NoteType, next.Content
+	note.NoteDate, note.NoteTypes, note.Content = next.NoteDate, next.NoteTypes, next.Content
 	if err := h.DB.Save(note).Error; err != nil {
 		return utils.Internal(c, "Failed to save outcome note")
 	}

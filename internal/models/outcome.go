@@ -141,7 +141,7 @@ var OutcomeDecisionCriteria = []string{
 	"compliance", "other",
 }
 
-// OutcomeNoteTypes are the types of a post-closure OutcomeNote.
+// OutcomeNoteTypes are the tags a post-closure OutcomeNote may carry.
 var OutcomeNoteTypes = []string{
 	"customer_feedback", "competitor_insight", "follow_up", "upsell", "cross_sell",
 	"market_intelligence", "pricing_insight", "service_feedback", "reopen_opportunity", "other",
@@ -252,12 +252,29 @@ type OutcomeNote struct {
 	EntityType string `gorm:"type:varchar(8);not null;index:idx_outcome_notes_entity,priority:1" json:"entity_type"`
 	EntityID   uint   `gorm:"not null;index:idx_outcome_notes_entity,priority:2" json:"entity_id"`
 	// NoteDate is a date-only 'YYYY-MM-DD' string end to end.
-	NoteDate  string    `gorm:"type:varchar(10);not null" json:"note_date"`
-	NoteType  string    `gorm:"type:varchar(32);not null;index" json:"note_type"`
-	Content   string    `gorm:"type:text;not null" json:"content"`
-	CreatedBy uint      `gorm:"not null" json:"created_by"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	NoteDate string `gorm:"type:varchar(10);not null" json:"note_date"`
+	// NoteTypes: zero or more tags from OutcomeNoteTypes, unique. Optional,
+	// so a note can be saved before its kind is known and tagged later.
+	NoteTypes pq.StringArray `gorm:"type:text[];not null;default:'{}'" json:"note_types"`
+	Content   string         `gorm:"type:text;not null" json:"content"`
+	CreatedBy uint           `gorm:"not null" json:"created_by"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
 }
 
 func (OutcomeNote) TableName() string { return "outcome_notes" }
+
+// BeforeSave / AfterFind keep NoteTypes non-nil, so it marshals as [].
+func (n *OutcomeNote) BeforeSave(*gorm.DB) error {
+	if n.NoteTypes == nil {
+		n.NoteTypes = pq.StringArray{}
+	}
+	return nil
+}
+
+func (n *OutcomeNote) AfterFind(*gorm.DB) error {
+	if n.NoteTypes == nil {
+		n.NoteTypes = pq.StringArray{}
+	}
+	return nil
+}
