@@ -639,11 +639,17 @@ type leadStatusForm struct {
 	// stored when moving into the disqualified stage, kept there when
 	// omitted, cleared on any move out of it.
 	DisqualifiedReason *string `json:"disqualified_reason"`
+	// OutcomeReview (optional) is the qualification review captured with a
+	// move INTO the Qualified- or Disqualified-flagged stage, created in the
+	// same transaction with result qualified/disqualified (outcomes.go).
+	// Into Disqualified with no disqualified_reason, the review's
+	// primary_reason becomes it. Ignored on any other move.
+	OutcomeReview *outcomeReviewForm `json:"outcome_review"`
 }
 
 // UpdateStatus godoc
 // @Summary Move a lead to a new status (Kanban drag-and-drop) (Sales pipeline roles)
-// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or "" clears it, omitted keeps it); a move to any other status clears it.
+// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or "" clears it, omitted keeps it); a move to any other status clears it. Optional outcome_review (a review's editable fields, no result): on a move INTO the Qualified- or Disqualified-flagged stage it is validated (422, field keys prefixed "outcome_review.") and created in the same transaction with result qualified/disqualified, plus an outcome_reviewed audit row; into Disqualified without disqualified_reason, the review's primary_reason becomes it. Ignored on any other move.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -655,7 +661,7 @@ type leadStatusForm struct {
 // @Failure 400 {object} map[string]interface{} "status is required"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this lead"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
-// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), position out of range (±1e9), or disqualified_reason is not a valid reason"
+// @Failure 422 {object} map[string]interface{} "status is not an active Lead status (GET /admin/lead-stages), position out of range (±1e9), disqualified_reason is not a valid reason, or an invalid outcome_review (outcome_review.<field>)"
 // @Router /leads/{id}/status [patch]
 func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	var lead models.Lead
@@ -679,9 +685,24 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	if err := validateCardPosition(c, form.Position); err != nil {
 		return nil
 	}
+	// The qualification review, when the move goes into the Qualified or
+	// Disqualified stage and one was sent.
+	var review *models.OutcomeReview
+	if form.OutcomeReview != nil && form.Status != lead.Status {
+		if result := leadOutcomeState(h.DB, form.Status); result != "" {
+			var ok bool
+			if review, ok = captureOutcomeReview(c, form.OutcomeReview, models.OutcomeEntityLead, result); !ok {
+				return nil
+			}
+		}
+	}
 	disqualifiedReason, err := resolveLeadDisqualifiedReason(c, h.DB, form.DisqualifiedReason, bodyHas(c, "disqualified_reason"), form.Status, lead.DisqualifiedReason)
 	if err != nil {
 		return nil
+	}
+	if review != nil && review.Result == models.OutcomeResultDisqualified && disqualifiedReason == nil {
+		reason := review.PrimaryReason
+		disqualifiedReason = &reason
 	}
 
 	oldStatus := lead.Status
@@ -704,6 +725,12 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 		var err error
 		if rebalanced, err = leadLanes.rebalanceIfCrowded(tx, lead.Status, lead.ID, &lead.Position); err != nil {
 			return err
+		}
+		if review != nil {
+			parent := &outcomeParent{EntityType: models.OutcomeEntityLead, ID: lead.ID, Lead: &lead}
+			if err := createOutcomeReview(tx, parent, review, middleware.CurrentUserID(c)); err != nil {
+				return err
+			}
 		}
 		return utils.LogStatusChangeActivity(tx, "Lead", oldStatus, lead.Status, lead.CompanyID, lead.CompanyID, middleware.CurrentUserID(c))
 	})

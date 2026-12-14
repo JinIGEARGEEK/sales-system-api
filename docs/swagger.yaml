@@ -1552,6 +1552,96 @@ definitions:
       updated_by:
         type: integer
     type: object
+  github_com_igeargeek_sales-system-api_internal_models.OutcomeFactors:
+    additionalProperties:
+      type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.OutcomeNote:
+    properties:
+      content:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      entity_id:
+        type: integer
+      entity_type:
+        type: string
+      id:
+        type: integer
+      note_date:
+        description: NoteDate is a date-only 'YYYY-MM-DD' string end to end.
+        type: string
+      note_type:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.OutcomeReview:
+    properties:
+      competitor_advantage:
+        type: string
+      competitor_name:
+        type: string
+      competitor_price_feedback:
+        type: string
+      competitor_selected:
+        type: boolean
+      created_at:
+        type: string
+      customer_concerns:
+        type: string
+      customer_feedback:
+        type: string
+      deal_value:
+        description: |-
+          DealValue is the Deal's value when the review was created (server-set);
+          nil on a Lead review.
+        type: number
+      decision_criteria:
+        items:
+          type: string
+        type: array
+      decision_date:
+        description: DecisionDate is a date-only 'YYYY-MM-DD' string end to end.
+        type: string
+      decision_maker:
+        type: string
+      entity_id:
+        type: integer
+      entity_type:
+        type: string
+      factors:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeFactors'
+      id:
+        type: integer
+      improvements:
+        type: string
+      other_reasons:
+        description: 'OtherReasons: up to MaxOutcomeOtherReasons more, unique, never
+          the primary.'
+        items:
+          type: string
+        type: array
+      primary_reason:
+        description: PrimaryReason is one of OutcomeReasonsFor(Result).
+        type: string
+      recommendation:
+        type: string
+      result:
+        type: string
+      reviewed_by:
+        type: integer
+      summary:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      went_well:
+        type: string
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.Payment:
     properties:
       amount:
@@ -3120,6 +3210,15 @@ definitions:
           Deal already Lost with a stored reason may omit it to reposition) —
           the Kanban drag and the Overview Pipeline's side panel (FR-CRM-123)
           both ask for it. Ignored on a move into any other stage.
+      outcome_review:
+        allOf:
+        - $ref: '#/definitions/internal_handlers.outcomeReviewForm'
+        description: |-
+          OutcomeReview (optional) is the closure review captured with a move
+          INTO Won or Lost (status not already won/lost), created in the same
+          transaction with result won/lost (outcomes.go). With it, a move into
+          Lost may omit lost_reason: it's derived from the review's
+          primary_reason (models.LostReasonForOutcome). Ignored on any other move.
       position:
         description: |-
           Position is the Kanban drag-drop's computed insertion point within the
@@ -3436,6 +3535,15 @@ definitions:
           stored when moving into the disqualified stage, kept there when
           omitted, cleared on any move out of it.
         type: string
+      outcome_review:
+        allOf:
+        - $ref: '#/definitions/internal_handlers.outcomeReviewForm'
+        description: |-
+          OutcomeReview (optional) is the qualification review captured with a
+          move INTO the Qualified- or Disqualified-flagged stage, created in the
+          same transaction with result qualified/disqualified (outcomes.go).
+          Into Disqualified with no disqualified_reason, the review's
+          primary_reason becomes it. Ignored on any other move.
       position:
         description: |-
           Position is the Kanban drag-drop's computed insertion point within the
@@ -3732,6 +3840,148 @@ definitions:
         type: integer
       total:
         type: integer
+    type: object
+  internal_handlers.outcomeCompetitorReason:
+    properties:
+      count:
+        type: integer
+      reason:
+        type: string
+    type: object
+  internal_handlers.outcomeCompetitorRow:
+    properties:
+      competitor:
+        type: string
+      losses:
+        type: integer
+      lost_value:
+        type: number
+      top_loss_reasons:
+        items:
+          $ref: '#/definitions/internal_handlers.outcomeCompetitorReason'
+        type: array
+      wins:
+        type: integer
+    type: object
+  internal_handlers.outcomeFactorRow:
+    properties:
+      factor:
+        type: string
+      lost:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+      won:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+    type: object
+  internal_handlers.outcomeNoteForm:
+    properties:
+      content:
+        type: string
+      note_date:
+        type: string
+      note_type:
+        type: string
+    type: object
+  internal_handlers.outcomePricing:
+    properties:
+      lost_due_to_pricing:
+        type: integer
+      won_due_to_pricing:
+        type: integer
+    type: object
+  internal_handlers.outcomeReasonRow:
+    properties:
+      count:
+        type: integer
+      reason:
+        type: string
+      value:
+        type: number
+    type: object
+  internal_handlers.outcomeReviewForm:
+    properties:
+      competitor_advantage:
+        type: string
+      competitor_name:
+        type: string
+      competitor_price_feedback:
+        type: string
+      competitor_selected:
+        type: boolean
+      customer_concerns:
+        type: string
+      customer_feedback:
+        type: string
+      decision_criteria:
+        items:
+          type: string
+        type: array
+      decision_date:
+        type: string
+      decision_maker:
+        type: string
+      factors:
+        additionalProperties:
+          type: string
+        type: object
+      improvements:
+        type: string
+      other_reasons:
+        items:
+          type: string
+        type: array
+      primary_reason:
+        type: string
+      recommendation:
+        type: string
+      result:
+        type: string
+      summary:
+        type: string
+      went_well:
+        type: string
+    type: object
+  internal_handlers.outcomesReport:
+    properties:
+      avg_value_lost:
+        type: number
+      avg_value_won:
+        type: number
+      factors:
+        items:
+          $ref: '#/definitions/internal_handlers.outcomeFactorRow'
+        type: array
+      lost:
+        type: integer
+      lost_rate:
+        type: number
+      lost_reasons:
+        items:
+          $ref: '#/definitions/internal_handlers.outcomeReasonRow'
+        type: array
+      lost_value:
+        type: number
+      pricing:
+        $ref: '#/definitions/internal_handlers.outcomePricing'
+      reviewed_lost:
+        type: integer
+      reviewed_won:
+        type: integer
+      win_rate:
+        type: number
+      won:
+        type: integer
+      won_reasons:
+        items:
+          $ref: '#/definitions/internal_handlers.outcomeReasonRow'
+        type: array
+      won_value:
+        type: number
     type: object
   internal_handlers.partNumbers:
     properties:
@@ -9032,6 +9282,158 @@ paths:
       summary: Update a deal (Admin/Sales Rep/Sales Manager)
       tags:
       - deals
+  /deals/{id}/outcome-notes:
+    get:
+      description: Newest first (note_date DESC, id DESC).
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeNote'
+            type: array
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a Deal's post-closure notes (Sales pipeline roles)
+      tags:
+      - deals
+    post:
+      consumes:
+      - application/json
+      description: note_date YYYY-MM-DD (not in the future), note_type from GET /meta/rules
+        outcomes.note_types, content 1..2000. Owner (Sales Rep, own or unassigned)
+        or Admin/Sales Manager.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Note
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.outcomeNoteForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeNote'
+        "403":
+          description: Not authorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a post-closure note to a Deal (Sales pipeline roles)
+      tags:
+      - deals
+  /deals/{id}/outcome-reviews:
+    get:
+      description: Newest first (created_at DESC, id DESC). The UI shows the newest
+        whose result matches the Deal's status.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeReview'
+            type: array
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a Deal's outcome reviews (Sales pipeline roles)
+      tags:
+      - deals
+    post:
+      consumes:
+      - application/json
+      description: result must be the Deal's current status (won/lost). primary_reason/other_reasons
+        come from the result's reason list (GET /meta/rules outcomes.reasons); other_reasons
+        ≤5, unique, never the primary. decision_date YYYY-MM-DD, not in the future.
+        summary required (≤2000). competitor_name required for a competitor lost reason.
+        deal_value is the Deal's value now (server-set). On a lost Deal the newest
+        review's primary_reason also sets lost_reason (outcomes.lost_reason_map).
+        Writes an outcome_reviewed audit row. Owner (Sales Rep, own or unassigned)
+        or Admin/Sales Manager.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.outcomeReviewForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeReview'
+        "403":
+          description: Not authorized to review this deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (fields keyed by JSON field name)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Review a closed Deal's outcome (Sales pipeline roles)
+      tags:
+      - deals
   /deals/{id}/reassign:
     patch:
       consumes:
@@ -9107,17 +9509,22 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets
+      description: 'Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets
         status to won/lost alongside stage — or open (clearing lost_reason) on a move
         into any other stage — and re-derives probability in the same transaction;
-        writes a stage_changed audit log entry per §8.5's explicit minimum scope.
+        writes a stage_changed audit log entry per §8.5''s explicit minimum scope.
         Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon
         is enabled and the deal has no Contract with status Signed. A move into a
         Lost stage requires lost_reason (422), unless the Deal is already Lost with
-        one stored. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED
-        for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without
-        it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or
-        Admin/Sales Manager) may move it.
+        one stored, or outcome_review is sent. Optional outcome_review (a review''s
+        editable fields, no result): on a move INTO Won/Lost (status not already won/lost)
+        it is validated (422, field keys prefixed "outcome_review.") and created in
+        the same transaction with result won/lost, plus an outcome_reviewed audit
+        row; a move into Lost without lost_reason derives it from the review''s primary_reason.
+        Ignored on any other move. Moving a Won Deal with money attached out of Won
+        is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409
+        REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only
+        the assigned Sales Rep (or Admin/Sales Manager) may move it.'
       parameters:
       - description: Deal ID
         in: path
@@ -9171,7 +9578,8 @@ paths:
         "422":
           description: stage missing or not an active pipeline stage, a signed contract
             is required before marking this deal Won, position out of range (±1e9),
-            or lost_reason missing/invalid on a move into Lost
+            lost_reason missing/invalid on a move into Lost, or an invalid outcome_review
+            (outcome_review.<field>)
           schema:
             additionalProperties: true
             type: object
@@ -9922,6 +10330,153 @@ paths:
       summary: Merge duplicate leads into this one (Admin/Sales Manager only)
       tags:
       - leads
+  /leads/{id}/outcome-notes:
+    get:
+      description: Newest first (note_date DESC, id DESC).
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeNote'
+            type: array
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a Lead's post-closure notes (Sales pipeline roles)
+      tags:
+      - leads
+    post:
+      consumes:
+      - application/json
+      description: Same rules as the Deal's.
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Note
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.outcomeNoteForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeNote'
+        "403":
+          description: Not authorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a post-closure note to a Lead (Sales pipeline roles)
+      tags:
+      - leads
+  /leads/{id}/outcome-reviews:
+    get:
+      description: Newest first (created_at DESC, id DESC).
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeReview'
+            type: array
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a Lead's outcome reviews (Sales pipeline roles)
+      tags:
+      - leads
+    post:
+      consumes:
+      - application/json
+      description: 'result must match the Lead''s status: qualified in the Qualified-flagged
+        stage, disqualified in the Disqualified-flagged one. Disqualified reasons
+        are the Lead disqualified_reason codes; on a disqualified Lead the newest
+        review''s primary_reason also sets disqualified_reason. Deal-only fields (factors,
+        competitor_*, deal_value) are stored empty. Owner (Sales Rep, own or unassigned)
+        or Admin/Sales Manager.'
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.outcomeReviewForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeReview'
+        "403":
+          description: Not authorized to review this lead
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (fields keyed by JSON field name)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Review a Lead's qualification outcome (Sales pipeline roles)
+      tags:
+      - leads
   /leads/{id}/restore:
     post:
       description: Un-does a soft-delete.
@@ -9984,12 +10539,17 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move
+      description: 'Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move
         — unlike the full-record `PUT /leads/:id`, this only ever touches status/position,
         so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage.
         disqualified_reason (optional) is stored when the new status is the disqualified
         stage (null or "" clears it, omitted keeps it); a move to any other status
-        clears it.
+        clears it. Optional outcome_review (a review''s editable fields, no result):
+        on a move INTO the Qualified- or Disqualified-flagged stage it is validated
+        (422, field keys prefixed "outcome_review.") and created in the same transaction
+        with result qualified/disqualified, plus an outcome_reviewed audit row; into
+        Disqualified without disqualified_reason, the review''s primary_reason becomes
+        it. Ignored on any other move.'
       parameters:
       - description: Lead ID
         in: path
@@ -10031,7 +10591,8 @@ paths:
             type: object
         "422":
           description: status is not an active Lead status (GET /admin/lead-stages),
-            position out of range (±1e9), or disqualified_reason is not a valid reason
+            position out of range (±1e9), disqualified_reason is not a valid reason,
+            or an invalid outcome_review (outcome_review.<field>)
           schema:
             additionalProperties: true
             type: object
@@ -12777,6 +13338,125 @@ paths:
       summary: List active staff (Open API)
       tags:
       - open
+  /outcome-notes/{id}:
+    delete:
+      description: Hard delete.
+      parameters:
+      - description: Note ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Not the author
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Note (or its Deal/Lead) not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a post-closure note (its author or Admin/Sales Manager)
+      tags:
+      - deals
+    put:
+      consumes:
+      - application/json
+      description: Full replace of note_date, note_type and content; same validation
+        as create.
+      parameters:
+      - description: Note ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Note
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.outcomeNoteForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeNote'
+        "403":
+          description: Not the author
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Note (or its Deal/Lead) not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a post-closure note (its author or Admin/Sales Manager)
+      tags:
+      - deals
+  /outcome-reviews/{id}:
+    put:
+      consumes:
+      - application/json
+      description: Full replace of the editable fields, same validation as create;
+        result, entity, deal_value and reviewed_by stay (a sent result is ignored),
+        updated_by is set. Permission is checked on the parent Deal/Lead. Editing
+        the newest review of a lost Deal re-syncs its lost_reason; of a Lead still
+        in the Disqualified stage, its disqualified_reason.
+      parameters:
+      - description: Review ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.outcomeReviewForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.OutcomeReview'
+        "403":
+          description: Not authorized to edit this review
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Review (or its Deal/Lead) not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error (fields keyed by JSON field name)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit an outcome review (Sales pipeline roles)
+      tags:
+      - deals
   /payment-installments/{id}:
     delete:
       description: Hard delete, with a payment_installment deleted audit entry holding
@@ -14588,6 +15268,106 @@ paths:
       security:
       - BearerAuth: []
       summary: Export lead source conversion report as CSV (Admin/Sales Manager only)
+      tags:
+      - reports
+  /reports/outcome-competitors:
+    get:
+      description: Reviewed closed Deals (newest review matching the Deal's status,
+        same window/filters as /reports/outcomes) grouped by competitor_name — trimmed,
+        case-insensitive, shown in the newest spelling; blank names excluded. wins/losses
+        = won/lost Deals naming it, lost_value = their lost value, top_loss_reasons
+        = top 3 primary reasons of those losses (count DESC). Sorted by losses DESC,
+        wins DESC, name.
+      parameters:
+      - description: Filter by assigned Sales Rep user ID
+        in: query
+        name: assigned_to
+        type: string
+      - description: ISO date lower bound (YYYY-MM-DD), filters on when the Deal closed
+        in: query
+        name: date_from
+        type: string
+      - description: ISO date upper bound (YYYY-MM-DD, inclusive), filters on when
+          the Deal closed
+        in: query
+        name: date_to
+        type: string
+      - description: Filter by Company tag
+        in: query
+        name: company_tag
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_handlers.outcomeCompetitorRow'
+            type: array
+        "422":
+          description: Malformed date_from/date_to, or date_to before date_from
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Failed to compute competitor outcomes
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Competitor win/loss report (Admin/Sales Manager only)
+      tags:
+      - reports
+  /reports/outcomes:
+    get:
+      description: Closed Deals in the window (won by won_at, lost by entering the
+        Lost lane), each counted once through its newest review whose result equals
+        its status. Win/lost rates (percent, 1 decimal), reviewed counts, values and
+        averages; won_reasons/lost_reasons by primary reason (count DESC) with an
+        "unreviewed" row for won Deals without a review, and "legacy_<lost_reason>"
+        (or "unreviewed") for lost ones; pricing = reviewed Deals whose primary or
+        other reasons include a pricing reason; factors = every factor key with its
+        rating counts per result (ratings with count > 0 only).
+      parameters:
+      - description: Filter by assigned Sales Rep user ID
+        in: query
+        name: assigned_to
+        type: string
+      - description: ISO date lower bound (YYYY-MM-DD), filters on when the Deal closed
+        in: query
+        name: date_from
+        type: string
+      - description: ISO date upper bound (YYYY-MM-DD, inclusive), filters on when
+          the Deal closed
+        in: query
+        name: date_to
+        type: string
+      - description: Filter by Company tag
+        in: query
+        name: company_tag
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.outcomesReport'
+        "422":
+          description: Malformed date_from/date_to, or date_to before date_from
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Failed to compute outcomes
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Deal outcome factors report (Admin/Sales Manager only)
       tags:
       - reports
   /reports/outstanding-balance:

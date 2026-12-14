@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Deal Outcome Factors (closure reviews, post-closure notes, outcome reports)
+
+- **Added:** `OutcomeReview` (`outcome_reviews`) and `OutcomeNote` (`outcome_notes`), new tables added by AutoMigrate (`models/outcome.go`): why a Deal was Won/Lost or a Lead Qualified/Disqualified, and notes added after it closed. Endpoints: `GET`/`POST /deals/:id/outcome-reviews`, `GET`/`POST /leads/:id/outcome-reviews`, `PUT /outcome-reviews/:id`, `GET`/`POST /deals|leads/:id/outcome-notes`, `PUT`/`DELETE /outcome-notes/:id`. A review's `result` must be the record's current outcome (`422 fields.result`); writing needs `CanWrite` on the parent, a note's edit/delete its author or a manager. Creating a review writes an `outcome_reviewed` audit entry. The newest review of a lost Deal / disqualified Lead keeps `lost_reason` (mapped) / `disqualified_reason` in step (on `POST` and `PUT`). Spec §7.1a.
+- **Added:** optional `outcome_review` on `PATCH /deals/:id/stage` (move into Won/Lost) and `PATCH /leads/:id/status` (move into the Qualified/Disqualified-flagged stage, also `/open/leads/:id/status`): validated (`422`, fields prefixed `outcome_review.`) and created in the same transaction. Into Lost it makes `lost_reason` optional (derived from the review); into Disqualified an omitted `disqualified_reason` defaults to the review's `primary_reason`. Without it nothing changes.
+- **Added:** `GET /reports/outcomes` and `GET /reports/outcome-competitors` (Admin/Sales Manager; `win-loss-reasons`' filters and window). Spec §8.4.
+- **Added:** the rules contract gains `outcomes` (still `version: 1`); `contracts/rules.json` regenerated. Spec §1.8.
+- **Changed:** `POST /leads/:id/merge` also moves the sources' outcome reviews/notes (`moved.outcome_reviews`, `moved.outcome_notes`).
+- **Docs:** `docs/swagger.*` regenerated. Tests: `tests/outcome_reviews_test.go`, `tests/outcome_reports_test.go`, `internal/rulescontract`.
+
 ## Unreleased — Lead↔Contact link, duplicates across the funnel, "Not a duplicate", Lead merge
 
 - **Added:** `Lead.contact_id` (nullable, indexed; new `leads.contact_id` column added by AutoMigrate; always in the JSON, `null` when unset). Server-written only: ignored on `POST`/`PUT`/`PATCH /leads` (and `/open/leads`). `POST /prospects/:id/convert` sets it to the Contact it resolved or created. `POST /leads/:id/convert` without `contact_id` now reuses that Contact when it is live and in the resolved Company, before matching/creating by email. Spec §3/§3a.

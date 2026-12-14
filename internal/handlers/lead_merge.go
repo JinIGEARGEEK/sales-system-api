@@ -25,6 +25,7 @@ import (
 //   - attachments  related_type 'lead'
 //   - lead_events.lead_id                (score signals; no updated_at)
 //   - prospects.converted_lead_id        (the Potential Customer it came from)
+//   - outcome_reviews / outcome_notes    entity_type 'lead'
 //
 // A source's DuplicateDismissals are dropped (they described the source).
 // deals.lead_id isn't moved: a source can't have been converted (422).
@@ -34,6 +35,8 @@ var leadMergeRefs = []mergeRef{
 	{key: "tasks", table: "tasks", column: "related_id", typeColumn: "related_type", typeValue: string(models.RelatedTypeLead)},
 	{key: "attachments", table: "attachments", column: "related_id", typeColumn: "related_type", typeValue: string(models.AttachmentRelatedLead)},
 	{key: "prospects", table: "prospects", column: "converted_lead_id"},
+	{key: "outcome_reviews", table: "outcome_reviews", column: "entity_id", typeColumn: "entity_type", typeValue: models.OutcomeEntityLead},
+	{key: "outcome_notes", table: "outcome_notes", column: "entity_id", typeColumn: "entity_type", typeValue: models.OutcomeEntityLead},
 }
 
 // errMergeConvertedSource: a source Lead already became a Deal.
