@@ -38,6 +38,37 @@ type Rules struct {
 	// LeadDisqualifyReasons: the accepted Lead disqualified_reason values,
 	// in display order.
 	LeadDisqualifyReasons []models.LeadDisqualifyReason `json:"lead_disqualify_reasons"`
+	// Outcomes: the Deal Outcome Factors code lists (models/outcome.go).
+	Outcomes Outcomes `json:"outcomes"`
+}
+
+// Outcomes is the closure-review vocabulary, every list in display order.
+type Outcomes struct {
+	Reasons OutcomeReasons `json:"reasons"`
+	// LostReasonMap: every lost review reason -> the Deal lost_reason it sets.
+	LostReasonMap map[string]models.LostReason `json:"lost_reason_map"`
+	// CompetitorReasons: lost reasons that require competitor_name.
+	CompetitorReasons []string              `json:"competitor_reasons"`
+	PricingReasons    OutcomePricingReasons `json:"pricing_reasons"`
+	Factors           []string              `json:"factors"`
+	Ratings           []string              `json:"ratings"`
+	DecisionCriteria  []string              `json:"decision_criteria"`
+	NoteTypes         []string              `json:"note_types"`
+	MaxOtherReasons   int                   `json:"max_other_reasons"`
+	MaxText           int                   `json:"max_text"`
+	MaxName           int                   `json:"max_name"`
+}
+
+type OutcomeReasons struct {
+	Won          []string `json:"won"`
+	Lost         []string `json:"lost"`
+	Qualified    []string `json:"qualified"`
+	Disqualified []string `json:"disqualified"`
+}
+
+type OutcomePricingReasons struct {
+	Won  []string `json:"won"`
+	Lost []string `json:"lost"`
 }
 
 type Uploads struct {
@@ -161,6 +192,37 @@ func Build() Rules {
 		},
 		LeadScoring:           leadScoring(),
 		LeadDisqualifyReasons: append([]models.LeadDisqualifyReason{}, models.ValidLeadDisqualifyReasons...),
+		Outcomes:              outcomeRules(),
+	}
+}
+
+// outcomeRules reads the closure-review lists; the lost-reason map is asked
+// of models.LostReasonForOutcome for every lost reason.
+func outcomeRules() Outcomes {
+	lostMap := make(map[string]models.LostReason, len(models.OutcomeLostReasons))
+	for _, r := range models.OutcomeLostReasons {
+		lostMap[r] = models.LostReasonForOutcome(r)
+	}
+	return Outcomes{
+		Reasons: OutcomeReasons{
+			Won:          models.OutcomeReasonsFor(models.OutcomeResultWon),
+			Lost:         models.OutcomeReasonsFor(models.OutcomeResultLost),
+			Qualified:    models.OutcomeReasonsFor(models.OutcomeResultQualified),
+			Disqualified: models.OutcomeReasonsFor(models.OutcomeResultDisqualified),
+		},
+		LostReasonMap:     lostMap,
+		CompetitorReasons: models.OutcomeCompetitorReasons,
+		PricingReasons: OutcomePricingReasons{
+			Won:  models.OutcomeWonPricingReasons,
+			Lost: models.OutcomeLostPricingReasons,
+		},
+		Factors:          models.OutcomeFactorKeys,
+		Ratings:          models.OutcomeRatings,
+		DecisionCriteria: models.OutcomeDecisionCriteria,
+		NoteTypes:        models.OutcomeNoteTypes,
+		MaxOtherReasons:  models.MaxOutcomeOtherReasons,
+		MaxText:          models.MaxOutcomeText,
+		MaxName:          models.MaxOutcomeName,
 	}
 }
 

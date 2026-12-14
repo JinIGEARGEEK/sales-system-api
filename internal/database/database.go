@@ -185,6 +185,8 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.AdCampaign{},
 		&models.AdSpend{},
 		&models.DuplicateDismissal{},
+		&models.OutcomeReview{},
+		&models.OutcomeNote{},
 	); err != nil {
 		return err
 	}

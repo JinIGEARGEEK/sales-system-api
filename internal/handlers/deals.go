@@ -753,11 +753,17 @@ type dealStageForm struct {
 	// the Kanban drag and the Overview Pipeline's side panel (FR-CRM-123)
 	// both ask for it. Ignored on a move into any other stage.
 	LostReason *models.LostReason `json:"lost_reason"`
+	// OutcomeReview (optional) is the closure review captured with a move
+	// INTO Won or Lost (status not already won/lost), created in the same
+	// transaction with result won/lost (outcomes.go). With it, a move into
+	// Lost may omit lost_reason: it's derived from the review's
+	// primary_reason (models.LostReasonForOutcome). Ignored on any other move.
+	OutcomeReview *outcomeReviewForm `json:"outcome_review"`
 }
 
 // UpdateStage godoc
 // @Summary Move a deal to a new pipeline stage (Admin/Sales Rep/Sales Manager)
-// @Description Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets status to won/lost alongside stage — or open (clearing lost_reason) on a move into any other stage — and re-derives probability in the same transaction; writes a stage_changed audit log entry per §8.5's explicit minimum scope. Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon is enabled and the deal has no Contract with status Signed. A move into a Lost stage requires lost_reason (422), unless the Deal is already Lost with one stored. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or Admin/Sales Manager) may move it.
+// @Description Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets status to won/lost alongside stage — or open (clearing lost_reason) on a move into any other stage — and re-derives probability in the same transaction; writes a stage_changed audit log entry per §8.5's explicit minimum scope. Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon is enabled and the deal has no Contract with status Signed. A move into a Lost stage requires lost_reason (422), unless the Deal is already Lost with one stored, or outcome_review is sent. Optional outcome_review (a review's editable fields, no result): on a move INTO Won/Lost (status not already won/lost) it is validated (422, field keys prefixed "outcome_review.") and created in the same transaction with result won/lost, plus an outcome_reviewed audit row; a move into Lost without lost_reason derives it from the review's primary_reason. Ignored on any other move. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or Admin/Sales Manager) may move it.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json
@@ -771,7 +777,7 @@ type dealStageForm struct {
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this deal"
 // @Failure 404 {object} map[string]interface{} "Deal not found"
 // @Failure 409 {object} map[string]interface{} "Won Deal with money: WON_DEAL_PROTECTED (not a manager) or REASON_REQUIRED"
-// @Failure 422 {object} map[string]interface{} "stage missing or not an active pipeline stage, a signed contract is required before marking this deal Won, position out of range (±1e9), or lost_reason missing/invalid on a move into Lost"
+// @Failure 422 {object} map[string]interface{} "stage missing or not an active pipeline stage, a signed contract is required before marking this deal Won, position out of range (±1e9), lost_reason missing/invalid on a move into Lost, or an invalid outcome_review (outcome_review.<field>)"
 // @Router /deals/{id}/stage [patch]
 func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 	var deal models.Deal
@@ -799,6 +805,27 @@ func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 	}
 	if form.LostReason != nil && !models.IsValidLostReason(*form.LostReason) {
 		return utils.ValidationError(c, "lost_reason is invalid", map[string][]string{"lost_reason": {"invalid"}})
+	}
+	// The closure review, when the move closes the Deal and one was sent.
+	var review *models.OutcomeReview
+	if form.OutcomeReview != nil {
+		result := ""
+		switch {
+		case to.Won && deal.Status != models.DealStatusWon:
+			result = models.OutcomeResultWon
+		case to.Lost && deal.Status != models.DealStatusLost:
+			result = models.OutcomeResultLost
+		}
+		if result != "" {
+			var ok bool
+			if review, ok = captureOutcomeReview(c, form.OutcomeReview, models.OutcomeEntityDeal, result); !ok {
+				return nil
+			}
+			if result == models.OutcomeResultLost && form.LostReason == nil {
+				derived := models.LostReasonForOutcome(review.PrimaryReason)
+				form.LostReason = &derived
+			}
+		}
 	}
 	if to.Lost && form.LostReason == nil && (deal.Status != models.DealStatusLost || deal.LostReason == nil) {
 		return utils.ValidationError(c, "lost_reason is required when marking a deal Lost", map[string][]string{"lost_reason": {"required"}})
@@ -863,6 +890,12 @@ func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 		}
 		if forcedUnwin {
 			if err := writeWonReversedAudit(tx, &deal, before, unwinReason, middleware.CurrentUserID(c)); err != nil {
+				return err
+			}
+		}
+		if review != nil {
+			parent := &outcomeParent{EntityType: models.OutcomeEntityDeal, ID: deal.ID, Deal: &deal}
+			if err := createOutcomeReview(tx, parent, review, middleware.CurrentUserID(c)); err != nil {
 				return err
 			}
 		}
