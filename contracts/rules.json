@@ -491,5 +491,135 @@
     "not_a_fit",
     "duplicate",
     "other"
-  ]
+  ],
+  "outcomes": {
+    "reasons": {
+      "won": [
+        "competitive_pricing",
+        "strong_proposal",
+        "better_service_scope",
+        "longer_maintenance",
+        "technical_expertise",
+        "strong_relationship",
+        "fast_response",
+        "existing_customer",
+        "brand_trust",
+        "fast_delivery",
+        "product_fit",
+        "other"
+      ],
+      "lost": [
+        "price_too_high",
+        "competitor_pricing",
+        "competitor_relationship",
+        "service_scope_gap",
+        "technical_limitation",
+        "maintenance_term_issue",
+        "slow_response",
+        "delivery_timeline",
+        "budget_constraints",
+        "project_cancelled",
+        "internal_decision",
+        "product_mismatch",
+        "other"
+      ],
+      "qualified": [
+        "budget_confirmed",
+        "clear_need",
+        "decision_maker_engaged",
+        "timeline_confirmed",
+        "good_fit",
+        "strong_interest",
+        "existing_customer",
+        "referral",
+        "other"
+      ],
+      "disqualified": [
+        "no_budget",
+        "no_need",
+        "no_authority",
+        "bad_timing",
+        "competitor",
+        "unreachable",
+        "not_a_fit",
+        "duplicate",
+        "other"
+      ]
+    },
+    "lost_reason_map": {
+      "budget_constraints": "no_budget",
+      "competitor_pricing": "competitor",
+      "competitor_relationship": "competitor",
+      "delivery_timeline": "timing",
+      "internal_decision": "other",
+      "maintenance_term_issue": "other",
+      "other": "other",
+      "price_too_high": "price",
+      "product_mismatch": "other",
+      "project_cancelled": "timing",
+      "service_scope_gap": "other",
+      "slow_response": "other",
+      "technical_limitation": "other"
+    },
+    "competitor_reasons": [
+      "competitor_pricing",
+      "competitor_relationship"
+    ],
+    "pricing_reasons": {
+      "won": [
+        "competitive_pricing"
+      ],
+      "lost": [
+        "price_too_high",
+        "competitor_pricing"
+      ]
+    },
+    "factors": [
+      "pricing",
+      "proposal_quality",
+      "service_offering",
+      "maintenance_period",
+      "technical_capability",
+      "relationship",
+      "brand_reputation",
+      "response_time",
+      "delivery_timeline",
+      "product_fit"
+    ],
+    "ratings": [
+      "excellent",
+      "good",
+      "neutral",
+      "poor",
+      "not_applicable"
+    ],
+    "decision_criteria": [
+      "price",
+      "features",
+      "technical_capability",
+      "experience",
+      "support_quality",
+      "maintenance_terms",
+      "delivery_timeline",
+      "relationship",
+      "brand_reputation",
+      "compliance",
+      "other"
+    ],
+    "note_types": [
+      "customer_feedback",
+      "competitor_insight",
+      "follow_up",
+      "upsell",
+      "cross_sell",
+      "market_intelligence",
+      "pricing_insight",
+      "service_feedback",
+      "reopen_opportunity",
+      "other"
+    ],
+    "max_other_reasons": 5,
+    "max_text": 2000,
+    "max_name": 200
+  }
 }

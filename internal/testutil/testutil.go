@@ -107,6 +107,9 @@ var tables = []string{
 	// Pairs of record ids, which restart with leads/contacts/prospects — a
 	// leftover row would hide a later test's duplicate.
 	"duplicate_dismissals",
+	// Point at deals/leads by id, which restart with those tables.
+	"outcome_reviews",
+	"outcome_notes",
 }
 
 var (

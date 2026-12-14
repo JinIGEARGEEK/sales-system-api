@@ -88,6 +88,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadScoringCriteriaH := handlers.NewLeadScoringCriteriaHandler(db)
 	leadScoringModelH := handlers.NewLeadScoringModelHandler(db)
 	leadEventH := handlers.NewLeadEventHandler(db)
+	outcomeH := handlers.NewOutcomeHandler(db)
 	notificationRuleH := handlers.NewNotificationRuleHandler(db)
 	notificationLogH := handlers.NewNotificationLogHandler(db)
 	notificationH := handlers.NewNotificationHandler(db)
@@ -447,6 +448,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leads.Get("/:id/events", salesPipelineRoles, leadEventH.List)
 	leads.Post("/:id/events", salesPipelineRoles, leadEventH.Create)
 	leads.Delete("/:id/events/:eventId", salesPipelineRoles, leadEventH.Delete)
+	// Outcome reviews/notes (outcomes.go): why it was Qualified/Disqualified.
+	leads.Get("/:id/outcome-reviews", salesPipelineRoles, outcomeH.ListLeadReviews)
+	leads.Post("/:id/outcome-reviews", salesPipelineRoles, outcomeH.CreateLeadReview)
+	leads.Get("/:id/outcome-notes", salesPipelineRoles, outcomeH.ListLeadNotes)
+	leads.Post("/:id/outcome-notes", salesPipelineRoles, outcomeH.CreateLeadNote)
 	leads.Put("/:id", salesPipelineRoles, leadH.Update)
 	leads.Patch("/:id", salesPipelineRoles, leadH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
@@ -545,6 +551,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	deals.Patch("/:id/stage", dealH.UpdateStage)
 	deals.Patch("/:id/reassign", managerRoles, dealH.Reassign)
 	deals.Post("/:id/restore", managerRoles, dealH.Restore)
+	// Outcome reviews/notes (outcomes.go): why it was Won/Lost.
+	deals.Get("/:id/outcome-reviews", outcomeH.ListDealReviews)
+	deals.Post("/:id/outcome-reviews", outcomeH.CreateDealReview)
+	deals.Get("/:id/outcome-notes", outcomeH.ListDealNotes)
+	deals.Post("/:id/outcome-notes", outcomeH.CreateDealNote)
 	deals.Get("/:dealId/quotes", quoteH.List)
 	deals.Post("/:dealId/quotes", quoteH.Create)
 	deals.Post("/:dealId/quotes/upload", quoteH.Upload)
@@ -611,6 +622,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Put("/contracts/:id", salesPipelineRoles, contractH.Update)
 	authed.Post("/contracts/:id/upload", salesPipelineRoles, contractH.Upload)
 	authed.Get("/contracts/:id/export-pdf", salesPipelineRoles, contractH.ExportPDF)
+	// A Deal's or Lead's outcome review/note by its own id; permission is
+	// checked against the parent record in the handler.
+	authed.Put("/outcome-reviews/:id", salesPipelineRoles, outcomeH.UpdateReview)
+	authed.Put("/outcome-notes/:id", salesPipelineRoles, outcomeH.UpdateNote)
+	authed.Delete("/outcome-notes/:id", salesPipelineRoles, outcomeH.DeleteNote)
 
 	// Tasks
 	tasks := authed.Group("/tasks")
@@ -703,6 +719,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	reports.Get("/customers-by-product-status/export", reportH.CustomersByProductStatusExport)
 	reports.Get("/win-loss-reasons", reportH.WinLossReasons)
 	reports.Get("/win-loss-reasons/export", reportH.WinLossReasonsExport)
+	reports.Get("/outcomes", reportH.Outcomes)
+	reports.Get("/outcome-competitors", reportH.OutcomeCompetitors)
 	reports.Get("/stalled-deals", reportH.StalledDeals)
 	reports.Get("/stalled-deals/export", reportH.StalledDealsExport)
 	reports.Get("/outstanding-balance", reportH.OutstandingBalance)
