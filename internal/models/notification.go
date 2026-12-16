@@ -16,6 +16,13 @@ const (
 	// NotificationKindMention — someone @mentioned the recipient in an
 	// Activity's notes (POST /activities with mentioned_user_ids).
 	NotificationKindMention NotificationKind = "mention"
+	// NotificationKindTeamCardAssigned — a Team Board card was assigned to
+	// the recipient (create or reassign by someone else, or a recurring
+	// card created for them).
+	NotificationKindTeamCardAssigned NotificationKind = "team_card_assigned"
+	// NotificationKindTeamCardMention — someone @mentioned the recipient in
+	// a Team Board card comment.
+	NotificationKindTeamCardMention NotificationKind = "team_card_mention"
 )
 
 // Notification is one in-app alert for one user — the bell in the top bar.
@@ -23,7 +30,7 @@ const (
 // entity, with no recipient), each row here belongs to exactly one
 // recipient and carries its own read state.
 //
-// Exactly one of TaskID/ActivityID is set: the record the alert is about.
+// Exactly one of TaskID/ActivityID/TeamCardID is set: the record the alert is about.
 // The CRM record to open (related_type/related_id) and its display name are
 // resolved from that source when listing, not copied here, so a Company/
 // Contact merge that re-points the Task or Activity is followed, and a
@@ -36,6 +43,9 @@ type Notification struct {
 	Kind       NotificationKind `gorm:"type:varchar(32);not null" json:"kind"`
 	TaskID     *uint            `gorm:"index" json:"task_id"`
 	ActivityID *uint            `gorm:"index" json:"activity_id"`
+	// TeamCardID — the Team Board card the alert is about (team_card_*
+	// kinds); listed as related_type "team_card" / related_id.
+	TeamCardID *uint `gorm:"index" json:"team_card_id"`
 	// ActorID — who caused it: the mentioning user. Nil for task reminders.
 	ActorID *uint `json:"actor_id"`
 	// Title — the Task title or the Activity subject at the time of the

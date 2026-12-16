@@ -390,6 +390,7 @@ definitions:
     - project
     - quote
     - prospect
+    - team_card
     type: string
     x-enum-varnames:
     - AttachmentRelatedLead
@@ -398,6 +399,7 @@ definitions:
     - AttachmentRelatedProject
     - AttachmentRelatedQuote
     - AttachmentRelatedProspect
+    - AttachmentRelatedTeamCard
   github_com_igeargeek_sales-system-api_internal_models.BillingCycle:
     enum:
     - monthly
@@ -1501,11 +1503,15 @@ definitions:
     - task_due
     - task_overdue
     - mention
+    - team_card_assigned
+    - team_card_mention
     type: string
     x-enum-varnames:
     - NotificationKindTaskDue
     - NotificationKindTaskOverdue
     - NotificationKindMention
+    - NotificationKindTeamCardAssigned
+    - NotificationKindTeamCardMention
   github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole:
     enum:
     - owner
@@ -2471,9 +2477,19 @@ definitions:
       assigned_to:
         description: AssignedTo must be an active user in TaskAssigneeRoles.
         type: integer
+      attachment_count:
+        type: integer
+      checklist:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardChecklistItem'
+        type: array
+      comment_count:
+        description: CommentCount/AttachmentCount are filled by the handlers, not
+          stored.
+        type: integer
       completed_at:
         description: |-
-          DoneAt is set when the card enters the done lane and cleared when it
+          DoneAt is set when the card enters a done lane and cleared when it
           leaves; serialized as completed_at.
         type: string
       created_at:
@@ -2491,6 +2507,12 @@ definitions:
         type: string
       id:
         type: integer
+      labels:
+        description: 'Labels: up to 5 short tags, unique case-insensitively; [] when
+          none.'
+        items:
+          type: string
+        type: array
       position:
         description: |-
           Position orders the card within its Status lane only, with the same
@@ -2498,14 +2520,86 @@ definitions:
         type: number
       priority:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardPriority'
+      recurrence:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardRecurrence'
+        description: |-
+          Recurrence: when a card with anything but none enters a done lane the
+          next occurrence is created and this one reverts to none.
       status:
-        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardStatus'
+        description: Status is a TeamBoardLane.Key.
+        type: string
       title:
         type: string
       updated_at:
         type: string
       updated_by:
         type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardChecklistItem:
+    properties:
+      done:
+        type: boolean
+      id:
+        type: string
+      text:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardComment:
+    properties:
+      author_id:
+        type: integer
+      body:
+        type: string
+      card_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      id:
+        type: integer
+      mentioned_user_ids:
+        items:
+          type: integer
+        type: array
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardLane:
+    properties:
+      card_count:
+        description: CardCount is the live cards in the lane (list responses only).
+        type: integer
+      color:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      is_done:
+        type: boolean
+      key:
+        description: |-
+          Key is immutable and unique: a slug of the name at creation, or
+          lane_<id> when the name has no usable slug.
+        type: string
+      name:
+        type: string
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
     type: object
   github_com_igeargeek_sales-system-api_internal_models.TeamBoardPriority:
     enum:
@@ -2517,18 +2611,18 @@ definitions:
     - TeamBoardPriorityLow
     - TeamBoardPriorityMedium
     - TeamBoardPriorityHigh
-  github_com_igeargeek_sales-system-api_internal_models.TeamBoardStatus:
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardRecurrence:
     enum:
-    - todo
-    - in_progress
-    - review
-    - done
+    - none
+    - daily
+    - weekly
+    - monthly
     type: string
     x-enum-varnames:
-    - TeamBoardStatusTodo
-    - TeamBoardStatusInProgress
-    - TeamBoardStatusReview
-    - TeamBoardStatusDone
+    - TeamBoardRecurrenceNone
+    - TeamBoardRecurrenceDaily
+    - TeamBoardRecurrenceWeekly
+    - TeamBoardRecurrenceMonthly
   github_com_igeargeek_sales-system-api_internal_models.User:
     properties:
       accepted_consent_id:
@@ -3761,6 +3855,11 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus'
         description: TaskStatus/DueDate — the Task's current state, for task_* rows.
+      team_card_id:
+        description: |-
+          TeamCardID — the Team Board card the alert is about (team_card_*
+          kinds); listed as related_type "team_card" / related_id.
+        type: integer
       title:
         description: |-
           Title — the Task title or the Activity subject at the time of the
@@ -4664,18 +4763,65 @@ definitions:
     properties:
       assigned_to:
         type: integer
+      checklist:
+        description: 'Checklist: up to 30 items; items sent without an id get one.'
+        items:
+          $ref: '#/definitions/internal_handlers.teamBoardChecklistForm'
+        type: array
       description:
         type: string
       due_date:
         type: string
+      labels:
+        description: 'Labels: up to 5, each 1..30 characters, unique case-insensitively.'
+        items:
+          type: string
+        type: array
       position:
         type: number
       priority:
+        type: string
+      recurrence:
+        description: 'Recurrence: none (default), daily, weekly or monthly; needs
+          a due_date.'
         type: string
       status:
         type: string
       title:
         type: string
+    type: object
+  internal_handlers.teamBoardChecklistForm:
+    properties:
+      done:
+        type: boolean
+      id:
+        type: string
+      text:
+        type: string
+    type: object
+  internal_handlers.teamBoardCommentForm:
+    properties:
+      body:
+        type: string
+      mentioned_user_ids:
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_handlers.teamBoardLaneForm:
+    properties:
+      color:
+        type: string
+      description:
+        type: string
+      is_active:
+        type: boolean
+      is_done:
+        type: boolean
+      name:
+        type: string
+      sort_order:
+        type: integer
     type: object
   internal_handlers.teamBoardMoveForm:
     properties:
@@ -6657,6 +6803,134 @@ paths:
       summary: Update app settings
       tags:
       - admin/settings
+  /admin/team-board-lanes:
+    get:
+      description: Every lane, active and inactive, by sort_order, with card_count
+        (live cards in it). Open to every role like /admin/lead-stages.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardLane'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List Team Board lanes (admin view)
+      tags:
+      - admin/team-board-lanes
+    post:
+      consumes:
+      - application/json
+      description: 'Admin-only. name 1..40 (required), description 0..120, color #RRGGBB
+        (default #5B5FE9; else 422), is_done (default false), optional sort_order
+        (default: after the last lane). The key is generated from the name (lowercase
+        letters/digits and underscores, up to 32 chars; lane_<id> when the name has
+        no usable slug or the slug is taken) and never changes.'
+      parameters:
+      - description: Lane fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardLaneForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardLane'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a Team Board lane
+      tags:
+      - admin/team-board-lanes
+  /admin/team-board-lanes/{id}:
+    delete:
+      description: Admin-only. Removes the lane. 409 LANE_NOT_EMPTY while it holds
+        cards (move them first), 409 LAST_DONE_LANE / LAST_OPEN_LANE when it is the
+        last active done / non-done lane.
+      parameters:
+      - description: Lane ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: LANE_NOT_EMPTY, LAST_DONE_LANE or LAST_OPEN_LANE
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a Team Board lane
+      tags:
+      - admin/team-board-lanes
+    put:
+      consumes:
+      - application/json
+      description: 'Admin-only, PUT and PATCH alike: name (required), description,
+        color, is_done, is_active, sort_order; an omitted optional key keeps its value.
+        The key never changes. 409 LANE_NOT_EMPTY when deactivating a lane that still
+        holds cards; 409 LAST_DONE_LANE / LAST_OPEN_LANE when the change would leave
+        no active done lane or no active non-done lane. Changing is_done on a lane
+        that holds cards re-derives nothing: the cards'' completed_at stays as it
+        was.'
+      parameters:
+      - description: Lane ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Lane fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardLaneForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardLane'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: LANE_NOT_EMPTY, LAST_DONE_LANE or LAST_OPEN_LANE
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a Team Board lane
+      tags:
+      - admin/team-board-lanes
   /admin/webhooks:
     get:
       description: Secrets are never returned here, only at create/rotate.
@@ -6900,10 +7174,10 @@ paths:
     get:
       description: 'Returns one record''s attachments. related_type and related_id
         are both required, and the caller must be able to read that record (deal/quote/prospect:
-        Admin/Sales Rep/Sales Manager/Marketing; lead/company/project: any authenticated
-        role). Optional category filter.'
+        Admin/Sales Rep/Sales Manager/Marketing; lead/company/project/team_card: any
+        authenticated role). Optional category filter.'
       parameters:
-      - description: lead, deal, company, project, quote, or prospect
+      - description: lead, deal, company, project, quote, prospect, or team_card
         in: query
         name: related_type
         required: true
@@ -10889,9 +11163,9 @@ paths:
       - meta
   /notifications:
     get:
-      description: The caller's own notifications (task_due, task_overdue, mention),
-        newest first, each with the CRM record to open (related_type/related_id/related_name).
-        Any authenticated role.
+      description: The caller's own notifications (task_due, task_overdue, mention,
+        team_card_assigned, team_card_mention), newest first, each with the CRM record
+        to open (related_type/related_id/related_name). Any authenticated role.
       parameters:
       - description: Only unread notifications
         in: query
@@ -16302,14 +16576,18 @@ paths:
   /team-board/cards:
     get:
       description: 'Paginated Team Board cards (every authenticated role). Filters:
-        status (a lane), assigned_to (a user id or "unassigned"; anything else is
-        422 fields.assigned_to), priority, q (title/description substring, case-insensitive),
-        due=overdue (due_date before today, server-local, and not in done), mine=true
-        (assigned to the caller). sort: position (default, then id), created_at, updated_at,
-        due_date, title, prefix - for descending. per_page up to 500 (default 20;
-        a larger or invalid value falls back to 20). api-system-spec.md §7.9.'
+        status (a lane key), assigned_to (a user id or "unassigned"; anything else
+        is 422 fields.assigned_to), priority, q (title/description substring, case-insensitive),
+        due=overdue (due_date before today, server-local, card not in a done lane)
+        or due=soon (today up to and including today+3 days, not in a done lane),
+        mine=true (assigned to the caller), label (exact, case-insensitive), done_within_days=N
+        (integer >= 1, else 422: drops cards in a done lane whose completed_at is
+        older than N days; other cards and cards without completed_at are kept; total
+        reflects it). sort: position (default, then id), created_at, updated_at, due_date,
+        title, prefix - for descending. per_page up to 500 (default 20; a larger or
+        invalid value falls back to 20). api-system-spec.md §7.9.'
       parameters:
-      - description: 'Lane: todo, in_progress, review or done'
+      - description: Lane key
         in: query
         name: status
         type: string
@@ -16325,7 +16603,7 @@ paths:
         in: query
         name: q
         type: string
-      - description: overdue
+      - description: overdue or soon
         in: query
         name: due
         type: string
@@ -16333,6 +16611,14 @@ paths:
         in: query
         name: mine
         type: boolean
+      - description: Exact label, case-insensitive
+        in: query
+        name: label
+        type: string
+      - description: Hide done-lane cards completed more than N days ago
+        in: query
+        name: done_within_days
+        type: integer
       - description: position (default), created_at, updated_at, due_date, title;
           - prefix = descending
         in: query
@@ -16355,7 +16641,8 @@ paths:
             additionalProperties: true
             type: object
         "422":
-          description: assigned_to is neither a number nor unassigned
+          description: assigned_to is neither a number nor unassigned, or done_within_days
+            is not an integer >= 1
           schema:
             additionalProperties: true
             type: object
@@ -16367,12 +16654,17 @@ paths:
     post:
       consumes:
       - application/json
-      description: Title is required (trimmed, max 200). status defaults to todo,
-        priority to medium. The card is always appended to the end of its lane (a
-        client position is ignored). assigned_to must be an active user in models.TaskAssigneeRoles.
-        due_date is YYYY-MM-DD. 422 error.fields name each bad field (title required/too_long,
-        status/priority/assigned_to/due_date invalid). Writes a created audit entry.
-        api-system-spec.md §7.9.
+      description: Title is required (trimmed, max 200). status (a lane key) defaults
+        to the first active non-done lane, priority to medium. The card is always
+        appended to the end of its lane (a client position is ignored). assigned_to
+        must be an active user in models.TaskAssigneeRoles and is notified (team_card_assigned)
+        unless it is the caller. due_date is YYYY-MM-DD. labels (max 5, 1..30 chars,
+        unique ignoring case), checklist (max 30 items, text 1..200; ids are assigned
+        to items without one), recurrence (none/daily/weekly/monthly; not none needs
+        due_date). 422 error.fields name each bad field (title required/too_long,
+        status/priority/assigned_to/due_date invalid, labels invalid/too_many/duplicate/too_long,
+        checklist invalid/too_many/too_long, recurrence invalid/due_date_required).
+        Writes a created audit entry. api-system-spec.md §7.9.
       parameters:
       - description: Card
         in: body
@@ -16404,9 +16696,10 @@ paths:
       - team-board
   /team-board/cards/{id}:
     delete:
-      description: Soft-delete (AuditedModel), written to the audit log (action deleted).
-        Only the card's creator, an Admin or a Sales Manager may delete; anyone else
-        is 403. api-system-spec.md §7.9.
+      description: Soft-delete (AuditedModel), written to the audit log (action deleted);
+        it then shows in GET /team-board/cards/trash for Admin/Sales Manager, who
+        can restore it. Only the card's creator, an Admin or a Sales Manager may delete;
+        anyone else is 403. api-system-spec.md §7.9.
       parameters:
       - description: Card ID
         in: path
@@ -16431,16 +16724,46 @@ paths:
       summary: Delete a Team Board card (creator or Admin/Sales Manager)
       tags:
       - team-board
+    get:
+      description: One card with its comment_count and attachment_count (every authenticated
+        role).
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard'
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a Team Board card
+      tags:
+      - team-board
     patch:
       consumes:
       - application/json
       description: 'Only the keys the JSON body sends change; an omitted key keeps
         its value and null clears assigned_to / due_date (title cannot be null or
-        empty: 422). A status change behaves like a dropdown move: the card goes to
-        the end of the new lane and completed_at is set (entering done) or cleared
-        (leaving it). position is ignored here (use /move). Any authenticated role
-        may edit. Writes updated (and reassigned / moved) audit entries. api-system-spec.md
-        §7.9.'
+        empty: 422). labels and checklist replace the whole list ([] clears). A status
+        change behaves like a dropdown move: the card goes to the end of the new lane
+        and completed_at is set (entering a done lane) or cleared (leaving it); entering
+        a done lane with recurrence not none also creates the next occurrence (see
+        the spec) and reverts this card''s recurrence to none. Clearing due_date on
+        a recurring card is 422 fields.recurrence due_date_required. position is ignored
+        here (use /move). Any authenticated role may edit. Writes updated (changed
+        field names only), moved and reassigned audit entries; a new assignee other
+        than the caller is notified. api-system-spec.md §7.9.'
       parameters:
       - description: Card ID
         in: path
@@ -16480,19 +16803,139 @@ paths:
       summary: Partially update a Team Board card
       tags:
       - team-board
+  /team-board/cards/{id}/comments:
+    get:
+      description: Oldest first, paginated envelope, per_page up to 200 (default 20).
+        Any authenticated role.
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of comments
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List a Team Board card's comments
+      tags:
+      - team-board
+    post:
+      consumes:
+      - application/json
+      description: 'Body {body (required, trimmed, max 4000), mentioned_user_ids?}.
+        @mentions work like Activity notes (mentions.go): an id counts only while
+        its user is active, is not the author and "@First Last" is still in the body;
+        each is notified (team_card_mention). 201 with the comment. Any authenticated
+        role.'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Comment
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardCommentForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardComment'
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: body required/too_long
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Comment on a Team Board card
+      tags:
+      - team-board
+  /team-board/cards/{id}/history:
+    get:
+      description: 'Newest first, paginated envelope, built from the card''s audit
+        entries: {id, action (created, updated, moved, reassigned, deleted, restored),
+        user_id, user_name, details, created_at}. details: moved {from, to} lane keys,
+        reassigned {from, to} user ids or null, updated {fields: [names of changed
+        fields]} (never values), else null. Any authenticated role; a deleted card
+        is readable by Admin/Sales Manager only (404 for others).'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of history items
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: A Team Board card's history
+      tags:
+      - team-board
   /team-board/cards/{id}/move:
     patch:
       consumes:
       - application/json
       description: 'Body {status, position?} like PATCH /deals/{id}/stage: status
-        is the destination lane (required, 422 if invalid); position is the drop point
-        between its new neighbors (|position| at most 1e9, else 422 fields.position
-        out_of_range). Without a position a lane change appends to the end of the
-        lane and a same-lane move keeps it. When the drop lands within 1e-6 of a neighbor
-        the lane is renumbered 1..n in the same transaction and the response carries
-        X-Lane-Rebalanced: true (refetch the lane). completed_at is set on entering
-        done and cleared on leaving it. Any authenticated role. api-system-spec.md
-        §7.9.'
+        is the destination lane key (required, 422 if not an active lane); position
+        is the drop point between its new neighbors (|position| at most 1e9, else
+        422 fields.position out_of_range). Without a position a lane change appends
+        to the end of the lane and a same-lane move keeps it. When the drop lands
+        within 1e-6 of a neighbor the lane is renumbered 1..n in the same transaction
+        and the response carries X-Lane-Rebalanced: true (refetch the lane). completed_at
+        is set on entering a done lane and cleared on leaving it; entering a done
+        lane with recurrence not none creates the next occurrence (the response is
+        still the moved card; refetch to see the new one). Any authenticated role.
+        api-system-spec.md §7.9.'
       parameters:
       - description: Card ID
         in: path
@@ -16529,6 +16972,169 @@ paths:
       security:
       - BearerAuth: []
       summary: Move a Team Board card (drag-and-drop)
+      tags:
+      - team-board
+  /team-board/cards/{id}/restore:
+    post:
+      description: Brings the card back in its lane (same position). When its lane
+        was since deleted or deactivated it goes to the end of the default lane (first
+        active non-done lane) and completed_at is cleared. Writes a restored audit
+        entry.
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard'
+        "404":
+          description: Deleted card not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Restore a deleted Team Board card (Admin/Sales Manager)
+      tags:
+      - team-board
+  /team-board/cards/trash:
+    get:
+      description: Soft-deleted cards, newest-deleted first, paginated like GET /team-board/cards.
+        search matches the title. Entity key team_card.
+      parameters:
+      - description: Search by title
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated card list
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List deleted Team Board cards (Admin/Sales Manager)
+      tags:
+      - team-board
+  /team-board/comments/{id}:
+    delete:
+      description: Soft-delete. Anyone else is 403.
+      parameters:
+      - description: Comment ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Not the author or a manager
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Comment not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a Team Board comment (author, Admin or Sales Manager)
+      tags:
+      - team-board
+    put:
+      consumes:
+      - application/json
+      description: Body {body, mentioned_user_ids?}. Only the author may edit (403
+        otherwise). Mentions are re-resolved against the new body; only a user the
+        comment did not already mention is notified.
+      parameters:
+      - description: Comment ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Comment
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardCommentForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardComment'
+        "403":
+          description: Not the author
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Comment not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: body required/too_long
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a Team Board comment (author only)
+      tags:
+      - team-board
+  /team-board/labels:
+    get:
+      description: '{data: string[]}: the distinct labels on non-deleted cards, sorted,
+        for the filter and the picker. Any authenticated role.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 'data: labels'
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Labels in use on Team Board cards
+      tags:
+      - team-board
+  /team-board/lanes:
+    get:
+      description: Active lanes by sort_order (every authenticated role). Admin may
+        add include_inactive=true to also get deactivated lanes. data[].key is what
+        a card's status holds.
+      parameters:
+      - description: 'Admin only: include inactive lanes'
+        in: query
+        name: include_inactive
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 'data: lanes'
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Team Board lanes
       tags:
       - team-board
   /team-members:

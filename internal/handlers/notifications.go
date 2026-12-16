@@ -24,6 +24,10 @@ func NewNotificationHandler(db *gorm.DB) *NotificationHandler {
 	return &NotificationHandler{DB: db}
 }
 
+// relatedTypeTeamCard is the related_type of a Team Board notification: the
+// bell opens the card (related_id) on the Team Board.
+const relatedTypeTeamCard models.ActivityRelatedType = "team_card"
+
 // notificationRow is one GET /notifications row: the stored notification
 // plus the CRM record to open, resolved from its Task/Activity now.
 type notificationRow struct {
@@ -47,14 +51,15 @@ func (h *NotificationHandler) liveNotifications(c *fiber.Ctx) *gorm.DB {
 	return h.DB.Model(&models.Notification{}).
 		Where("notifications.user_id = ?", middleware.CurrentUserID(c)).
 		Where("(notifications.task_id IS NULL OR EXISTS (SELECT 1 FROM tasks t WHERE t.id = notifications.task_id))").
-		Where("(notifications.activity_id IS NULL OR EXISTS (SELECT 1 FROM activities a WHERE a.id = notifications.activity_id))")
+		Where("(notifications.activity_id IS NULL OR EXISTS (SELECT 1 FROM activities a WHERE a.id = notifications.activity_id))").
+		Where("(notifications.team_card_id IS NULL OR EXISTS (SELECT 1 FROM team_board_cards b WHERE b.id = notifications.team_card_id AND b.deleted_at IS NULL))")
 }
 
 // List — GET /notifications. The caller's notifications, newest first,
 // paginated (§1.4). `unread=true` narrows to unread ones.
 //
 // @Summary List my in-app notifications
-// @Description The caller's own notifications (task_due, task_overdue, mention), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.
+// @Description The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.
 // @Tags notifications
 // @Security BearerAuth
 // @Produce json
@@ -150,7 +155,7 @@ func (h *NotificationHandler) MarkAllRead(c *fiber.Ctx) error {
 // those point at, and the mentioning user — a fixed handful of queries per
 // page, not per row.
 func (h *NotificationHandler) resolveRows(notifications []models.Notification) []notificationRow {
-	var taskIDs, activityIDs, actorIDs []uint
+	var taskIDs, activityIDs, actorIDs, cardIDs []uint
 	for _, n := range notifications {
 		if n.TaskID != nil {
 			taskIDs = append(taskIDs, *n.TaskID)
@@ -160,6 +165,17 @@ func (h *NotificationHandler) resolveRows(notifications []models.Notification) [
 		}
 		if n.ActorID != nil {
 			actorIDs = append(actorIDs, *n.ActorID)
+		}
+		if n.TeamCardID != nil {
+			cardIDs = append(cardIDs, *n.TeamCardID)
+		}
+	}
+	cardTitles := map[uint]string{}
+	if len(cardIDs) > 0 {
+		var rows []models.TeamBoardCard
+		h.DB.Select("id", "title").Where("id IN ?", cardIDs).Find(&rows)
+		for _, b := range rows {
+			cardTitles[b.ID] = b.Title
 		}
 	}
 	tasks := map[uint]models.Task{}
@@ -196,7 +212,11 @@ func (h *NotificationHandler) resolveRows(notifications []models.Notification) [
 				row.RelatedType, row.RelatedID = a.RelatedType, a.RelatedID
 			}
 		}
-		if row.RelatedID != 0 {
+		if n.TeamCardID != nil {
+			row.RelatedType, row.RelatedID = relatedTypeTeamCard, *n.TeamCardID
+			row.RelatedName = cardTitles[*n.TeamCardID]
+		}
+		if row.RelatedID != 0 && n.TeamCardID == nil {
 			refs[row.RelatedType] = append(refs[row.RelatedType], row.RelatedID)
 		}
 		out[i] = row
@@ -205,7 +225,9 @@ func (h *NotificationHandler) resolveRows(notifications []models.Notification) [
 	names := relatedRecordNames(h.DB, refs)
 	actors := userNamesByID(h.DB, actorIDs)
 	for i := range out {
-		out[i].RelatedName = names[relatedRef{out[i].RelatedType, out[i].RelatedID}]
+		if notifications[i].TeamCardID == nil {
+			out[i].RelatedName = names[relatedRef{out[i].RelatedType, out[i].RelatedID}]
+		}
 		if out[i].ActorID != nil {
 			out[i].ActorName = actors[*out[i].ActorID]
 		}

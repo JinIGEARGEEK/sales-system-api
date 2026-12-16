@@ -32,6 +32,16 @@ type tbCard struct {
 	Position    float64 `json:"position"`
 	CompletedAt *string `json:"completed_at"`
 	CreatedBy   *uint   `json:"created_by"`
+
+	Labels    []string `json:"labels"`
+	Checklist []struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+		Done bool   `json:"done"`
+	} `json:"checklist"`
+	Recurrence      string `json:"recurrence"`
+	CommentCount    int64  `json:"comment_count"`
+	AttachmentCount int64  `json:"attachment_count"`
 }
 
 func (e tbEnv) call(u *models.User, method, path string, body interface{}) (*http.Response, tbCard, sessionErrBody) {
