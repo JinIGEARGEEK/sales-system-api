@@ -17,17 +17,24 @@ const (
 	entityTeamBoardComment = "team_board_comment"
 )
 
-// notifyTeamCardAssigned tells the card's assignee (when there is one and
-// it is not the actor) that a card is theirs.
-func notifyTeamCardAssigned(tx *gorm.DB, card models.TeamBoardCard, actorID uint) error {
-	if card.AssignedTo == nil || *card.AssignedTo == actorID {
+// notifyTeamCardAssigned tells each newly added assignee (never the actor)
+// that a card is theirs. Users who stay on a card are not in added.
+func notifyTeamCardAssigned(tx *gorm.DB, card models.TeamBoardCard, added []uint, actorID uint) error {
+	cardID, actor := card.ID, actorID
+	rows := make([]models.Notification, 0, len(added))
+	for _, id := range added {
+		if id == actorID {
+			continue
+		}
+		rows = append(rows, models.Notification{
+			UserID: id, Kind: models.NotificationKindTeamCardAssigned,
+			TeamCardID: &cardID, ActorID: &actor, Title: card.Title,
+		})
+	}
+	if len(rows) == 0 {
 		return nil
 	}
-	cardID, actor := card.ID, actorID
-	return tx.Create(&models.Notification{
-		UserID: *card.AssignedTo, Kind: models.NotificationKindTeamCardAssigned,
-		TeamCardID: &cardID, ActorID: &actor, Title: card.Title,
-	}).Error
+	return tx.Create(&rows).Error
 }
 
 // notifyTeamCardMentions writes one team_card_mention per mentioned user.

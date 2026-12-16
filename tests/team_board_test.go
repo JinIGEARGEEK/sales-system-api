@@ -28,6 +28,7 @@ type tbCard struct {
 	Status      string  `json:"status"`
 	Priority    string  `json:"priority"`
 	AssignedTo  *uint   `json:"assigned_to"`
+	AssigneeIDs []uint  `json:"assignee_ids"`
 	DueDate     *string `json:"due_date"`
 	Position    float64 `json:"position"`
 	CompletedAt *string `json:"completed_at"`

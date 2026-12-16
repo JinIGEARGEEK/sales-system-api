@@ -713,8 +713,8 @@ func TestTeamBoardHistory(t *testing.T) {
 	require.Len(t, items, 5)
 	at := func(i int) map[string]interface{} { return items[i].(map[string]interface{}) }
 	assert.Equal(t, "reassigned", at(0)["action"], "newest first")
-	assert.Equal(t, map[string]interface{}{"from": float64(other.ID), "to": nil}, at(0)["details"])
-	assert.Equal(t, map[string]interface{}{"from": nil, "to": float64(other.ID)}, at(1)["details"])
+	assert.Equal(t, map[string]interface{}{"added": []interface{}{}, "removed": []interface{}{float64(other.ID)}}, at(0)["details"])
+	assert.Equal(t, map[string]interface{}{"added": []interface{}{float64(other.ID)}, "removed": []interface{}{}}, at(1)["details"])
 	assert.EqualValues(t, rep.ID, at(0)["user_id"])
 	assert.Equal(t, fullName(rep), at(0)["user_name"])
 	assert.Equal(t, "moved", at(2)["action"])

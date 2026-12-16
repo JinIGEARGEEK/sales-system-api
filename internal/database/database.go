@@ -155,6 +155,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.Project{},
 		&models.TeamBoardLane{},
 		&models.TeamBoardCard{},
+		&models.TeamBoardCardAssignee{},
 		&models.TeamBoardComment{},
 		&models.AuditLogEntry{},
 		&models.Attachment{},
@@ -232,6 +233,9 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := SeedTeamBoardLanes(db); err != nil {
 		return err
 	}
+	if err := BackfillTeamBoardAssignees(db); err != nil {
+		return err
+	}
 	if err := backfillCompanyDomains(db); err != nil {
 		return err
 	}
@@ -296,6 +300,21 @@ func AutoMigrate(db *gorm.DB) error {
 	}
 	if err := BackfillDealValueQuotes(db); err != nil {
 		return err
+	}
+	return nil
+}
+
+// BackfillTeamBoardAssignees copies team_board_cards.assigned_to into
+// team_board_card_assignees for cards that have no assignee rows yet (cards
+// written before multiple assignees, soft-deleted ones included). Idempotent.
+func BackfillTeamBoardAssignees(db *gorm.DB) error {
+	err := db.Exec(`INSERT INTO team_board_card_assignees (card_id, user_id, created_at)
+SELECT c.id, c.assigned_to, NOW() FROM team_board_cards c
+WHERE c.assigned_to IS NOT NULL
+AND NOT EXISTS (SELECT 1 FROM team_board_card_assignees a WHERE a.card_id = c.id)
+ORDER BY c.id`).Error
+	if err != nil {
+		return fmt.Errorf("backfill team board assignees: %w", err)
 	}
 	return nil
 }

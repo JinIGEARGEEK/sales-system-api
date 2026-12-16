@@ -54,6 +54,7 @@ type TeamBoard struct {
 
 // TeamBoardLimits are the card/lane/comment size limits.
 type TeamBoardLimits struct {
+	MaxAssignees      int `json:"max_assignees"`
 	MaxLabels         int `json:"max_labels"`
 	MaxLabelLength    int `json:"max_label_length"`
 	MaxChecklistItems int `json:"max_checklist_items"`
@@ -218,7 +219,7 @@ func Build() Rules {
 			Priorities:  append([]models.TeamBoardPriority{}, models.ValidTeamBoardPriorities...),
 			Recurrences: append([]models.TeamBoardRecurrence{}, models.ValidTeamBoardRecurrences...),
 			Limits: TeamBoardLimits{
-				MaxLabels: models.TeamBoardMaxLabels, MaxLabelLength: models.TeamBoardMaxLabelLen,
+				MaxAssignees: models.TeamBoardMaxAssignees, MaxLabels: models.TeamBoardMaxLabels, MaxLabelLength: models.TeamBoardMaxLabelLen,
 				MaxChecklistItems: models.TeamBoardMaxChecklistItems, MaxChecklistText: models.TeamBoardMaxChecklistText,
 				MaxCommentLength: models.TeamBoardMaxCommentLen,
 				MaxLaneName:      models.TeamBoardMaxLaneName, MaxLaneDesc: models.TeamBoardMaxLaneDesc,
