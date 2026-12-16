@@ -16561,7 +16561,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paginated Team Board cards (every authenticated role). Filters: status (a lane key), assigned_to (a user id or \"unassigned\"; anything else is 422 fields.assigned_to), priority, q (title/description substring, case-insensitive), due=overdue (due_date before today, server-local, card not in a done lane) or due=soon (today up to and including today+3 days, not in a done lane), mine=true (assigned to the caller), label (exact, case-insensitive), done_within_days=N (integer \u003e= 1, else 422: drops cards in a done lane whose completed_at is older than N days; other cards and cards without completed_at are kept; total reflects it). sort: position (default, then id), created_at, updated_at, due_date, title, prefix - for descending. per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.9.",
+                "description": "Paginated Team Board cards (every authenticated role). Filters: status (a lane key), assigned_to (a user id: cards with that user among their assignees, or \"unassigned\": cards with no assignees; anything else is 422 fields.assigned_to), priority, q (title/description substring, case-insensitive), due=overdue (due_date before today, server-local, card not in a done lane) or due=soon (today up to and including today+3 days, not in a done lane), mine=true (the caller is among the assignees), label (exact, case-insensitive), done_within_days=N (integer \u003e= 1, else 422: drops cards in a done lane whose completed_at is older than N days; other cards and cards without completed_at are kept; total reflects it). sort: position (default, then id), created_at, updated_at, due_date, title, prefix - for descending. per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.9.",
                 "produces": [
                     "application/json"
                 ],
@@ -16602,7 +16602,7 @@
                     },
                     {
                         "type": "boolean",
-                        "description": "Only cards assigned to the caller",
+                        "description": "Only cards the caller is an assignee of",
                         "name": "mine",
                         "in": "query"
                     },
@@ -16660,7 +16660,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Title is required (trimmed, max 200). status (a lane key) defaults to the first active non-done lane, priority to medium. The card is always appended to the end of its lane (a client position is ignored). assigned_to must be an active user in models.TaskAssigneeRoles and is notified (team_card_assigned) unless it is the caller. due_date is YYYY-MM-DD. labels (max 5, 1..30 chars, unique ignoring case), checklist (max 30 items, text 1..200; ids are assigned to items without one), recurrence (none/daily/weekly/monthly; not none needs due_date). 422 error.fields name each bad field (title required/too_long, status/priority/assigned_to/due_date invalid, labels invalid/too_many/duplicate/too_long, checklist invalid/too_many/too_long, recurrence invalid/due_date_required). Writes a created audit entry. api-system-spec.md §7.9.",
+                "description": "Title is required (trimmed, max 200). status (a lane key) defaults to the first active non-done lane, priority to medium. The card is always appended to the end of its lane (a client position is ignored). assignee_ids (max 10, unique, each an active user in models.TaskAssigneeRoles) sets the assignees, all equal; every one except the caller is notified (team_card_assigned). The legacy assigned_to (id = [id], null = []) still works when assignee_ids is absent. The card JSON carries assignee_ids (never null, in the order added) and assigned_to (the first of them or null). due_date is YYYY-MM-DD. labels (max 5, 1..30 chars, unique ignoring case), checklist (max 30 items, text 1..200; ids are assigned to items without one), recurrence (none/daily/weekly/monthly; not none needs due_date). 422 error.fields name each bad field (title required/too_long, status/priority/assigned_to/due_date invalid, assignee_ids invalid/too_many/duplicate, labels invalid/too_many/duplicate/too_long, checklist invalid/too_many/too_long, recurrence invalid/due_date_required). Writes a created audit entry. api-system-spec.md §7.9.",
                 "consumes": [
                     "application/json"
                 ],
@@ -16826,7 +16826,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Only the keys the JSON body sends change; an omitted key keeps its value and null clears assigned_to / due_date (title cannot be null or empty: 422). labels and checklist replace the whole list ([] clears). A status change behaves like a dropdown move: the card goes to the end of the new lane and completed_at is set (entering a done lane) or cleared (leaving it); entering a done lane with recurrence not none also creates the next occurrence (see the spec) and reverts this card's recurrence to none. Clearing due_date on a recurring card is 422 fields.recurrence due_date_required. position is ignored here (use /move). Any authenticated role may edit. Writes updated (changed field names only), moved and reassigned audit entries; a new assignee other than the caller is notified. api-system-spec.md §7.9.",
+                "description": "Only the keys the JSON body sends change; an omitted key keeps its value and null clears due_date, assignee_ids: [] (or legacy assigned_to: null) clears the assignees, an omitted assignee key keeps them (title cannot be null or empty: 422). labels and checklist replace the whole list ([] clears). A status change behaves like a dropdown move: the card goes to the end of the new lane and completed_at is set (entering a done lane) or cleared (leaving it); entering a done lane with recurrence not none also creates the next occurrence (see the spec) and reverts this card's recurrence to none. Clearing due_date on a recurring card is 422 fields.recurrence due_date_required. position is ignored here (use /move). Any authenticated role may edit. Writes updated (changed field names only), moved and one reassigned audit entry per assignee change ({added, removed} user ids); users newly added other than the caller are notified, nobody is re-notified for staying. api-system-spec.md §7.9.",
                 "consumes": [
                     "application/json"
                 ],
@@ -17005,7 +17005,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first, paginated envelope, built from the card's audit entries: {id, action (created, updated, moved, reassigned, deleted, restored), user_id, user_name, details, created_at}. details: moved {from, to} lane keys, reassigned {from, to} user ids or null, updated {fields: [names of changed fields]} (never values), else null. Any authenticated role; a deleted card is readable by Admin/Sales Manager only (404 for others).",
+                "description": "Newest first, paginated envelope, built from the card's audit entries: {id, action (created, updated, moved, reassigned, deleted, restored), user_id, user_name, details, created_at}. details: moved {from, to} lane keys, reassigned {added, removed} user id lists (entries written before multiple assignees keep {from, to}: user ids or null), updated {fields: [names of changed fields]} (never values), else null. Any authenticated role; a deleted card is readable by Admin/Sales Manager only (404 for others).",
                 "produces": [
                     "application/json"
                 ],
@@ -20860,8 +20860,15 @@
             "type": "object",
             "properties": {
                 "assigned_to": {
-                    "description": "AssignedTo must be an active user in TaskAssigneeRoles.",
+                    "description": "AssignedTo is the legacy single-assignee mirror: the first of\nAssigneeIDs, or nil. Kept in step on every write.",
                     "type": "integer"
+                },
+                "assignee_ids": {
+                    "description": "AssigneeIDs are the card's assignees, all equal, in the order they were\nadded (team_board_card_assignees); never null. Each new one must be an\nactive user in TaskAssigneeRoles. Filled by the handlers, not stored here.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 },
                 "attachment_count": {
                     "type": "integer"
@@ -23985,7 +23992,15 @@
             "type": "object",
             "properties": {
                 "assigned_to": {
+                    "description": "AssignedTo is the legacy single assignee (id = [id], null = []); it is\nignored when assignee_ids is sent.",
                     "type": "integer"
+                },
+                "assignee_ids": {
+                    "description": "AssigneeIDs: up to 10 unique active users (Admin..Operation, the task\nassignee roles); PATCH omitted = keep, [] clears.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 },
                 "checklist": {
                     "description": "Checklist: up to 30 items; items sent without an id get one.",

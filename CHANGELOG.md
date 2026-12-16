@@ -4,6 +4,18 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Team Board: multiple assignees
+
+- **Added:** a card can have several equal assignees (no owner). New table `team_board_card_assignees` (`card_id`, `user_id`, unique per pair, ordered by id = order added), filled once at startup from the old `assigned_to` column for cards with no rows yet (`database.BackfillTeamBoardAssignees`, idempotent). The `assigned_to` column stays as a mirror of the first assignee.
+- **Changed:** card JSON gains `assignee_ids: number[]` (never null, `[]` when none, order added, stable); `assigned_to` stays as the first id or `null`. `POST`/`PATCH` accept `assignee_ids` (max 10, unique, each an active user in the task-assignee roles; 422 `fields.assignee_ids` `invalid`/`too_many`/`duplicate`); `PATCH` omitted keeps, `[]` clears. The legacy `assigned_to` still works when `assignee_ids` is absent (`id` = `[id]`, `null` = `[]`; its errors stay on `fields.assigned_to`); `assignee_ids` wins when both are sent. Only newly added users are validated. Trash rows, `GET /:id`, list and restore carry `assignee_ids` too.
+- **Changed:** `GET /team-board/cards?assigned_to=<id>` matches any card with that user among its assignees, `assigned_to=unassigned` = no assignees, `mine=true` = the caller is among them.
+- **Changed:** `team_card_assigned` notifications go to every user newly added to a card (create, `PATCH`, recurrence spawn) except the actor; nobody is re-notified for staying on a card. Recurrence copies the whole list.
+- **Changed:** an assignee change writes one `reassigned` audit entry (`after: {assignee_ids, added, removed}`); `GET /team-board/cards/:id/history` shows `details: {added: number[], removed: number[]}`. Entries written earlier keep `details: {from, to}`.
+- **Changed:** deactivating or deleting a user does not touch Team Board cards (same as the old `assigned_to`, and Team Board cards are not in the reassign hand-off): they stay on the card and it stays editable.
+- **Changed:** the rules contract `team_board.limits` gains `max_assignees` (10); `contracts/rules.json` regenerated.
+- **Frontend:** send `assignee_ids` instead of `assigned_to`; read `assignee_ids` (resolve names from the team members store; a deactivated user may still be listed). History `reassigned` details are `{added, removed}` for new entries and `{from, to}` for old ones. Filters work as above.
+- **Docs:** `docs/swagger.*` regenerated, spec §7.9. Tests: `tests/team_board_assignees_test.go`, `tests/team_board_v2_test.go`.
+
 ## Unreleased — Team Board v2 (lanes, labels, checklist, recurrence, comments, attachments, history, trash, notifications)
 
 - **Changed:** the Team Board lanes are configurable. New table `team_board_lanes` (`{id, key, name, description, color, sort_order, is_done, is_active, created_at, updated_at}`, plus `card_count` on list responses), seeded when empty with `todo`/`in_progress`/`review`/`done` (`To do`/`In progress`/`In review`/`Done`, `done` is_done). A card's `status` is a lane key (`team_board_cards.status` widened to `varchar(32)`); existing cards are untouched. `models.ValidTeamBoardStatuses`/`TeamBoardStatus` are gone; validation, `completed_at`, `due=overdue`, `due=soon`, `done_within_days` and recurrence use the lanes (a done lane = `is_done`). A new card without `status` goes to the first active non-done lane. Changing `is_done` on a lane that already has cards re-derives nothing (their `completed_at` stays).

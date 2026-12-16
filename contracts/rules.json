@@ -635,6 +635,7 @@
       "monthly"
     ],
     "limits": {
+      "max_assignees": 10,
       "max_labels": 5,
       "max_label_length": 30,
       "max_checklist_items": 30,

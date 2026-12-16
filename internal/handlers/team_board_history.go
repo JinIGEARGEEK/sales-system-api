@@ -31,11 +31,27 @@ func auditUserID(v interface{}) interface{} {
 	return nil
 }
 
+// auditUserIDs reads a list of user ids from an audit value ([] when absent).
+func auditUserIDs(v interface{}) []uint {
+	out := []uint{}
+	if list, ok := v.([]interface{}); ok {
+		for _, x := range list {
+			if f, ok := x.(float64); ok {
+				out = append(out, uint(f))
+			}
+		}
+	}
+	return out
+}
+
 func teamBoardHistoryDetails(e models.AuditLogEntry) map[string]interface{} {
 	switch e.Action {
 	case "moved":
 		return map[string]interface{}{"from": e.Before["status"], "to": e.After["status"]}
 	case "reassigned":
+		if _, ok := e.After["added"]; ok {
+			return map[string]interface{}{"added": auditUserIDs(e.After["added"]), "removed": auditUserIDs(e.After["removed"])}
+		}
 		return map[string]interface{}{"from": auditUserID(e.Before["assigned_to"]), "to": auditUserID(e.After["assigned_to"])}
 	case "updated":
 		fields := []interface{}{}
@@ -49,7 +65,7 @@ func teamBoardHistoryDetails(e models.AuditLogEntry) map[string]interface{} {
 
 // History godoc
 // @Summary A Team Board card's history
-// @Description Newest first, paginated envelope, built from the card's audit entries: {id, action (created, updated, moved, reassigned, deleted, restored), user_id, user_name, details, created_at}. details: moved {from, to} lane keys, reassigned {from, to} user ids or null, updated {fields: [names of changed fields]} (never values), else null. Any authenticated role; a deleted card is readable by Admin/Sales Manager only (404 for others).
+// @Description Newest first, paginated envelope, built from the card's audit entries: {id, action (created, updated, moved, reassigned, deleted, restored), user_id, user_name, details, created_at}. details: moved {from, to} lane keys, reassigned {added, removed} user id lists (entries written before multiple assignees keep {from, to}: user ids or null), updated {fields: [names of changed fields]} (never values), else null. Any authenticated role; a deleted card is readable by Admin/Sales Manager only (404 for others).
 // @Tags team-board
 // @Security BearerAuth
 // @Produce json

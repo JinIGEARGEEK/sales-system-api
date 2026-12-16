@@ -48,6 +48,7 @@ const TestPassword = "password123!"
 // in FK-safe order doesn't matter because of CASCADE, but kept aligned for clarity.
 var tables = []string{
 	"team_board_cards",
+	"team_board_card_assignees",
 	"team_board_comments",
 	// Reseeded by TruncateAll, so a test's lane edits never leak.
 	"team_board_lanes",

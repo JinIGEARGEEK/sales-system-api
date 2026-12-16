@@ -98,6 +98,7 @@ func IsValidTeamBoardRecurrence(r TeamBoardRecurrence) bool {
 // Team Board card limits, mirrored in the rules contract.
 const (
 	TeamBoardMaxLabels         = 5
+	TeamBoardMaxAssignees      = 10
 	TeamBoardMaxLabelLen       = 30
 	TeamBoardMaxChecklistItems = 30
 	TeamBoardMaxChecklistText  = 200
@@ -192,8 +193,13 @@ type TeamBoardCard struct {
 	// Status is a TeamBoardLane.Key.
 	Status   string            `gorm:"type:varchar(32);not null;default:'todo';index" json:"status"`
 	Priority TeamBoardPriority `gorm:"type:varchar(8);not null;default:'medium'" json:"priority"`
-	// AssignedTo must be an active user in TaskAssigneeRoles.
+	// AssignedTo is the legacy single-assignee mirror: the first of
+	// AssigneeIDs, or nil. Kept in step on every write.
 	AssignedTo *uint `gorm:"index" json:"assigned_to"`
+	// AssigneeIDs are the card's assignees, all equal, in the order they were
+	// added (team_board_card_assignees); never null. Each new one must be an
+	// active user in TaskAssigneeRoles. Filled by the handlers, not stored here.
+	AssigneeIDs []uint `gorm:"-" json:"assignee_ids"`
 	// DueDate is a calendar date; nil = none.
 	DueDate *DateOnly `gorm:"type:date" json:"due_date"`
 	// Position orders the card within its Status lane only, with the same
@@ -226,7 +232,21 @@ func (c *TeamBoardCard) keepNonNil() {
 	if c.Recurrence == "" {
 		c.Recurrence = TeamBoardRecurrenceNone
 	}
+	if c.AssigneeIDs == nil {
+		c.AssigneeIDs = []uint{}
+	}
 }
+
+// TeamBoardCardAssignee is one assignee of a card. Rows are ordered by ID
+// (the order they were added); a user appears once per card.
+type TeamBoardCardAssignee struct {
+	ID        uint `gorm:"primaryKey"`
+	CardID    uint `gorm:"not null;uniqueIndex:idx_team_board_card_assignee"`
+	UserID    uint `gorm:"not null;uniqueIndex:idx_team_board_card_assignee;index"`
+	CreatedAt time.Time
+}
+
+func (TeamBoardCardAssignee) TableName() string { return "team_board_card_assignees" }
 
 // BeforeSave keeps Labels/Checklist non-nil.
 func (c *TeamBoardCard) BeforeSave(*gorm.DB) error { c.keepNonNil(); return nil }

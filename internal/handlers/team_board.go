@@ -39,11 +39,16 @@ func NewTeamBoardHandler(db *gorm.DB) *TeamBoardHandler {
 
 // teamBoardCardForm documents the POST body (PATCH takes any subset).
 type teamBoardCardForm struct {
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	Status      string  `json:"status"`
-	Priority    string  `json:"priority"`
-	AssignedTo  *uint   `json:"assigned_to"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Status      string `json:"status"`
+	Priority    string `json:"priority"`
+	// AssignedTo is the legacy single assignee (id = [id], null = []); it is
+	// ignored when assignee_ids is sent.
+	AssignedTo *uint `json:"assigned_to"`
+	// AssigneeIDs: up to 10 unique active users (Admin..Operation, the task
+	// assignee roles); PATCH omitted = keep, [] clears.
+	AssigneeIDs []uint  `json:"assignee_ids"`
 	DueDate     *string `json:"due_date"`
 	Position    float64 `json:"position"`
 	// Labels: up to 5, each 1..30 characters, unique case-insensitively.
@@ -239,18 +244,27 @@ func (h *TeamBoardHandler) applyTeamBoardKeys(keys bodyFields, card *models.Team
 			card.DueDate = &do
 		}
 	}
-	if keys.has("assigned_to") {
-		var id *uint
-		if err := json.Unmarshal(keys["assigned_to"], &id); err != nil {
-			fields["assigned_to"] = []string{"invalid"}
-		} else if !sameAssignee(card.AssignedTo, id) || create {
-			if err := validateAssigneeIn(h.DB, id, models.TaskAssigneeRoles); err != nil {
-				if err != errInvalidAssignee {
-					return nil, nil, err
+	if wanted, errs, ok := parseTeamBoardAssigneeKeys(keys); ok {
+		if errs != nil {
+			for k, v := range errs {
+				fields[k] = v
+			}
+		} else {
+			final, added, _ := teamBoardAssigneeDiff(card.AssigneeIDs, wanted)
+			valid, err := validateTeamBoardAssignees(h.DB, added)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !valid {
+				// The error names the key the client used.
+				key := "assignee_ids"
+				if !keys.has("assignee_ids") {
+					key = "assigned_to"
 				}
-				fields["assigned_to"] = []string{"invalid"}
+				fields[key] = []string{"invalid"}
 			} else {
-				card.AssignedTo = id
+				card.AssigneeIDs = final
+				card.AssignedTo = firstAssignee(final)
 			}
 		}
 	}
@@ -311,7 +325,7 @@ func (h *TeamBoardHandler) setTeamBoardLane(card *models.TeamBoardCard, status s
 func teamBoardSnapshot(card models.TeamBoardCard) models.JSONMap {
 	return models.JSONMap{
 		"title": card.Title, "status": card.Status, "priority": card.Priority,
-		"assigned_to": card.AssignedTo, "due_date": card.DueDate,
+		"assigned_to": card.AssignedTo, "assignee_ids": card.AssigneeIDs, "due_date": card.DueDate,
 		"labels": card.Labels, "checklist": card.Checklist, "recurrence": card.Recurrence,
 	}
 }
@@ -393,7 +407,7 @@ func spawnRecurringTeamBoardCard(tx *gorm.DB, card *models.TeamBoardCard, lanes 
 	due := models.DateOnly(nextTeamBoardDue(card.DueDate.Time(), card.Recurrence, calendar.Today(time.Now())))
 	next := models.TeamBoardCard{
 		Title: card.Title, Description: card.Description, Status: lane, Priority: card.Priority,
-		AssignedTo: card.AssignedTo, DueDate: &due, Labels: append(pq.StringArray{}, card.Labels...),
+		AssignedTo: firstAssignee(card.AssigneeIDs), AssigneeIDs: append([]uint{}, card.AssigneeIDs...), DueDate: &due, Labels: append(pq.StringArray{}, card.Labels...),
 		Checklist: checklist, Recurrence: card.Recurrence,
 		Position: teamBoardLanes.next(tx, lane),
 	}
@@ -407,7 +421,10 @@ func spawnRecurringTeamBoardCard(tx *gorm.DB, card *models.TeamBoardCard, lanes 
 	if err := utils.WriteAuditLog(tx, entityTeamBoardCard, next.ID, "created", nil, after, actorID); err != nil {
 		return err
 	}
-	if err := notifyTeamCardAssigned(tx, next, actorID); err != nil {
+	if err := writeTeamBoardAssignees(tx, next.ID, next.AssigneeIDs, nil); err != nil {
+		return err
+	}
+	if err := notifyTeamCardAssigned(tx, next, next.AssigneeIDs, actorID); err != nil {
 		return err
 	}
 	card.Recurrence = models.TeamBoardRecurrenceNone
@@ -420,6 +437,7 @@ func fillTeamBoardCounts(db *gorm.DB, cards []models.TeamBoardCard) {
 	if len(cards) == 0 {
 		return
 	}
+	fillTeamBoardAssignees(db, cards)
 	ids := make([]uint, len(cards))
 	for i := range cards {
 		ids[i] = cards[i].ID
@@ -467,7 +485,7 @@ func laneClause(col string, keys []string, in bool) (string, []interface{}) {
 
 // List godoc
 // @Summary List Team Board cards
-// @Description Paginated Team Board cards (every authenticated role). Filters: status (a lane key), assigned_to (a user id or "unassigned"; anything else is 422 fields.assigned_to), priority, q (title/description substring, case-insensitive), due=overdue (due_date before today, server-local, card not in a done lane) or due=soon (today up to and including today+3 days, not in a done lane), mine=true (assigned to the caller), label (exact, case-insensitive), done_within_days=N (integer >= 1, else 422: drops cards in a done lane whose completed_at is older than N days; other cards and cards without completed_at are kept; total reflects it). sort: position (default, then id), created_at, updated_at, due_date, title, prefix - for descending. per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.9.
+// @Description Paginated Team Board cards (every authenticated role). Filters: status (a lane key), assigned_to (a user id: cards with that user among their assignees, or "unassigned": cards with no assignees; anything else is 422 fields.assigned_to), priority, q (title/description substring, case-insensitive), due=overdue (due_date before today, server-local, card not in a done lane) or due=soon (today up to and including today+3 days, not in a done lane), mine=true (the caller is among the assignees), label (exact, case-insensitive), done_within_days=N (integer >= 1, else 422: drops cards in a done lane whose completed_at is older than N days; other cards and cards without completed_at are kept; total reflects it). sort: position (default, then id), created_at, updated_at, due_date, title, prefix - for descending. per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.9.
 // @Tags team-board
 // @Security BearerAuth
 // @Produce json
@@ -476,7 +494,7 @@ func laneClause(col string, keys []string, in bool) (string, []interface{}) {
 // @Param priority query string false "low, medium or high"
 // @Param q query string false "Search title/description"
 // @Param due query string false "overdue or soon"
-// @Param mine query bool false "Only cards assigned to the caller"
+// @Param mine query bool false "Only cards the caller is an assignee of"
 // @Param label query string false "Exact label, case-insensitive"
 // @Param done_within_days query int false "Hide done-lane cards completed more than N days ago"
 // @Param sort query string false "position (default), created_at, updated_at, due_date, title; - prefix = descending"
@@ -507,9 +525,9 @@ func (h *TeamBoardHandler) List(c *fiber.Ctx) error {
 	}
 	if v := c.Query("assigned_to"); v != "" {
 		if v == "unassigned" {
-			query = query.Where("assigned_to IS NULL")
+			query = query.Where("NOT EXISTS (SELECT 1 FROM team_board_card_assignees a WHERE a.card_id = team_board_cards.id)")
 		} else if id, err := strconv.ParseUint(v, 10, 64); err == nil {
-			query = query.Where("assigned_to = ?", id)
+			query = query.Where("EXISTS (SELECT 1 FROM team_board_card_assignees a WHERE a.card_id = team_board_cards.id AND a.user_id = ?)", id)
 		} else {
 			return utils.ValidationError(c, "assigned_to must be a user id or unassigned", map[string][]string{"assigned_to": {"invalid"}})
 		}
@@ -529,7 +547,7 @@ func (h *TeamBoardHandler) List(c *fiber.Ctx) error {
 			append([]interface{}{today.Format("2006-01-02"), today.AddDate(0, 0, 3).Format("2006-01-02")}, args...)...)
 	}
 	if c.QueryBool("mine") {
-		query = query.Where("assigned_to = ?", middleware.CurrentUserID(c))
+		query = query.Where("EXISTS (SELECT 1 FROM team_board_card_assignees a WHERE a.card_id = team_board_cards.id AND a.user_id = ?)", middleware.CurrentUserID(c))
 	}
 	if v := strings.TrimSpace(c.Query("label")); v != "" {
 		query = query.Where("EXISTS (SELECT 1 FROM unnest(team_board_cards.labels) AS l WHERE LOWER(l) = LOWER(?))", v)
@@ -579,7 +597,7 @@ func (h *TeamBoardHandler) Get(c *fiber.Ctx) error {
 
 // Create godoc
 // @Summary Create a Team Board card
-// @Description Title is required (trimmed, max 200). status (a lane key) defaults to the first active non-done lane, priority to medium. The card is always appended to the end of its lane (a client position is ignored). assigned_to must be an active user in models.TaskAssigneeRoles and is notified (team_card_assigned) unless it is the caller. due_date is YYYY-MM-DD. labels (max 5, 1..30 chars, unique ignoring case), checklist (max 30 items, text 1..200; ids are assigned to items without one), recurrence (none/daily/weekly/monthly; not none needs due_date). 422 error.fields name each bad field (title required/too_long, status/priority/assigned_to/due_date invalid, labels invalid/too_many/duplicate/too_long, checklist invalid/too_many/too_long, recurrence invalid/due_date_required). Writes a created audit entry. api-system-spec.md §7.9.
+// @Description Title is required (trimmed, max 200). status (a lane key) defaults to the first active non-done lane, priority to medium. The card is always appended to the end of its lane (a client position is ignored). assignee_ids (max 10, unique, each an active user in models.TaskAssigneeRoles) sets the assignees, all equal; every one except the caller is notified (team_card_assigned). The legacy assigned_to (id = [id], null = []) still works when assignee_ids is absent. The card JSON carries assignee_ids (never null, in the order added) and assigned_to (the first of them or null). due_date is YYYY-MM-DD. labels (max 5, 1..30 chars, unique ignoring case), checklist (max 30 items, text 1..200; ids are assigned to items without one), recurrence (none/daily/weekly/monthly; not none needs due_date). 422 error.fields name each bad field (title required/too_long, status/priority/assigned_to/due_date invalid, assignee_ids invalid/too_many/duplicate, labels invalid/too_many/duplicate/too_long, checklist invalid/too_many/too_long, recurrence invalid/due_date_required). Writes a created audit entry. api-system-spec.md §7.9.
 // @Tags team-board
 // @Security BearerAuth
 // @Accept json
@@ -623,7 +641,10 @@ func (h *TeamBoardHandler) Create(c *fiber.Ctx) error {
 		if err := utils.WriteAuditLog(tx, entityTeamBoardCard, card.ID, "created", nil, teamBoardSnapshot(card), actorID); err != nil {
 			return err
 		}
-		return notifyTeamCardAssigned(tx, card, actorID)
+		if err := writeTeamBoardAssignees(tx, card.ID, card.AssigneeIDs, nil); err != nil {
+			return err
+		}
+		return notifyTeamCardAssigned(tx, card, card.AssigneeIDs, actorID)
 	})
 	if err != nil {
 		return utils.Internal(c, "Failed to create team board card")
@@ -633,7 +654,7 @@ func (h *TeamBoardHandler) Create(c *fiber.Ctx) error {
 
 // Patch godoc
 // @Summary Partially update a Team Board card
-// @Description Only the keys the JSON body sends change; an omitted key keeps its value and null clears assigned_to / due_date (title cannot be null or empty: 422). labels and checklist replace the whole list ([] clears). A status change behaves like a dropdown move: the card goes to the end of the new lane and completed_at is set (entering a done lane) or cleared (leaving it); entering a done lane with recurrence not none also creates the next occurrence (see the spec) and reverts this card's recurrence to none. Clearing due_date on a recurring card is 422 fields.recurrence due_date_required. position is ignored here (use /move). Any authenticated role may edit. Writes updated (changed field names only), moved and reassigned audit entries; a new assignee other than the caller is notified. api-system-spec.md §7.9.
+// @Description Only the keys the JSON body sends change; an omitted key keeps its value and null clears due_date, assignee_ids: [] (or legacy assigned_to: null) clears the assignees, an omitted assignee key keeps them (title cannot be null or empty: 422). labels and checklist replace the whole list ([] clears). A status change behaves like a dropdown move: the card goes to the end of the new lane and completed_at is set (entering a done lane) or cleared (leaving it); entering a done lane with recurrence not none also creates the next occurrence (see the spec) and reverts this card's recurrence to none. Clearing due_date on a recurring card is 422 fields.recurrence due_date_required. position is ignored here (use /move). Any authenticated role may edit. Writes updated (changed field names only), moved and one reassigned audit entry per assignee change ({added, removed} user ids); users newly added other than the caller are notified, nobody is re-notified for staying. api-system-spec.md §7.9.
 // @Tags team-board
 // @Security BearerAuth
 // @Accept json
@@ -654,6 +675,9 @@ func (h *TeamBoardHandler) Patch(c *fiber.Ctx) error {
 	if !ok || keys == nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
+	one := []models.TeamBoardCard{card}
+	fillTeamBoardAssignees(h.DB, one)
+	card = one[0]
 	before := card
 	actorID := middleware.CurrentUserID(c)
 	lanes := loadTeamBoardLanes(h.DB)
@@ -671,6 +695,7 @@ func (h *TeamBoardHandler) Patch(c *fiber.Ctx) error {
 		enteredDone = h.setTeamBoardLane(&card, *newStatus, nil, lanes)
 	}
 	changed := teamBoardChangedFields(before, card)
+	_, added, removed := teamBoardAssigneeDiff(before.AssigneeIDs, card.AssigneeIDs)
 
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		card.UpdatedBy = &actorID
@@ -690,11 +715,16 @@ func (h *TeamBoardHandler) Patch(c *fiber.Ctx) error {
 				return err
 			}
 		}
-		if err := auditOwnerChange(tx, entityTeamBoardCard, card.ID, before.AssignedTo, card.AssignedTo, actorID); err != nil {
-			return err
-		}
-		if !sameAssignee(before.AssignedTo, card.AssignedTo) {
-			if err := notifyTeamCardAssigned(tx, card, actorID); err != nil {
+		if len(added)+len(removed) > 0 {
+			if err := writeTeamBoardAssignees(tx, card.ID, added, removed); err != nil {
+				return err
+			}
+			if err := utils.WriteAuditLog(tx, entityTeamBoardCard, card.ID, "reassigned",
+				models.JSONMap{"assignee_ids": before.AssigneeIDs},
+				models.JSONMap{"assignee_ids": card.AssigneeIDs, "added": added, "removed": removed}, actorID); err != nil {
+				return err
+			}
+			if err := notifyTeamCardAssigned(tx, card, added, actorID); err != nil {
 				return err
 			}
 		}
@@ -728,6 +758,7 @@ func (h *TeamBoardHandler) Move(c *fiber.Ctx) error {
 	if err := utils.FindByID(c, h.DB, &card, "Card not found"); err != nil {
 		return nil
 	}
+	fillTeamBoardAssigneesOne(h.DB, &card)
 	var form teamBoardMoveForm
 	if err := c.BodyParser(&form); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
@@ -793,6 +824,7 @@ func (h *TeamBoardHandler) Delete(c *fiber.Ctx) error {
 	if err := utils.FindByID(c, h.DB, &card, "Card not found"); err != nil {
 		return nil
 	}
+	fillTeamBoardAssigneesOne(h.DB, &card)
 	actorID := middleware.CurrentUserID(c)
 	isCreator := card.CreatedBy != nil && *card.CreatedBy == actorID
 	if !isCreator && !middleware.IsManager(c) {
