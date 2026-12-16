@@ -69,6 +69,8 @@ var attachmentParents = map[models.AttachmentRelatedType]attachmentParent{
 	models.AttachmentRelatedLead:     {load: assignedOwner[models.Lead]},
 	models.AttachmentRelatedCompany:  {load: unowned[models.Company]},
 	models.AttachmentRelatedProject:  {load: unowned[models.Project]},
+	// A Team Board card: any role reads and (like editing the card) writes.
+	models.AttachmentRelatedTeamCard: {load: unowned[models.TeamBoardCard]},
 }
 
 // attachmentParentAccess checks the record an attachment hangs off exists
@@ -99,7 +101,7 @@ func respondAttachmentParentErr(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, errUnknownRelatedType):
 		return utils.ValidationError(c, "related_type is not a supported record type", map[string][]string{
-			"related_type": {"must be one of lead, deal, company, project, quote, prospect"},
+			"related_type": {"must be one of lead, deal, company, project, quote, prospect, team_card"},
 		})
 	case errors.Is(err, errForbidden):
 		return utils.Forbidden(c, "Not authorized to access this record's attachments")
@@ -123,11 +125,11 @@ func isHTTPURL(raw string) bool {
 
 // List godoc
 // @Summary List attachments for a record
-// @Description Returns one record's attachments. related_type and related_id are both required, and the caller must be able to read that record (deal/quote/prospect: Admin/Sales Rep/Sales Manager/Marketing; lead/company/project: any authenticated role). Optional category filter.
+// @Description Returns one record's attachments. related_type and related_id are both required, and the caller must be able to read that record (deal/quote/prospect: Admin/Sales Rep/Sales Manager/Marketing; lead/company/project/team_card: any authenticated role). Optional category filter.
 // @Tags attachments
 // @Security BearerAuth
 // @Produce json
-// @Param related_type query string true "lead, deal, company, project, quote, or prospect"
+// @Param related_type query string true "lead, deal, company, project, quote, prospect, or team_card"
 // @Param related_id query int true "Related record ID"
 // @Param category query string false "Filter by category"
 // @Success 200 {object} map[string]interface{} "Paginated attachment list (data, page, per_page, total)"
@@ -187,14 +189,15 @@ const maxAttachmentCaptionLen = 255
 func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
 
-	// Operation attaches only to Projects (evidence, handover documents).
+	// Operation attaches only to Projects (evidence, handover documents) and
+	// Team Board cards.
 	if middleware.CurrentRole(c) == models.RoleOperation {
 		var target struct {
 			RelatedType models.AttachmentRelatedType `json:"related_type" form:"related_type"`
 		}
 		_ = c.BodyParser(&target)
-		if target.RelatedType != models.AttachmentRelatedProject {
-			return utils.Forbidden(c, "Operation may only attach files to a Project")
+		if target.RelatedType != models.AttachmentRelatedProject && target.RelatedType != models.AttachmentRelatedTeamCard {
+			return utils.Forbidden(c, "Operation may only attach files to a Project or a Team Board card")
 		}
 	}
 

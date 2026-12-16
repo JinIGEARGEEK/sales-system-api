@@ -623,16 +623,25 @@
     "max_name": 200
   },
   "team_board": {
-    "statuses": [
-      "todo",
-      "in_progress",
-      "review",
-      "done"
-    ],
     "priorities": [
       "low",
       "medium",
       "high"
-    ]
+    ],
+    "recurrences": [
+      "none",
+      "daily",
+      "weekly",
+      "monthly"
+    ],
+    "limits": {
+      "max_labels": 5,
+      "max_label_length": 30,
+      "max_checklist_items": 30,
+      "max_checklist_text_length": 200,
+      "max_comment_length": 4000,
+      "max_lane_name_length": 40,
+      "max_lane_description_length": 120
+    }
   }
 }

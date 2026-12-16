@@ -48,6 +48,9 @@ const TestPassword = "password123!"
 // in FK-safe order doesn't matter because of CASCADE, but kept aligned for clarity.
 var tables = []string{
 	"team_board_cards",
+	"team_board_comments",
+	// Reseeded by TruncateAll, so a test's lane edits never leak.
+	"team_board_lanes",
 	"api_keys",
 	// Scoped by api_key_id, whose identity restarts with api_keys — a
 	// leftover row would collide with a later test's reused key ID.
@@ -301,6 +304,9 @@ func seedPipelineConfig(db *gorm.DB) {
 func TruncateAll(db *gorm.DB) error {
 	stmt := fmt.Sprintf("TRUNCATE TABLE %s RESTART IDENTITY CASCADE", strings.Join(tables, ", "))
 	if err := db.Exec(stmt).Error; err != nil {
+		return err
+	}
+	if err := database.SeedTeamBoardLanes(db); err != nil {
 		return err
 	}
 	// RESTART IDENTITY means the next test's users can be assigned the exact

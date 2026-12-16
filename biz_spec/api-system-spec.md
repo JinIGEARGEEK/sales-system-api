@@ -962,40 +962,88 @@ Not on the Open API (`/open`): notifications belong to a person, not an integrat
 
 
 **Marketing consent from the CRM (added 2026-12-04).** Staff routes `PUT /leads/:id/consent`, `PUT /prospects/:id/consent` and `PUT /contacts/:id/consent` use the same handler as the Open API's `/open/.../consent` (body `{ marketing_consent: boolean, source? }`; sets `consent_updated_at`, `consent_source`, and `unsubscribed_at` on an opt-out). Gated like each resource's other writes, with no ownership rule, so whoever hears "stop messaging me" can record it. Every change, staff or Open API, now writes a `consent_updated` audit-log entry (before/after `marketing_consent`) for a PDPA trail.
-### 7.9 Team Board — added 2026-12-16
+### 7.9 Team Board — added 2026-12-16, extended (v2) 2026-12-16
 
 A standalone Kanban of team work cards, **not** linked to any Prospect/Lead/Deal/Company/Contact (Tasks always carry `related_type`/`related_id`; these don't). Every internal team uses it, Operation included: all five roles read and write every card (no ownership rule), except delete.
 
 ```ts
-type TeamBoardStatus = 'todo' | 'in_progress' | 'review' | 'done'   // fixed lanes, in board order
 type TeamBoardPriority = 'low' | 'medium' | 'high'
+type TeamBoardRecurrence = 'none' | 'daily' | 'weekly' | 'monthly'
+
+interface TeamBoardLane {
+  id: number
+  key: string                  // immutable, unique (varchar 32): a slug of the name at creation, else lane_<id>
+  name: string                 // 1..40
+  description: string          // 0..120
+  color: string                // '#RRGGBB', default '#5B5FE9'
+  sort_order: number
+  is_done: boolean             // entering it sets completed_at (and triggers recurrence)
+  is_active: boolean
+  card_count?: number          // live cards in the lane (lane lists)
+  created_at: string
+  updated_at: string
+}
 
 interface TeamBoardCard {
   id: number
   title: string                // required, trimmed, max 200
   description: string          // '' when none
-  status: TeamBoardStatus      // the lane, default 'todo'
+  status: string               // a lane key; default: the first active non-done lane
   priority: TeamBoardPriority  // default 'medium'
   assigned_to: number | null   // active user in models.TaskAssigneeRoles (every role), else 422 fields.assigned_to
   due_date: string | null      // 'YYYY-MM-DD' (date-only), 422 fields.due_date ["invalid"]
   position: number             // order within its status lane only, same scheme as Deal.position (§7.1)
-  completed_at: string | null  // set when the card enters 'done', cleared when it leaves
+  completed_at: string | null  // set when the card enters a done lane, cleared when it leaves
+  labels: string[]             // [] when none; max 5, each 1..30 chars, unique ignoring case
+  checklist: { id: string; text: string; done: boolean }[]   // [] when none; max 30 items, text 1..200
+  recurrence: TeamBoardRecurrence  // default 'none'; not 'none' needs due_date
+  comment_count: number
+  attachment_count: number
   created_by: number
   updated_by?: number          // omitted until someone edits the card
   created_at: string
   updated_at: string
 }
+
+interface TeamBoardComment {
+  id: number; card_id: number; body: string; author_id: number
+  mentioned_user_ids: number[]; created_at: string; updated_at: string
+}
+
+interface TeamBoardHistoryItem {
+  id: number
+  action: 'created' | 'updated' | 'moved' | 'reassigned' | 'deleted' | 'restored'
+  user_id: number | null; user_name: string
+  details: { from: string; to: string }                 // moved (lane keys)
+         | { from: number | null; to: number | null }   // reassigned (user ids)
+         | { fields: string[] }                         // updated (names only, never values)
+         | null
+  created_at: string
+}
 ```
 
 | Method | Path | Status | Description |
 |---|---|---|---|
-| `GET` | `/team-board/cards` | 🟢 | Paginated envelope (`data`, `total`, `page`, `per_page`, `total_page`, `next`, `prev`). Filters: `status`, `priority`, `assigned_to` (user id or `unassigned`, else 422), `q` (case-insensitive literal substring of title/description), `due=overdue` (`due_date` before today in server-local time and status not `done`), `mine=true` (assigned to the caller). `sort`: `position` (default, ties by id), `created_at`, `updated_at`, `due_date`, `title`; `-` prefix descends. `per_page` up to **500** (default 20; larger falls back to 20). There is no `assignee_name`: resolve names from the team members store, as for Tasks. |
-| `POST` | `/team-board/cards` | 🟢 | Body `{ title, description?, status?, priority?, assigned_to?, due_date? }`. Always appended to the end of its lane (a client `position` is ignored). `201 { data: card }`. 422 `error.fields`: `title` `required`/`too_long`, `status`/`priority`/`assigned_to`/`due_date` `invalid`. Audit `team_board_card`/`created`. |
-| `PATCH` | `/team-board/cards/:id` | 🟢 | True partial update: only the keys sent change; `null` clears `assigned_to`/`due_date`; `title` null or blank is 422. A `status` change behaves like a dropdown move (end of the new lane, `completed_at` set/cleared); `position` is ignored here. `assigned_to` is re-validated only when it changes. Audit `updated`, plus `moved` on a lane change and `reassigned` on an owner change. |
-| `PATCH` | `/team-board/cards/:id/move` | 🟢 | Body `{ status, position? }`, exactly like `PATCH /deals/:id/stage`'s lane/position handling: `status` required and valid (422 otherwise), `position` bounded by 1e9 (422 `out_of_range`); no position + lane change = append, no position + same lane = unchanged. A drop within 1e-6 of a neighbour renumbers the lane 1..n in the same transaction and sets `X-Lane-Rebalanced: true`. `completed_at` follows the lane. Audit `moved` when the lane changed. |
-| `DELETE` | `/team-board/cards/:id` | 🟢 | Soft delete (204). Only the card's creator, an Admin or a Sales Manager; anyone else is `403`. Audit `deleted`. Not listed in any Trash view yet. |
+| `GET` | `/team-board/cards` | 🟢 | Paginated envelope (`data`, `total`, `page`, `per_page`, `total_page`, `next`, `prev`). Filters: `status` (a lane key), `priority`, `assigned_to` (user id or `unassigned`, else 422), `q` (case-insensitive literal substring of title/description), `due=overdue` (`due_date` before today in server-local time, card not in a done lane), `due=soon` (today through today+3 days inclusive, not in a done lane), `mine=true`, `label` (exact, case-insensitive), `done_within_days=N` (integer >= 1, else 422 `fields.done_within_days`: hides done-lane cards whose `completed_at` is more than N days old; other cards, and done-lane cards without a `completed_at`, stay; `total` follows). `sort`: `position` (default, ties by id), `created_at`, `updated_at`, `due_date`, `title`; `-` prefix descends. `per_page` up to **500** (default 20; larger falls back to 20). No `assignee_name`: resolve names from the team members store, as for Tasks. |
+| `GET` | `/team-board/cards/:id` | 🟢 | One card. |
+| `POST` | `/team-board/cards` | 🟢 | Body `{ title, description?, status?, priority?, assigned_to?, due_date?, labels?, checklist?, recurrence? }`. Always appended to the end of its lane (a client `position` is ignored). `201 { data: card }`. 422 `error.fields`: `title` `required`/`too_long`, `status`/`priority`/`assigned_to`/`due_date` `invalid` (`status` must be an active lane), `labels` `invalid`/`too_many`/`duplicate`/`too_long`, `checklist` `invalid`/`too_many`/`too_long`, `recurrence` `invalid`/`due_date_required`. Checklist items sent without an `id` get one; sent ids are kept. Audit `team_board_card`/`created`. A card assigned to someone other than the creator notifies them. |
+| `PATCH` | `/team-board/cards/:id` | 🟢 | True partial update: only the keys sent change; `null` clears `assigned_to`/`due_date`; `title` null or blank is 422; `labels`/`checklist` replace the whole list (`[]` clears); clearing `due_date` on a recurring card is 422 `recurrence` `due_date_required`. A `status` change behaves like a dropdown move (end of the new lane, `completed_at` set/cleared); `position` is ignored here. `assigned_to` is re-validated only when it changes. Audit `updated` (only when title/description/priority/due_date/labels/checklist/recurrence changed; `after.changed` lists the names), plus `moved` on a lane change and `reassigned` on an owner change. A new assignee other than the caller is notified. |
+| `PATCH` | `/team-board/cards/:id/move` | 🟢 | Body `{ status, position? }`, exactly like `PATCH /deals/:id/stage`'s lane/position handling: `status` required and an active lane (422 otherwise), `position` bounded by 1e9 (422 `out_of_range`); no position + lane change = append, no position + same lane = unchanged. A drop within 1e-6 of a neighbour renumbers the lane 1..n in the same transaction and sets `X-Lane-Rebalanced: true`. `completed_at` follows the lane. Audit `moved` when the lane changed. |
+| `DELETE` | `/team-board/cards/:id` | 🟢 | Soft delete (204). Only the card's creator, an Admin or a Sales Manager; anyone else is `403`. Audit `deleted`. |
+| `GET` | `/team-board/cards/trash` | 🟢 | Admin/Sales Manager. Soft-deleted cards, newest deleted first, `search` matches the title (entity key `team_card`). |
+| `POST` | `/team-board/cards/:id/restore` | 🟢 | Admin/Sales Manager. Restores the card in its lane and position; when the lane no longer exists or is inactive it goes to the end of the default lane with `completed_at` cleared. Audit `restored`. |
+| `GET` | `/team-board/lanes` | 🟢 | `{ data: TeamBoardLane[] }`, active lanes by `sort_order`, every role. Admin only: `?include_inactive=true`. |
+| `GET` | `/team-board/labels` | 🟢 | `{ data: string[] }`: distinct labels in use on non-deleted cards, sorted. |
+| `GET`/`POST` | `/team-board/cards/:id/comments` | 🟢 | List oldest first (paginated envelope, `per_page` up to 200). `POST { body (required, trimmed, max 4000), mentioned_user_ids? }` is `201`; `@First Last` mentions are resolved as for Activity notes (§7.6: an id counts only while its user is active, is not the author and is still `@named` in the text) and each is notified. 404 for a missing/deleted card. |
+| `PUT`/`DELETE` | `/team-board/comments/:id` | 🟢 | Edit: the author only (`403` otherwise); only users the comment did not already mention are notified. Delete (soft): the author, Admin or Sales Manager. |
+| `GET` | `/team-board/cards/:id/history` | 🟢 | Paginated envelope, newest first, from the card's `team_board_card` audit entries (`TeamBoardHistoryItem`). Any role; a deleted card is readable by Admin/Sales Manager only (404 for others). |
+| `GET`/`POST`/`PUT`/`PATCH`/`DELETE` | `/admin/team-board-lanes[/:id]` | 🟢 | Lane CRUD like `/admin/lead-stages`: `GET` every role (all lanes + `card_count`), writes Admin only. `POST { name, description?, color?, is_done?, is_active?, sort_order? }` (default sort: after the last lane), `PUT`/`PATCH /:id` (same fields, omitted optional keys are kept; `key` never changes), `DELETE` removes an empty lane. 422 `fields.name` `required`/`too_long`, `description` `too_long`, `color` `invalid`. 409 codes: `LANE_NOT_EMPTY` (deleting or deactivating a lane that still holds cards), `LAST_DONE_LANE` / `LAST_OPEN_LANE` (the change would leave no active done lane / no active non-done lane). Changing `is_done` on a lane with cards does not touch their `completed_at`. |
 
-No notification is created when a card is assigned: the in-app `Notification` model only references a Task or an Activity, so a Team Board alert needs a new kind first.
+**Attachments.** `team_card` is a `related_type` of `/attachments` (any role reads, any role that can edit cards uploads, Operation included; deleting follows the usual uploader rule). Tasks and Activities do not accept it as a record type.
+
+**Recurrence.** When a card with `recurrence != none` enters a done lane (by `PATCH` status or `/move`) the same transaction creates the next card: same title/description/priority/labels/assignee/recurrence, checklist copied with every `done` reset, default lane (end of it), the original's `created_by`, `due_date` advanced one period (monthly clamps to the month end) and then further while before today; audited `created` with a "Recurred from card #N" note. The original's `recurrence` becomes `none`, so reopening and finishing it never spawns twice. A card created directly in a done lane does not recur. The response is still the moved card.
+
+**Notifications (§7.8).** `team_card_assigned` (assigned to you on create or by someone else's reassign, or a recurring card created for you) and `team_card_mention` (@mentioned in a comment). `GET /notifications` rows carry `related_type: "team_card"`, `related_id` (card id), `related_name` (card title) and `team_card_id`; a deleted card hides them. The actor is never notified of their own action.
 
 ---
 

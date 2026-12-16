@@ -30,6 +30,10 @@ const (
 	// converts to a Lead — carried over to the Lead by ProspectHandler.Convert,
 	// same as AttachmentRelatedLead is carried to a Deal.
 	AttachmentRelatedProspect AttachmentRelatedType = "prospect"
+	// AttachmentRelatedTeamCard backs a Team Board card's attachments. Only
+	// attachments know it: Tasks/Activities (ActivityRelatedType) still
+	// reject it.
+	AttachmentRelatedTeamCard AttachmentRelatedType = "team_card"
 )
 
 // Attachment — api-system-spec.md §8.6. Exactly one of FileURL/ExternalURL is

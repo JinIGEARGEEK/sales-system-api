@@ -153,7 +153,9 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.Product{},
 		&models.CustomerProduct{},
 		&models.Project{},
+		&models.TeamBoardLane{},
 		&models.TeamBoardCard{},
+		&models.TeamBoardComment{},
 		&models.AuditLogEntry{},
 		&models.Attachment{},
 		&models.PipelineStage{},
@@ -222,6 +224,14 @@ func AutoMigrate(db *gorm.DB) error {
 			return fmt.Errorf("widen %s.status: %w", table, err)
 		}
 	}
+	// Team Board card statuses are lane keys (up to 32 characters; were
+	// varchar(16) when the lanes were fixed).
+	if err := db.Exec("ALTER TABLE team_board_cards ALTER COLUMN status TYPE varchar(32)").Error; err != nil {
+		return fmt.Errorf("widen team_board_cards.status: %w", err)
+	}
+	if err := SeedTeamBoardLanes(db); err != nil {
+		return err
+	}
 	if err := backfillCompanyDomains(db); err != nil {
 		return err
 	}
@@ -286,6 +296,25 @@ func AutoMigrate(db *gorm.DB) error {
 	}
 	if err := BackfillDealValueQuotes(db); err != nil {
 		return err
+	}
+	return nil
+}
+
+// SeedTeamBoardLanes creates the four default Team Board lanes when the
+// table is empty, so existing cards (whose statuses are those lanes' keys)
+// keep working. Idempotent: once any lane exists nothing is touched, so a
+// lane an Admin deleted is not brought back.
+func SeedTeamBoardLanes(db *gorm.DB) error {
+	var n int64
+	if err := db.Model(&models.TeamBoardLane{}).Count(&n).Error; err != nil {
+		return fmt.Errorf("count team board lanes: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	lanes := append([]models.TeamBoardLane{}, models.DefaultTeamBoardLanes...)
+	if err := db.Create(&lanes).Error; err != nil {
+		return fmt.Errorf("seed team board lanes: %w", err)
 	}
 	return nil
 }

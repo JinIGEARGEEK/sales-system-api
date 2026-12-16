@@ -65,6 +65,8 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	paymentInstallmentH := handlers.NewPaymentInstallmentHandler(db)
 	taskH := handlers.NewTaskHandler(db)
 	teamBoardH := handlers.NewTeamBoardHandler(db)
+	teamBoardLaneH := handlers.NewTeamBoardLaneHandler(db)
+	teamBoardCommentH := handlers.NewTeamBoardCommentHandler(db)
 	campaignH := handlers.NewCampaignHandler(db)
 	adCampaignH := handlers.NewAdCampaignHandler(db)
 	contractH := handlers.NewContractHandler(db, storage)
@@ -645,10 +647,21 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	// Team Board — standalone team Kanban, open to every authenticated role
 	// (delete is creator/manager, checked in the handler).
+	authed.Get("/team-board/lanes", teamBoardLaneH.ListActive)
+	authed.Get("/team-board/labels", teamBoardH.Labels)
+	authed.Put("/team-board/comments/:id", teamBoardCommentH.Update)
+	authed.Delete("/team-board/comments/:id", teamBoardCommentH.Delete)
 	teamBoard := authed.Group("/team-board/cards")
 	teamBoard.Get("/", teamBoardH.List)
 	teamBoard.Post("/", teamBoardH.Create)
+	// Static routes before "/:id" so "trash" isn't captured as an id.
+	teamBoard.Get("/trash", managerRoles, teamBoardH.Trash)
+	teamBoard.Get("/:id", teamBoardH.Get)
 	teamBoard.Patch("/:id/move", teamBoardH.Move)
+	teamBoard.Get("/:id/comments", teamBoardCommentH.List)
+	teamBoard.Post("/:id/comments", teamBoardCommentH.Create)
+	teamBoard.Get("/:id/history", teamBoardH.History)
+	teamBoard.Post("/:id/restore", managerRoles, teamBoardH.Restore)
 	teamBoard.Patch("/:id", teamBoardH.Patch)
 	teamBoard.Delete("/:id", teamBoardH.Delete)
 
@@ -786,6 +799,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadStages.Post("/", leadStageH.Create)
 	leadStages.Patch("/:id", leadStageH.Update)
 	leadStages.Delete("/:id", leadStageH.Delete)
+
+	// Team Board lanes — Admin-configurable like the Lead statuses; GET
+	// /team-board/lanes (every role) is the board's own list.
+	authed.Get("/admin/team-board-lanes", teamBoardLaneH.List)
+	teamBoardLanes := authed.Group("/admin/team-board-lanes", adminOnly)
+	teamBoardLanes.Post("/", teamBoardLaneH.Create)
+	teamBoardLanes.Put("/:id", teamBoardLaneH.Update)
+	teamBoardLanes.Patch("/:id", teamBoardLaneH.Update)
+	teamBoardLanes.Delete("/:id", teamBoardLaneH.Delete)
 
 	// Company industry / size / revenue size.
 	authed.Get("/admin/industries", industryOptionH.List)

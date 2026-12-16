@@ -40,14 +40,27 @@ type Rules struct {
 	LeadDisqualifyReasons []models.LeadDisqualifyReason `json:"lead_disqualify_reasons"`
 	// Outcomes: the Deal Outcome Factors code lists (models/outcome.go).
 	Outcomes Outcomes `json:"outcomes"`
-	// TeamBoard: the Team Board lanes (board order) and card priorities.
+	// TeamBoard: card priorities, recurrences and limits (lanes are
+	// configurable: GET /team-board/lanes).
 	TeamBoard TeamBoard `json:"team_board"`
 }
 
 // TeamBoard is the Team Board's fixed vocabulary (models/team_board.go).
 type TeamBoard struct {
-	Statuses   []models.TeamBoardStatus   `json:"statuses"`
-	Priorities []models.TeamBoardPriority `json:"priorities"`
+	Priorities  []models.TeamBoardPriority   `json:"priorities"`
+	Recurrences []models.TeamBoardRecurrence `json:"recurrences"`
+	Limits      TeamBoardLimits              `json:"limits"`
+}
+
+// TeamBoardLimits are the card/lane/comment size limits.
+type TeamBoardLimits struct {
+	MaxLabels         int `json:"max_labels"`
+	MaxLabelLength    int `json:"max_label_length"`
+	MaxChecklistItems int `json:"max_checklist_items"`
+	MaxChecklistText  int `json:"max_checklist_text_length"`
+	MaxCommentLength  int `json:"max_comment_length"`
+	MaxLaneName       int `json:"max_lane_name_length"`
+	MaxLaneDesc       int `json:"max_lane_description_length"`
 }
 
 // Outcomes is the closure-review vocabulary, every list in display order.
@@ -202,8 +215,14 @@ func Build() Rules {
 		LeadDisqualifyReasons: append([]models.LeadDisqualifyReason{}, models.ValidLeadDisqualifyReasons...),
 		Outcomes:              outcomeRules(),
 		TeamBoard: TeamBoard{
-			Statuses:   append([]models.TeamBoardStatus{}, models.ValidTeamBoardStatuses...),
-			Priorities: append([]models.TeamBoardPriority{}, models.ValidTeamBoardPriorities...),
+			Priorities:  append([]models.TeamBoardPriority{}, models.ValidTeamBoardPriorities...),
+			Recurrences: append([]models.TeamBoardRecurrence{}, models.ValidTeamBoardRecurrences...),
+			Limits: TeamBoardLimits{
+				MaxLabels: models.TeamBoardMaxLabels, MaxLabelLength: models.TeamBoardMaxLabelLen,
+				MaxChecklistItems: models.TeamBoardMaxChecklistItems, MaxChecklistText: models.TeamBoardMaxChecklistText,
+				MaxCommentLength: models.TeamBoardMaxCommentLen,
+				MaxLaneName:      models.TeamBoardMaxLaneName, MaxLaneDesc: models.TeamBoardMaxLaneDesc,
+			},
 		},
 	}
 }
