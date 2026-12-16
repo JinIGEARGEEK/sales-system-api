@@ -47,6 +47,7 @@ const TestPassword = "password123!"
 // tables lists every table AutoMigrate creates (internal/database/database.go),
 // in FK-safe order doesn't matter because of CASCADE, but kept aligned for clarity.
 var tables = []string{
+	"team_board_cards",
 	"api_keys",
 	// Scoped by api_key_id, whose identity restarts with api_keys — a
 	// leftover row would collide with a later test's reused key ID.

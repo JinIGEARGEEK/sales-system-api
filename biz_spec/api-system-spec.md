@@ -779,7 +779,7 @@ interface Payment {
   document_number: string | null    // FlowAccount receipt/tax-invoice number, max 64, unique among non-deleted payments
   installment_id: number | null     // a PaymentInstallment of the same Deal, settled first
   created_by: number | null
-  updated_by: number | null
+  updated_by?: number          // omitted until someone edits the card
   deleted_by: number | null
 }
 ```
@@ -962,6 +962,41 @@ Not on the Open API (`/open`): notifications belong to a person, not an integrat
 
 
 **Marketing consent from the CRM (added 2026-12-04).** Staff routes `PUT /leads/:id/consent`, `PUT /prospects/:id/consent` and `PUT /contacts/:id/consent` use the same handler as the Open API's `/open/.../consent` (body `{ marketing_consent: boolean, source? }`; sets `consent_updated_at`, `consent_source`, and `unsubscribed_at` on an opt-out). Gated like each resource's other writes, with no ownership rule, so whoever hears "stop messaging me" can record it. Every change, staff or Open API, now writes a `consent_updated` audit-log entry (before/after `marketing_consent`) for a PDPA trail.
+### 7.9 Team Board — added 2026-12-16
+
+A standalone Kanban of team work cards, **not** linked to any Prospect/Lead/Deal/Company/Contact (Tasks always carry `related_type`/`related_id`; these don't). Every internal team uses it, Operation included: all five roles read and write every card (no ownership rule), except delete.
+
+```ts
+type TeamBoardStatus = 'todo' | 'in_progress' | 'review' | 'done'   // fixed lanes, in board order
+type TeamBoardPriority = 'low' | 'medium' | 'high'
+
+interface TeamBoardCard {
+  id: number
+  title: string                // required, trimmed, max 200
+  description: string          // '' when none
+  status: TeamBoardStatus      // the lane, default 'todo'
+  priority: TeamBoardPriority  // default 'medium'
+  assigned_to: number | null   // active user in models.TaskAssigneeRoles (every role), else 422 fields.assigned_to
+  due_date: string | null      // 'YYYY-MM-DD' (date-only), 422 fields.due_date ["invalid"]
+  position: number             // order within its status lane only, same scheme as Deal.position (§7.1)
+  completed_at: string | null  // set when the card enters 'done', cleared when it leaves
+  created_by: number
+  updated_by?: number          // omitted until someone edits the card
+  created_at: string
+  updated_at: string
+}
+```
+
+| Method | Path | Status | Description |
+|---|---|---|---|
+| `GET` | `/team-board/cards` | 🟢 | Paginated envelope (`data`, `total`, `page`, `per_page`, `total_page`, `next`, `prev`). Filters: `status`, `priority`, `assigned_to` (user id or `unassigned`, else 422), `q` (case-insensitive literal substring of title/description), `due=overdue` (`due_date` before today in server-local time and status not `done`), `mine=true` (assigned to the caller). `sort`: `position` (default, ties by id), `created_at`, `updated_at`, `due_date`, `title`; `-` prefix descends. `per_page` up to **500** (default 20; larger falls back to 20). There is no `assignee_name`: resolve names from the team members store, as for Tasks. |
+| `POST` | `/team-board/cards` | 🟢 | Body `{ title, description?, status?, priority?, assigned_to?, due_date? }`. Always appended to the end of its lane (a client `position` is ignored). `201 { data: card }`. 422 `error.fields`: `title` `required`/`too_long`, `status`/`priority`/`assigned_to`/`due_date` `invalid`. Audit `team_board_card`/`created`. |
+| `PATCH` | `/team-board/cards/:id` | 🟢 | True partial update: only the keys sent change; `null` clears `assigned_to`/`due_date`; `title` null or blank is 422. A `status` change behaves like a dropdown move (end of the new lane, `completed_at` set/cleared); `position` is ignored here. `assigned_to` is re-validated only when it changes. Audit `updated`, plus `moved` on a lane change and `reassigned` on an owner change. |
+| `PATCH` | `/team-board/cards/:id/move` | 🟢 | Body `{ status, position? }`, exactly like `PATCH /deals/:id/stage`'s lane/position handling: `status` required and valid (422 otherwise), `position` bounded by 1e9 (422 `out_of_range`); no position + lane change = append, no position + same lane = unchanged. A drop within 1e-6 of a neighbour renumbers the lane 1..n in the same transaction and sets `X-Lane-Rebalanced: true`. `completed_at` follows the lane. Audit `moved` when the lane changed. |
+| `DELETE` | `/team-board/cards/:id` | 🟢 | Soft delete (204). Only the card's creator, an Admin or a Sales Manager; anyone else is `403`. Audit `deleted`. Not listed in any Trash view yet. |
+
+No notification is created when a card is assigned: the in-app `Notification` model only references a Task or an Activity, so a Team Board alert needs a new kind first.
+
 ---
 
 ## 8. Planned entities
@@ -1186,7 +1221,7 @@ interface SalesTarget {
   created_at: string
   updated_at: string
   created_by: number | null
-  updated_by: number | null
+  updated_by?: number          // omitted until someone edits the card
 }
 ```
 

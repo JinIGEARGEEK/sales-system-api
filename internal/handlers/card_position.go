@@ -39,9 +39,10 @@ type cardLanes struct {
 }
 
 var (
-	dealLanes     = cardLanes{table: "deals", laneCol: "stage"}
-	leadLanes     = cardLanes{table: "leads", laneCol: "status"}
-	prospectLanes = cardLanes{table: "prospects", laneCol: "status"}
+	dealLanes      = cardLanes{table: "deals", laneCol: "stage"}
+	leadLanes      = cardLanes{table: "leads", laneCol: "status"}
+	prospectLanes  = cardLanes{table: "prospects", laneCol: "status"}
+	teamBoardLanes = cardLanes{table: "team_board_cards", laneCol: "status"}
 )
 
 // next returns the position that appends a card to the end of lane:

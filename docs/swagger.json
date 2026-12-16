@@ -16375,6 +16375,319 @@
                 }
             }
         },
+        "/team-board/cards": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Paginated Team Board cards (every authenticated role). Filters: status (a lane), assigned_to (a user id or \"unassigned\"; anything else is 422 fields.assigned_to), priority, q (title/description substring, case-insensitive), due=overdue (due_date before today, server-local, and not in done), mine=true (assigned to the caller). sort: position (default, then id), created_at, updated_at, due_date, title, prefix - for descending. per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.9.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-board"
+                ],
+                "summary": "List Team Board cards",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Lane: todo, in_progress, review or done",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User id, or unassigned",
+                        "name": "assigned_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "low, medium or high",
+                        "name": "priority",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search title/description",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "overdue",
+                        "name": "due",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only cards assigned to the caller",
+                        "name": "mine",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "position (default), created_at, updated_at, due_date, title; - prefix = descending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 500 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope: data (cards), total, page, per_page, total_page",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "assigned_to is neither a number nor unassigned",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Title is required (trimmed, max 200). status defaults to todo, priority to medium. The card is always appended to the end of its lane (a client position is ignored). assigned_to must be an active user in models.TaskAssigneeRoles. due_date is YYYY-MM-DD. 422 error.fields name each bad field (title required/too_long, status/priority/assigned_to/due_date invalid). Writes a created audit entry. api-system-spec.md §7.9.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-board"
+                ],
+                "summary": "Create a Team Board card",
+                "parameters": [
+                    {
+                        "description": "Card",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.teamBoardCardForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard"
+                        }
+                    },
+                    "400": {
+                        "description": "Body is not a JSON object",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/team-board/cards/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Soft-delete (AuditedModel), written to the audit log (action deleted). Only the card's creator, an Admin or a Sales Manager may delete; anyone else is 403. api-system-spec.md §7.9.",
+                "tags": [
+                    "team-board"
+                ],
+                "summary": "Delete a Team Board card (creator or Admin/Sales Manager)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Not the creator or a manager",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Card not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys the JSON body sends change; an omitted key keeps its value and null clears assigned_to / due_date (title cannot be null or empty: 422). A status change behaves like a dropdown move: the card goes to the end of the new lane and completed_at is set (entering done) or cleared (leaving it). position is ignored here (use /move). Any authenticated role may edit. Writes updated (and reassigned / moved) audit entries. api-system-spec.md §7.9.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-board"
+                ],
+                "summary": "Partially update a Team Board card",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Any subset of the card fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.teamBoardCardForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard"
+                        }
+                    },
+                    "400": {
+                        "description": "Body is not a JSON object",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Card not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/team-board/cards/{id}/move": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {status, position?} like PATCH /deals/{id}/stage: status is the destination lane (required, 422 if invalid); position is the drop point between its new neighbors (|position| at most 1e9, else 422 fields.position out_of_range). Without a position a lane change appends to the end of the lane and a same-lane move keeps it. When the drop lands within 1e-6 of a neighbor the lane is renumbered 1..n in the same transaction and the response carries X-Lane-Rebalanced: true (refetch the lane). completed_at is set on entering done and cleared on leaving it. Any authenticated role. api-system-spec.md §7.9.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "team-board"
+                ],
+                "summary": "Move a Team Board card (drag-and-drop)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Destination lane and drop position",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.teamBoardMoveForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard"
+                        },
+                        "headers": {
+                            "X-Lane-Rebalanced": {
+                                "type": "string",
+                                "description": "true when the destination lane was renumbered"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Card not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "status required/invalid, or position out of range",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/team-members": {
             "get": {
                 "security": [
@@ -19899,6 +20212,88 @@
                 "TaskStatusDone"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard": {
+            "type": "object",
+            "properties": {
+                "assigned_to": {
+                    "description": "AssignedTo must be an active user in TaskAssigneeRoles.",
+                    "type": "integer"
+                },
+                "completed_at": {
+                    "description": "DoneAt is set when the card enters the done lane and cleared when it\nleaves; serialized as completed_at.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "description": "DueDate is a calendar date; nil = none.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "position": {
+                    "description": "Position orders the card within its Status lane only, with the same\nscheme as Deal.Position (handlers/card_position.go).",
+                    "type": "number"
+                },
+                "priority": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardPriority"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardStatus"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.TeamBoardPriority": {
+            "type": "string",
+            "enum": [
+                "low",
+                "medium",
+                "high"
+            ],
+            "x-enum-varnames": [
+                "TeamBoardPriorityLow",
+                "TeamBoardPriorityMedium",
+                "TeamBoardPriorityHigh"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.TeamBoardStatus": {
+            "type": "string",
+            "enum": [
+                "todo",
+                "in_progress",
+                "review",
+                "done"
+            ],
+            "x-enum-varnames": [
+                "TeamBoardStatusTodo",
+                "TeamBoardStatusInProgress",
+                "TeamBoardStatusReview",
+                "TeamBoardStatusDone"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.User": {
             "type": "object",
             "properties": {
@@ -22810,6 +23205,43 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority"
                 },
                 "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.teamBoardCardForm": {
+            "type": "object",
+            "properties": {
+                "assigned_to": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "number"
+                },
+                "priority": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.teamBoardMoveForm": {
+            "type": "object",
+            "properties": {
+                "position": {
+                    "type": "number"
+                },
+                "status": {
                     "type": "string"
                 }
             }

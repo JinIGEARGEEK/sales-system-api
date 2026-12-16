@@ -621,5 +621,18 @@
     "max_other_reasons": 5,
     "max_text": 2000,
     "max_name": 200
+  },
+  "team_board": {
+    "statuses": [
+      "todo",
+      "in_progress",
+      "review",
+      "done"
+    ],
+    "priorities": [
+      "low",
+      "medium",
+      "high"
+    ]
   }
 }

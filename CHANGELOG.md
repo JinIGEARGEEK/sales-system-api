@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Team Board
+
+- **Added:** `TeamBoardCard` (`team_board_cards`, new table via AutoMigrate; `models/team_board.go`): a standalone team Kanban, unrelated to any CRM record, open to every role including Operation. Lanes `todo`, `in_progress`, `review`, `done` (`models.ValidTeamBoardStatuses`), priorities `low`/`medium`/`high`, `due_date` as a `YYYY-MM-DD` string, `position` per lane (same scheme as Deal, `teamBoardLanes` in `card_position.go`), `completed_at` set on entering `done` and cleared on leaving it. Soft-deleted (no Trash view yet). Spec §7.9.
+- **Added:** `GET`/`POST /team-board/cards`, `PATCH /team-board/cards/:id` (true partial; `null` clears `assigned_to`/`due_date`), `PATCH /team-board/cards/:id/move` (`{status, position?}` with the Deal drag-move semantics and `X-Lane-Rebalanced`), `DELETE /team-board/cards/:id` (creator, Admin or Sales Manager; else 403). `assigned_to` must be an active user in `TaskAssigneeRoles`. Audit entries for `team_board_card`: `created`, `updated`, `moved`, `reassigned`, `deleted`.
+- **Added:** the rules contract gains `team_board: { statuses, priorities }` (still `version: 1`); `contracts/rules.json` regenerated.
+- **Not done:** no in-app notification on assignment (the `Notification` model only points at a Task or an Activity).
+- **Frontend:** list `GET /team-board/cards?status=&assigned_to=<id|unassigned>&priority=&q=&due=overdue&mine=true&sort=&page=&per_page=` (default order `position`, `per_page` up to 500; envelope `{data,total,page,per_page,total_page}`). A card is `{ id, title, description, status, priority, assigned_to, due_date, position, completed_at, created_by, created_at, updated_at }` plus `updated_by` once edited (no `assignee_name`). Create with `POST` `{title, description?, status?, priority?, assigned_to?, due_date?}` (appended to its lane). Edit with `PATCH /:id` (any subset; a `status` change appends to the new lane). Drag with `PATCH /:id/move` `{status, position?}`; refetch the lane when the response header `X-Lane-Rebalanced` is `true`. 422 `error.fields` names `title`/`status`/`priority`/`assigned_to`/`due_date`/`position`.
+- **Docs:** `docs/swagger.*` regenerated. Tests: `tests/team_board_test.go`, `internal/rulescontract`.
+
 ## Unreleased — Outcome notes take tags
 
 - **Changed:** a post-closure `OutcomeNote`'s single required `note_type` is now `note_types`: zero or more unique tags from `outcomes.note_types` (`text[]`, `[]` when none), so a note can be saved untagged and tagged later. `POST /deals|leads/:id/outcome-notes` and `PUT /outcome-notes/:id` take `note_types` (omitted = none); `422 fields.note_types` is `invalid` or `duplicate`. Spec §7.1a.
