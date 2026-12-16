@@ -2466,6 +2466,69 @@ definitions:
     x-enum-varnames:
     - TaskStatusPending
     - TaskStatusDone
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard:
+    properties:
+      assigned_to:
+        description: AssignedTo must be an active user in TaskAssigneeRoles.
+        type: integer
+      completed_at:
+        description: |-
+          DoneAt is set when the card enters the done lane and cleared when it
+          leaves; serialized as completed_at.
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      description:
+        type: string
+      due_date:
+        description: DueDate is a calendar date; nil = none.
+        type: string
+      id:
+        type: integer
+      position:
+        description: |-
+          Position orders the card within its Status lane only, with the same
+          scheme as Deal.Position (handlers/card_position.go).
+        type: number
+      priority:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardPriority'
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardStatus'
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardPriority:
+    enum:
+    - low
+    - medium
+    - high
+    type: string
+    x-enum-varnames:
+    - TeamBoardPriorityLow
+    - TeamBoardPriorityMedium
+    - TeamBoardPriorityHigh
+  github_com_igeargeek_sales-system-api_internal_models.TeamBoardStatus:
+    enum:
+    - todo
+    - in_progress
+    - review
+    - done
+    type: string
+    x-enum-varnames:
+    - TeamBoardStatusTodo
+    - TeamBoardStatusInProgress
+    - TeamBoardStatusReview
+    - TeamBoardStatusDone
   github_com_igeargeek_sales-system-api_internal_models.User:
     properties:
       accepted_consent_id:
@@ -4595,6 +4658,30 @@ definitions:
       priority:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority'
       title:
+        type: string
+    type: object
+  internal_handlers.teamBoardCardForm:
+    properties:
+      assigned_to:
+        type: integer
+      description:
+        type: string
+      due_date:
+        type: string
+      position:
+        type: number
+      priority:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+    type: object
+  internal_handlers.teamBoardMoveForm:
+    properties:
+      position:
+        type: number
+      status:
         type: string
     type: object
   internal_handlers.teamMember:
@@ -16212,6 +16299,238 @@ paths:
       summary: Partially update a task
       tags:
       - tasks
+  /team-board/cards:
+    get:
+      description: 'Paginated Team Board cards (every authenticated role). Filters:
+        status (a lane), assigned_to (a user id or "unassigned"; anything else is
+        422 fields.assigned_to), priority, q (title/description substring, case-insensitive),
+        due=overdue (due_date before today, server-local, and not in done), mine=true
+        (assigned to the caller). sort: position (default, then id), created_at, updated_at,
+        due_date, title, prefix - for descending. per_page up to 500 (default 20;
+        a larger or invalid value falls back to 20). api-system-spec.md §7.9.'
+      parameters:
+      - description: 'Lane: todo, in_progress, review or done'
+        in: query
+        name: status
+        type: string
+      - description: User id, or unassigned
+        in: query
+        name: assigned_to
+        type: string
+      - description: low, medium or high
+        in: query
+        name: priority
+        type: string
+      - description: Search title/description
+        in: query
+        name: q
+        type: string
+      - description: overdue
+        in: query
+        name: due
+        type: string
+      - description: Only cards assigned to the caller
+        in: query
+        name: mine
+        type: boolean
+      - description: position (default), created_at, updated_at, due_date, title;
+          - prefix = descending
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 500 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 'Paginated envelope: data (cards), total, page, per_page, total_page'
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: assigned_to is neither a number nor unassigned
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Team Board cards
+      tags:
+      - team-board
+    post:
+      consumes:
+      - application/json
+      description: Title is required (trimmed, max 200). status defaults to todo,
+        priority to medium. The card is always appended to the end of its lane (a
+        client position is ignored). assigned_to must be an active user in models.TaskAssigneeRoles.
+        due_date is YYYY-MM-DD. 422 error.fields name each bad field (title required/too_long,
+        status/priority/assigned_to/due_date invalid). Writes a created audit entry.
+        api-system-spec.md §7.9.
+      parameters:
+      - description: Card
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardCardForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a Team Board card
+      tags:
+      - team-board
+  /team-board/cards/{id}:
+    delete:
+      description: Soft-delete (AuditedModel), written to the audit log (action deleted).
+        Only the card's creator, an Admin or a Sales Manager may delete; anyone else
+        is 403. api-system-spec.md §7.9.
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Not the creator or a manager
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a Team Board card (creator or Admin/Sales Manager)
+      tags:
+      - team-board
+    patch:
+      consumes:
+      - application/json
+      description: 'Only the keys the JSON body sends change; an omitted key keeps
+        its value and null clears assigned_to / due_date (title cannot be null or
+        empty: 422). A status change behaves like a dropdown move: the card goes to
+        the end of the new lane and completed_at is set (entering done) or cleared
+        (leaving it). position is ignored here (use /move). Any authenticated role
+        may edit. Writes updated (and reassigned / moved) audit entries. api-system-spec.md
+        §7.9.'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Any subset of the card fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardCardForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard'
+        "400":
+          description: Body is not a JSON object
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Partially update a Team Board card
+      tags:
+      - team-board
+  /team-board/cards/{id}/move:
+    patch:
+      consumes:
+      - application/json
+      description: 'Body {status, position?} like PATCH /deals/{id}/stage: status
+        is the destination lane (required, 422 if invalid); position is the drop point
+        between its new neighbors (|position| at most 1e9, else 422 fields.position
+        out_of_range). Without a position a lane change appends to the end of the
+        lane and a same-lane move keeps it. When the drop lands within 1e-6 of a neighbor
+        the lane is renumbered 1..n in the same transaction and the response carries
+        X-Lane-Rebalanced: true (refetch the lane). completed_at is set on entering
+        done and cleared on leaving it. Any authenticated role. api-system-spec.md
+        §7.9.'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Destination lane and drop position
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.teamBoardMoveForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Lane-Rebalanced:
+              description: true when the destination lane was renumbered
+              type: string
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TeamBoardCard'
+        "404":
+          description: Card not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: status required/invalid, or position out of range
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Move a Team Board card (drag-and-drop)
+      tags:
+      - team-board
   /team-members:
     get:
       description: Any authenticated role — not Admin-restricted, §2.2. Lightweight

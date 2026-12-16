@@ -64,6 +64,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	paymentH := handlers.NewPaymentHandler(db)
 	paymentInstallmentH := handlers.NewPaymentInstallmentHandler(db)
 	taskH := handlers.NewTaskHandler(db)
+	teamBoardH := handlers.NewTeamBoardHandler(db)
 	campaignH := handlers.NewCampaignHandler(db)
 	adCampaignH := handlers.NewAdCampaignHandler(db)
 	contractH := handlers.NewContractHandler(db, storage)
@@ -641,6 +642,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	tasks.Patch("/:id/toggle", taskH.Toggle)
 	tasks.Patch("/:id", taskH.Patch)
 	tasks.Delete("/:id", taskH.Delete)
+
+	// Team Board — standalone team Kanban, open to every authenticated role
+	// (delete is creator/manager, checked in the handler).
+	teamBoard := authed.Group("/team-board/cards")
+	teamBoard.Get("/", teamBoardH.List)
+	teamBoard.Post("/", teamBoardH.Create)
+	teamBoard.Patch("/:id/move", teamBoardH.Move)
+	teamBoard.Patch("/:id", teamBoardH.Patch)
+	teamBoard.Delete("/:id", teamBoardH.Delete)
 
 	// Campaigns — named, typed batches of outreach (e.g. dormant-company
 	// win-back) that group Tasks via Task.campaign_id. Deliberately not

@@ -153,6 +153,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.Product{},
 		&models.CustomerProduct{},
 		&models.Project{},
+		&models.TeamBoardCard{},
 		&models.AuditLogEntry{},
 		&models.Attachment{},
 		&models.PipelineStage{},

@@ -40,6 +40,14 @@ type Rules struct {
 	LeadDisqualifyReasons []models.LeadDisqualifyReason `json:"lead_disqualify_reasons"`
 	// Outcomes: the Deal Outcome Factors code lists (models/outcome.go).
 	Outcomes Outcomes `json:"outcomes"`
+	// TeamBoard: the Team Board lanes (board order) and card priorities.
+	TeamBoard TeamBoard `json:"team_board"`
+}
+
+// TeamBoard is the Team Board's fixed vocabulary (models/team_board.go).
+type TeamBoard struct {
+	Statuses   []models.TeamBoardStatus   `json:"statuses"`
+	Priorities []models.TeamBoardPriority `json:"priorities"`
 }
 
 // Outcomes is the closure-review vocabulary, every list in display order.
@@ -193,6 +201,10 @@ func Build() Rules {
 		LeadScoring:           leadScoring(),
 		LeadDisqualifyReasons: append([]models.LeadDisqualifyReason{}, models.ValidLeadDisqualifyReasons...),
 		Outcomes:              outcomeRules(),
+		TeamBoard: TeamBoard{
+			Statuses:   append([]models.TeamBoardStatus{}, models.ValidTeamBoardStatuses...),
+			Priorities: append([]models.TeamBoardPriority{}, models.ValidTeamBoardPriorities...),
+		},
 	}
 }
 
