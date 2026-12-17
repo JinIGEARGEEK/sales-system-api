@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
 // Activity @mentions (FR-CRM-034).
@@ -42,6 +43,23 @@ func resolveMentions(db *gorm.DB, notes string, requested []uint, authorID uint)
 			break
 		}
 	}
+	if len(ids) == 0 {
+		// The client sent no ids: take them from the editor's
+		// <span data-mention="id"> markup.
+		for _, id := range utils.MentionIDsFromHTML(notes) {
+			if id == authorID || seen[id] {
+				continue
+			}
+			seen[id] = true
+			ids = append(ids, id)
+			if len(ids) == maxMentionsPerActivity {
+				break
+			}
+		}
+	}
+	// A note may be sanitized HTML (utils/richtext.go): match names against
+	// its plain-text view; legacy plain text passes through unchanged.
+	notes = utils.HTMLToText(notes)
 	if len(ids) == 0 || !strings.Contains(notes, "@") {
 		return nil, nil
 	}
@@ -71,7 +89,7 @@ func mentionsName(notes, name string) bool {
 
 // mentionExcerpt is the start of the note, for the notification list.
 func mentionExcerpt(notes string) string {
-	notes = strings.TrimSpace(notes)
+	notes = strings.TrimSpace(utils.HTMLToText(notes))
 	if utf8.RuneCountInString(notes) <= mentionExcerptRunes {
 		return notes
 	}

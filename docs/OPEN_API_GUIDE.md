@@ -986,10 +986,10 @@ Tasks are follow-ups with a due date and an assignee; Activities are the log of 
 |---|---|---|
 | `GET /open/tasks` | `tasks:read` | Filters: `related_type` (+ `related_id`), `status` (`pending`/`done`), `assigned_to`, `campaign_id`, `search`, `due_from`, `due_before`, `updated_since`; `sort` `created_at`/`updated_at`/`due_date`/`title`. |
 | `POST /open/tasks` | `tasks:write` | `{ "related_type": "deal", "related_id": 19, "title": "Site survey", "due_date": "2026-12-10T10:00:00+07:00", "priority": "high", "assigned_to": 12 }` |
-| `PATCH /open/tasks/:id` | `tasks:write` | Send `title`, `description`, `due_date`, `priority`, `assigned_to` (all of them; omitted ones are cleared). |
+| `PATCH /open/tasks/:id` | `tasks:write` | `description` may be plain text or HTML; it is sanitized like Activity notes below (max 20000 bytes, `422 description too_long`), and responses return the stored HTML. Send `title`, `description`, `due_date`, `priority`, `assigned_to` (all of them; omitted ones are cleared). |
 | `PATCH /open/tasks/:id/toggle` | `tasks:write` | Flip `pending` ↔ `done`. |
 | `GET /open/activities` | `activities:read` | `related_type` + `related_id` to get one record's timeline. `updated_since` supported. |
-| `POST /open/activities` | `activities:write` | `{ "type": "note", "subject": "Installed on site", "notes": "...", "related_type": "company", "related_id": 42 }` — `type` is `call`, `email`, `meeting` or `note`. |
+| `POST /open/activities` | `activities:write` | `{ "type": "note", "subject": "Installed on site", "notes": "...", "related_type": "company", "related_id": 42 }` — `type` is `call`, `email`, `meeting` or `note`. `notes` may be plain text or HTML: it is sanitized on write to `p br strong b em i u s strike ul ol li blockquote code pre a h2 h3 hr span` (links `http`/`https`/`mailto`/`tel` only), max 20000 bytes (`422 notes too_long`). Responses and webhooks return the stored value, so an activity written in the CRM app can contain that HTML; show a value without `<` as plain text. |
 
 A Sales Rep- or Marketing-owned key can only update or assign Tasks that are its owner's own or unassigned, as in the staff app.
 

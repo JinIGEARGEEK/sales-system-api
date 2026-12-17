@@ -63,6 +63,23 @@ type taskForm struct {
 	AssignedTo  *uint                  `json:"assigned_to"`
 }
 
+// cleanDescription sanitizes a rich-text description (Task, Team Board card):
+// sanitized HTML, or legacy plain text unchanged; a body with no text is "".
+// current is the stored value: resending it unchanged is always accepted
+// (an old plain description over the raw cap must not block other edits).
+// It writes the 422 too_long itself and returns ok=false.
+func cleanDescription(c *fiber.Ctx, raw, current string) (string, bool) {
+	if raw == current {
+		return raw, true
+	}
+	out, problem := utils.CleanRichText(raw, 0)
+	if problem == utils.RichTextTooLong {
+		_ = utils.ValidationError(c, "description is too long", map[string][]string{"description": {"too_long"}})
+		return "", false
+	}
+	return out, true
+}
+
 // Create — POST /tasks.
 func (h *TaskHandler) Create(c *fiber.Ctx) error {
 	var form taskForm
@@ -78,6 +95,11 @@ func (h *TaskHandler) Create(c *fiber.Ctx) error {
 	if err := checkNewAssigneeIn(c, h.DB, nil, form.AssignedTo, errAssignTaskToOther, models.TaskAssigneeRoles); err != nil {
 		return nil
 	}
+	desc, ok := cleanDescription(c, form.Description, "")
+	if !ok {
+		return nil
+	}
+	form.Description = desc
 
 	task := models.Task{
 		RelatedType: form.RelatedType, RelatedID: form.RelatedID, Title: form.Title,
@@ -135,8 +157,12 @@ func (h *TaskHandler) replace(c *fiber.Ctx) error {
 		return nil
 	}
 
+	desc, ok := cleanDescription(c, form.Description, task.Description)
+	if !ok {
+		return nil
+	}
 	task.Title = form.Title
-	task.Description = form.Description
+	task.Description = desc
 	// A new due date (e.g. a snooze) re-arms the due and overdue reminders
 	// (internal/notifier/task_reminders.go), which otherwise fire once per
 	// task: the assignee is reminded again when the new date arrives.

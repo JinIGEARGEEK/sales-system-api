@@ -69,11 +69,16 @@ type teamBoardCommentForm struct {
 
 // validate trims the body and returns the 422 fields (nil when valid).
 func (f *teamBoardCommentForm) validate() map[string][]string {
-	f.Body = strings.TrimSpace(f.Body)
+	// The body is rich text: sanitized HTML or legacy plain text. The limits
+	// are the raw HTML cap and the plain-text rendering's length.
+	if len(f.Body) > utils.MaxRichTextBytes {
+		return map[string][]string{"body": {"too_long"}}
+	}
+	f.Body = strings.TrimSpace(utils.SanitizeRichText(strings.TrimSpace(f.Body)))
 	switch {
-	case f.Body == "":
+	case utils.RichTextIsEmpty(f.Body):
 		return map[string][]string{"body": {"required"}}
-	case utf8.RuneCountInString(f.Body) > models.TeamBoardMaxCommentLen:
+	case utf8.RuneCountInString(utils.HTMLToText(f.Body)) > models.TeamBoardMaxCommentLen:
 		return map[string][]string{"body": {"too_long"}}
 	}
 	return nil
@@ -109,7 +114,7 @@ func (h *TeamBoardCommentHandler) List(c *fiber.Ctx) error {
 
 // Create godoc
 // @Summary Comment on a Team Board card
-// @Description Body {body (required, trimmed, max 4000), mentioned_user_ids?}. @mentions work like Activity notes (mentions.go): an id counts only while its user is active, is not the author and "@First Last" is still in the body; each is notified (team_card_mention). 201 with the comment. Any authenticated role.
+// @Description Body {body (required; sanitized HTML or legacy plain text, max 4000 characters of its plain-text rendering and 20000 raw bytes), mentioned_user_ids? (omitted: taken from <span data-mention="id"> in the body)}. @mentions work like Activity notes (mentions.go): an id counts only while its user is active, is not the author and "@First Last" is still in the body; each is notified (team_card_mention). 201 with the comment. Any authenticated role.
 // @Tags team-board
 // @Security BearerAuth
 // @Accept json

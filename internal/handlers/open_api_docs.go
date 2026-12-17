@@ -717,7 +717,7 @@ func (OpenAPIDocs) ActivitiesList() {}
 
 // ActivitiesCreate godoc
 // @Summary Log an activity (Open API)
-// @Description Body: type, subject, notes, related_type, related_id. Shows on the record's timeline in the CRM. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.
+// @Description Body: type, subject, notes (sanitized HTML or plain text, max 20000 bytes), related_type, related_id. Shows on the record's timeline in the CRM. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json

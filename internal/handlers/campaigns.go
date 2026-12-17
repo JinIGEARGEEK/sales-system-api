@@ -191,6 +191,11 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 	if priority == "" {
 		priority = models.TaskPriorityMedium
 	}
+	desc, ok := cleanDescription(c, form.Description, "")
+	if !ok {
+		return nil
+	}
+	form.Description = desc
 
 	actorID := middleware.CurrentUserID(c)
 	tasks := make([]models.Task, 0, len(form.Targets))

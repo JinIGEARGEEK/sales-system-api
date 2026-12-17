@@ -39,7 +39,8 @@ func NewTeamBoardHandler(db *gorm.DB) *TeamBoardHandler {
 
 // teamBoardCardForm documents the POST body (PATCH takes any subset).
 type teamBoardCardForm struct {
-	Title       string `json:"title"`
+	Title string `json:"title"`
+	// Description: sanitized HTML or plain text (max 20000 bytes; 422 too_long).
 	Description string `json:"description"`
 	Status      string `json:"status"`
 	Priority    string `json:"priority"`
@@ -207,6 +208,15 @@ func (h *TeamBoardHandler) applyTeamBoardKeys(keys bodyFields, card *models.Team
 		if !isJSONNull(keys["description"]) {
 			if err := json.Unmarshal(keys["description"], &desc); err != nil {
 				fields["description"] = []string{"invalid"}
+			}
+		}
+		// Rich text: sanitized HTML or legacy plain text; empty stores "".
+		if desc != card.Description {
+			clean, problem := utils.CleanRichText(desc, 0)
+			if problem == utils.RichTextTooLong {
+				fields["description"] = []string{"too_long"}
+			} else {
+				desc = clean
 			}
 		}
 		card.Description = desc
@@ -534,7 +544,7 @@ func (h *TeamBoardHandler) List(c *fiber.Ctx) error {
 	}
 	if v := strings.TrimSpace(c.Query("q")); v != "" {
 		like := utils.LikePattern(v)
-		query = query.Where("(title ILIKE ? ESCAPE '\\' OR description ILIKE ? ESCAPE '\\')", like, like)
+		query = query.Where("(title ILIKE ? ESCAPE '\\' OR regexp_replace(description, '<[^>]*>', '', 'g') ILIKE ? ESCAPE '\\')", like, like)
 	}
 	today := calendar.Today(time.Now())
 	switch c.Query("due") {
