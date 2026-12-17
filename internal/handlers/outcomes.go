@@ -586,10 +586,16 @@ func buildOutcomeNote(form outcomeNoteForm, now time.Time) (models.OutcomeNote, 
 			n.NoteTypes = append(n.NoteTypes, tag)
 		}
 	}
-	n.Content = checkOutcomeText(errs, "content", form.Content, models.MaxOutcomeText)
-	if n.Content == "" {
+	// content is rich text: sanitized HTML (or legacy plain text), limited by
+	// its plain-text rendering.
+	content, problem := utils.CleanRichText(strings.TrimSpace(form.Content), models.MaxOutcomeText)
+	switch problem {
+	case utils.RichTextEmpty:
 		errs.add("content", "required", "content is required")
+	case utils.RichTextTooLong:
+		errs.add("content", "too_long", fmt.Sprintf("content is at most %d characters", models.MaxOutcomeText))
 	}
+	n.Content = content
 	return n, errs
 }
 

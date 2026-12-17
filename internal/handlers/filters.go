@@ -332,7 +332,7 @@ func applyTaskFilters(query *gorm.DB, c *fiber.Ctx) (*gorm.DB, error) {
 	if v := c.Query("search"); v != "" {
 		like := utils.LikePattern(v)
 		args := append([]interface{}{like, like}, relatedRecordNameArgs(like)...)
-		query = query.Where("tasks.title ILIKE ? ESCAPE '\\' OR tasks.description ILIKE ? ESCAPE '\\' OR "+relatedRecordNameMatch("tasks"), args...)
+		query = query.Where("tasks.title ILIKE ? ESCAPE '\\' OR regexp_replace(tasks.description, '<[^>]*>', '', 'g') ILIKE ? ESCAPE '\\' OR "+relatedRecordNameMatch("tasks"), args...)
 	}
 	if v := c.Query("business_unit"); v != "" {
 		query = query.Where(

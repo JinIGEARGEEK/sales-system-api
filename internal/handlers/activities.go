@@ -134,6 +134,14 @@ func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 		})
 	}
 
+	// Notes are rich text: sanitized HTML (or legacy plain text). A body with
+	// no text stores as "" (notes is optional on create).
+	notes, problem := utils.CleanRichText(form.Notes, 0)
+	if problem == utils.RichTextTooLong {
+		return utils.ValidationError(c, "notes is too long", map[string][]string{"notes": {"too_long"}})
+	}
+	form.Notes = notes
+
 	actorID := middleware.CurrentUserID(c)
 	activity := models.Activity{
 		Type: form.Type, Subject: form.Subject, Notes: form.Notes,
@@ -194,7 +202,12 @@ func (h *ActivityHandler) Update(c *fiber.Ctx) error {
 	if err := c.BodyParser(&form); err != nil {
 		return utils.BadRequest(c, "Invalid request body")
 	}
-	if strings.TrimSpace(form.Subject) == "" && strings.TrimSpace(form.Notes) == "" {
+	notes, problem := utils.CleanRichText(form.Notes, 0)
+	if problem == utils.RichTextTooLong {
+		return utils.ValidationError(c, "notes is too long", map[string][]string{"notes": {"too_long"}})
+	}
+	form.Notes = notes
+	if strings.TrimSpace(form.Subject) == "" && form.Notes == "" {
 		return utils.ValidationError(c, "notes is required", map[string][]string{"notes": {"required"}})
 	}
 

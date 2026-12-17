@@ -24,7 +24,7 @@ func applyActivityFilters(query *gorm.DB, c *fiber.Ctx, relatedType, relatedID s
 	if v := c.Query("search"); v != "" {
 		like := utils.LikePattern(v)
 		args := append([]interface{}{like, like}, relatedRecordNameArgs(like)...)
-		query = query.Where("activities.subject ILIKE ? ESCAPE '\\' OR activities.notes ILIKE ? ESCAPE '\\' OR "+relatedRecordNameMatch("activities"), args...)
+		query = query.Where("activities.subject ILIKE ? ESCAPE '\\' OR regexp_replace(activities.notes, '<[^>]*>', '', 'g') ILIKE ? ESCAPE '\\' OR "+relatedRecordNameMatch("activities"), args...)
 	}
 	return query
 }
