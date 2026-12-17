@@ -147,6 +147,10 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	notes, ok := cleanRichField(c, "notes", form.Notes, "")
+	if !ok {
+		return nil
+	}
 	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, nil, true, models.AdAttribution{})
 	if err != nil {
 		return nil
@@ -157,7 +161,7 @@ func (h *ProspectHandler) Create(c *fiber.Ctx) error {
 
 	prospect := models.Prospect{
 		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone, LineID: lineID,
-		Source: form.Source, Status: form.Status, Notes: form.Notes, AssignedTo: form.AssignedTo,
+		Source: form.Source, Status: form.Status, Notes: notes, AssignedTo: form.AssignedTo,
 		Tags:         pq.StringArray(form.Tags),
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
 		AdAttribution: attribution,
@@ -244,6 +248,10 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	notes, ok := cleanRichField(c, "notes", form.Notes, prospect.Notes)
+	if !ok {
+		return nil
+	}
 	// Omitted attribution keys keep the stored values.
 	keys, _ := bodyKeys(c)
 	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, keys, false, prospect.AdAttribution)
@@ -266,7 +274,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	oldCompanyID := prospect.CompanyID
 
 	prospect.Name, prospect.CompanyID, prospect.Email, prospect.Phone = form.Name, form.CompanyID, form.Email, form.Phone
-	prospect.Source, prospect.Status, prospect.Notes, prospect.AssignedTo = form.Source, form.Status, form.Notes, form.AssignedTo
+	prospect.Source, prospect.Status, prospect.Notes, prospect.AssignedTo = form.Source, form.Status, notes, form.AssignedTo
 	prospect.Tags = pq.StringArray(form.Tags)
 	prospect.BusinessUnit, prospect.BusinessUnitItem = form.BusinessUnit, form.BusinessUnitItem
 	// Newer than existing clients, so an omitted key keeps it (like

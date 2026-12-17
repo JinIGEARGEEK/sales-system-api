@@ -296,3 +296,89 @@ func TestRichText_TeamBoardCardDescription(t *testing.T) {
 	require.NoError(t, db.Where("title = ? AND id <> ?", "R", rec.ID).First(&next).Error)
 	assert.Equal(t, cleanNote, next.Description)
 }
+
+// Lead, Prospect and Company `notes` are rich text too (create, PUT and PATCH
+// all go through the same sanitizer). Contacts, Deals, Quotes and Projects
+// keep plain text.
+func TestRichText_RecordNotes(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	send := func(method, path string, body map[string]interface{}, out interface{}) *http.Response {
+		return doJSON(t, app, testutil.AuthRequest(t, method, path, body, admin.ID, admin.Role), out)
+	}
+	var errBody map[string]interface{}
+
+	company := seedCompany(t, db)
+	lead := seedLead(t, db, nil)
+	prospect := seedProspect(t, db, nil)
+
+	// What each entity needs on a create, besides notes.
+	creates := []struct {
+		name, path string
+		body       map[string]interface{}
+		id         uint
+		read       func(id uint) string
+	}{
+		{"company", "/api/v1/companies", map[string]interface{}{"name": "Notes Co"}, company.ID, func(id uint) string {
+			var r models.Company
+			require.NoError(t, db.First(&r, id).Error)
+			return r.Notes
+		}},
+		{"lead", "/api/v1/leads", map[string]interface{}{"name": "Notes Lead", "source": lead.Source, "status": lead.Status}, lead.ID, func(id uint) string {
+			var r models.Lead
+			require.NoError(t, db.First(&r, id).Error)
+			return r.Notes
+		}},
+		{"prospect", "/api/v1/prospects", map[string]interface{}{"name": "Notes Prospect", "business_unit": "Project", "source": lead.Source, "status": prospect.Status}, prospect.ID, func(id uint) string {
+			var r models.Prospect
+			require.NoError(t, db.First(&r, id).Error)
+			return r.Notes
+		}},
+	}
+	for _, e := range creates {
+		t.Run(e.name, func(t *testing.T) {
+			withNotes := func(notes string) map[string]interface{} {
+				b := map[string]interface{}{"notes": notes}
+				for k, v := range e.body {
+					b[k] = v
+				}
+				return b
+			}
+			// Create sanitizes; plain text passes through; an empty editor body is "".
+			var created struct {
+				Data struct {
+					ID    uint   `json:"id"`
+					Notes string `json:"notes"`
+				} `json:"data"`
+			}
+			resp0 := send(http.MethodPost, e.path, withNotes(dirtyNote), &created)
+			require.Equal(t, http.StatusCreated, resp0.StatusCode)
+			assert.Equal(t, cleanNote, created.Data.Notes)
+			assert.Equal(t, cleanNote, e.read(created.Data.ID))
+			e.body["name"] = e.body["name"].(string) + " 2"
+			require.Equal(t, http.StatusCreated, send(http.MethodPost, e.path, withNotes("a\nb & c"), &created).StatusCode)
+			assert.Equal(t, "a\nb & c", created.Data.Notes)
+			e.body["name"] = e.body["name"].(string) + " 3"
+			require.Equal(t, http.StatusCreated, send(http.MethodPost, e.path, withNotes("<p><br></p>"), &created).StatusCode)
+			assert.Equal(t, "", created.Data.Notes)
+			resp := send(http.MethodPost, e.path, withNotes("<p>"+strings.Repeat("a", 20001)), &errBody)
+			assert.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+			assert.Contains(t, errCodes(errBody, "notes"), "too_long")
+
+			// PATCH sanitizes; a PATCH of another key keeps the stored notes.
+			path := e.path + "/" + itoa(e.id)
+			var upd struct {
+				Data struct {
+					Notes string `json:"notes"`
+				} `json:"data"`
+			}
+			require.Equal(t, http.StatusOK, send(http.MethodPatch, path, map[string]interface{}{"notes": "<h2>T</h2><script>x</script><p>find me</p>"}, &upd).StatusCode)
+			assert.Equal(t, "<h2>T</h2><p>find me</p>", upd.Data.Notes)
+			require.Equal(t, http.StatusOK, send(http.MethodPatch, path, map[string]interface{}{"name": "Renamed " + e.name}, &upd).StatusCode)
+			assert.Equal(t, "<h2>T</h2><p>find me</p>", upd.Data.Notes)
+			resp = send(http.MethodPatch, path, map[string]interface{}{"notes": "<p>" + strings.Repeat("a", 20001)}, &errBody)
+			assert.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+			assert.Equal(t, "<h2>T</h2><p>find me</p>", e.read(e.id))
+		})
+	}
+}

@@ -198,7 +198,7 @@ func (h *ExportHandler) Companies(c *fiber.Ctx) error {
 		for _, co := range batch {
 			if err := writeCSVRow(w, append([]string{
 				co.Name, co.Industry, co.Size, co.Website, joinTags(co.Tags), string(co.Status),
-				utils.DerefString(co.LegalName), utils.DerefString(co.Address), utils.DerefString(co.TaxID), utils.DerefString(co.BranchCode), utils.DerefString(co.PostalCode), utils.DerefString(co.BusinessCategory), utils.DerefString(co.Province), co.Notes,
+				utils.DerefString(co.LegalName), utils.DerefString(co.Address), utils.DerefString(co.TaxID), utils.DerefString(co.BranchCode), utils.DerefString(co.PostalCode), utils.DerefString(co.BusinessCategory), utils.DerefString(co.Province), utils.HTMLToText(co.Notes),
 				co.CreatedAt.Format("2006-01-02"),
 			}, customFieldCells(custom, co.CustomFields)...)); err != nil {
 				return err

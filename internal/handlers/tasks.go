@@ -63,18 +63,24 @@ type taskForm struct {
 	AssignedTo  *uint                  `json:"assigned_to"`
 }
 
-// cleanDescription sanitizes a rich-text description (Task, Team Board card):
-// sanitized HTML, or legacy plain text unchanged; a body with no text is "".
-// current is the stored value: resending it unchanged is always accepted
-// (an old plain description over the raw cap must not block other edits).
-// It writes the 422 too_long itself and returns ok=false.
+// cleanDescription sanitizes a rich-text description (Task, Team Board card);
+// see cleanRichField.
 func cleanDescription(c *fiber.Ctx, raw, current string) (string, bool) {
+	return cleanRichField(c, "description", raw, current)
+}
+
+// cleanRichField sanitizes one optional rich-text field: sanitized HTML, or
+// legacy plain text unchanged; a body with no text is "". current is the
+// stored value: resending it unchanged is always accepted (an old plain
+// value over the raw cap must not block other edits). It writes the 422
+// too_long under `field` itself and returns ok=false.
+func cleanRichField(c *fiber.Ctx, field, raw, current string) (string, bool) {
 	if raw == current {
 		return raw, true
 	}
 	out, problem := utils.CleanRichText(raw, 0)
 	if problem == utils.RichTextTooLong {
-		_ = utils.ValidationError(c, "description is too long", map[string][]string{"description": {"too_long"}})
+		_ = utils.ValidationError(c, field+" is too long", map[string][]string{field: {"too_long"}})
 		return "", false
 	}
 	return out, true

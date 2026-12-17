@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history — going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased — Rich-text notes on Lead, Potential Customer and Company
+
+- **Changed:** `notes` on **Lead**, **Potential Customer (Prospect)** and **Company** now accepts and stores sanitized HTML in the existing column/JSON key (no migration), through the same sanitizer as Task `description` (`cleanRichField`, generalized from `cleanDescription`). It applies to `POST`/`PUT /leads|prospects|companies` and so to `PATCH` (which runs the PUT). Optional field: an empty editor body (`<p></p>`) stores `""`; only the 20000-byte raw cap applies (`422 notes too_long`); resending the unchanged stored value is always accepted, so an old long plain note never blocks another edit. Older rows stay plain text; reads return stored values unchanged.
+- **Unchanged:** Deal, Contact, Quote (`notes` print on the PDF), Project and Ad Campaign `notes` stay plain text.
+- **Export:** the Companies CSV `Notes` column is the plain-text view (`utils.HTMLToText`).
+- **Merge:** Lead and Company merge fill `notes` from a duplicate by copying the stored value as is (already sanitized). Conversions (Prospect to Lead, Lead to Deal) do not copy `notes`.
+- **Frontend:** render these notes with the rich-text component (plain text still shows with line breaks) and edit them with the editor. **Deploy this API before the frontend** change that switches the editor on.
+- **Tests:** `tests/rich_text_notes_test.go` (`TestRichText_RecordNotes`).
+
 ## Unreleased — Rich-text notes (sanitized HTML)
 
 - **Changed:** two description fields join them: `Task.description` (`POST /tasks`, `PATCH /tasks/:id`, `POST /campaigns/:id/tasks`, `POST /open/tasks`) and Team Board card `description` (`POST`/`PATCH /team-board/cards`; a recurrence copy carries the stored value). Same sanitizer; they are optional, so an empty editor body (`<p></p>`) stores `""`, and there is no plain-text limit, only the 20000-byte raw cap (422 `description` `too_long`; resending the unchanged stored value is always accepted). `GET /tasks?search=` and `GET /team-board/cards?q=` strip tags before matching. Every other `description` (product, tag, quote line, lane/stage) stays plain text.
