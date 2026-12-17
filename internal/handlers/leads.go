@@ -320,13 +320,17 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	notes, ok := cleanRichField(c, "notes", form.Notes, "")
+	if !ok {
+		return nil
+	}
 	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, nil, true, models.AdAttribution{})
 	if err != nil {
 		return nil
 	}
 	lead := models.Lead{
 		Name: form.Name, CompanyID: form.CompanyID, Email: form.Email, Phone: form.Phone, LineID: lineID,
-		Source: form.Source, Status: form.Status, Notes: form.Notes, AssignedTo: form.AssignedTo,
+		Source: form.Source, Status: form.Status, Notes: notes, AssignedTo: form.AssignedTo,
 		BusinessUnit: form.BusinessUnit, BusinessUnitItem: form.BusinessUnitItem,
 		ReferredByType: form.ReferredByType, ReferredByID: form.ReferredByID,
 		AdAttribution: attribution,
@@ -578,6 +582,10 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	notes, ok := cleanRichField(c, "notes", form.Notes, lead.Notes)
+	if !ok {
+		return nil
+	}
 	// Omitted attribution keys keep the stored values.
 	keys, _ := bodyKeys(c)
 	attribution, err := resolveAttribution(c, h.DB, form.attributionForm, keys, false, lead.AdAttribution)
@@ -589,7 +597,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	if bodyHas(c, "line_id") {
 		lead.LineID = lineID
 	}
-	lead.Source, lead.Status, lead.Notes, lead.AssignedTo = form.Source, form.Status, form.Notes, form.AssignedTo
+	lead.Source, lead.Status, lead.Notes, lead.AssignedTo = form.Source, form.Status, notes, form.AssignedTo
 	lead.DisqualifiedReason = disqualifiedReason
 	lead.BusinessUnit, lead.BusinessUnitItem = form.BusinessUnit, form.BusinessUnitItem
 	lead.ReferredByType, lead.ReferredByID = form.ReferredByType, form.ReferredByID

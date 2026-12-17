@@ -435,6 +435,10 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	notes, ok := cleanRichField(c, "notes", form.Notes, "")
+	if !ok {
+		return nil
+	}
 	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityCompany, nil, true)
 	if err != nil {
 		return nil
@@ -444,7 +448,7 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 	company := models.Company{
 		Name: form.Name, Industry: form.Industry, Size: form.Size, RevenueSize: form.RevenueSize, Website: form.Website,
 		Domain: result.Domain,
-		Tags:   pq.StringArray(normalizeTags(form.Tags)), Notes: form.Notes,
+		Tags:   pq.StringArray(normalizeTags(form.Tags)), Notes: notes,
 		Status:    result.Status,
 		LegalName: form.LegalName, Address: form.Address, TaxID: result.TaxID,
 		BranchCode: result.BranchCode, PostalCode: result.PostalCode,
@@ -519,6 +523,10 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
+	notes, ok := cleanRichField(c, "notes", form.Notes, company.Notes)
+	if !ok {
+		return nil
+	}
 	// Omitted custom_fields keeps the stored values (custom_field_values.go).
 	customFields, err := resolveCustomFields(c, h.DB, models.CustomFieldEntityCompany, company.CustomFields, false)
 	if err != nil {
@@ -528,7 +536,7 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	company.Name, company.Industry, company.Size, company.RevenueSize, company.Website = form.Name, form.Industry, form.Size, form.RevenueSize, form.Website
 	company.Domain = result.Domain
 	company.Tags = pq.StringArray(normalizeTags(form.Tags))
-	company.Notes = form.Notes
+	company.Notes = notes
 	company.LegalName, company.Address, company.TaxID = form.LegalName, form.Address, result.TaxID
 	company.BranchCode, company.PostalCode = result.BranchCode, result.PostalCode
 	company.BusinessCategory, company.Province = result.BusinessCategory, result.Province
