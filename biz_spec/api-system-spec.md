@@ -57,6 +57,8 @@ These apply to every endpoint below unless a section says otherwise.
 | `403` | Redirects to `/` | Authenticated but not authorized for this resource/action |
 | `404` | Redirects to `/error404` | Resource not found |
 
+> **A `401` signs the user out in every open tab**, so it is only for a token that is really missing, expired or revoked. When the database can't answer the sign-in, token or API-key check, the response is `503 SERVICE_UNAVAILABLE`; the frontend keeps the token and offers Try again.
+
 > **Forced password change is a special `403`** (only while password sign-in is on, with `PASSWORD_LOGIN_ENABLED` off the gate is skipped and `must_change_password` reads `false`). Every route except `/auth/me`, `/auth/logout`, and `/auth/change-password` returns `403` with `error.code: "PASSWORD_CHANGE_REQUIRED"` for an account whose `must_change_password` is still `true` (§2.1): set whenever an Admin creates the account or resets its password (§2.2), cleared only by a successful `POST /auth/change-password`. The frontend's blanket "`403` → redirect to `/`" rule (row above) needs a carve-out for this code: otherwise the account bounces to `/`, which immediately 403s again on its own API calls. Check `error.code` in the axios response interceptor and route to a dedicated "set your password" page instead when it's `PASSWORD_CHANGE_REQUIRED`.
 
 - No refresh-token flow exists in the frontend today. Recommend a long-lived access token (or add refresh in the API without requiring a frontend change for v1: `useAuth` would need a follow-up change to consume it).

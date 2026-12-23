@@ -5,6 +5,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -189,4 +190,23 @@ func TestGoogleLogin_OffWithoutClientID(t *testing.T) {
 	resp, body := postGoogle(t, app, "anything")
 	assert.Equal(t, http.StatusServiceUnavailable, resp.StatusCode)
 	assert.Equal(t, "GOOGLE_SIGNIN_DISABLED", body.Error.Code)
+}
+
+// An outage must not tell a real user that no account uses their email.
+func TestGoogleLogin_DatabaseFailureIs503NotUnregistered(t *testing.T) {
+	g := newFakeGoogle(t)
+	app, db := g.app(t)
+	user := testutil.CreateUser(t, db, models.RoleSalesRep)
+
+	const name = "test:outage"
+	require.NoError(t, db.Callback().Query().Before("gorm:query").Register(name, func(tx *gorm.DB) {
+		_ = tx.AddError(errors.New("connection refused"))
+	}))
+	t.Cleanup(func() { require.NoError(t, db.Callback().Query().Remove(name)) })
+
+	req := testutil.NewRequest(t, http.MethodPost, "/api/v1/auth/google", map[string]string{"credential": g.token(t, user.Email, nil)}, "")
+	resp, err := app.Test(req, -1)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusServiceUnavailable, resp.StatusCode)
 }

@@ -2,8 +2,10 @@ package utils
 
 import (
 	"errors"
+	"log"
 
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 )
 
 // ErrHandled is the sentinel a standalone validation helper (one that isn't
@@ -61,6 +63,21 @@ func BadRequest(c *fiber.Ctx, message string) error {
 
 func Internal(c *fiber.Ctx, message string) error {
 	return ErrorResponse(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", message)
+}
+
+// LookupFailed reports whether err means the database couldn't answer, as
+// opposed to "no such row". A sign-in, token or API-key check must tell them
+// apart: a 401 makes the frontend drop the user's token and counts against an
+// integration's IP, so an outage answers Unavailable instead.
+func LookupFailed(err error) bool {
+	return err != nil && !errors.Is(err, gorm.ErrRecordNotFound)
+}
+
+// Unavailable is the 503 for a request the database couldn't serve. err is
+// only logged.
+func Unavailable(c *fiber.Ctx, err error) error {
+	log.Printf("%s %s: database lookup failed: %v", c.Method(), c.Path(), err)
+	return ErrorResponse(c, fiber.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "The server is temporarily unavailable. Try again in a moment.")
 }
 
 func Conflict(c *fiber.Ctx, message string) error {

@@ -73,6 +73,9 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	var user models.User
 	attempt := signInAttempt{method: signInMethodPassword, email: req.Email}
 	if err := h.DB.Where("email = ?", req.Email).First(&user).Error; err != nil {
+		if utils.LookupFailed(err) {
+			return utils.Unavailable(c, err)
+		}
 		attempt.reason = signInFailUnknownEmail
 		h.auditSignIn(c, attempt)
 		return utils.Unauthorized(c, "Invalid email or password")
@@ -187,6 +190,9 @@ func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
 
 	var user models.User
 	if err := h.DB.Where("LOWER(email) = ?", identity.Email).First(&user).Error; err != nil {
+		if utils.LookupFailed(err) {
+			return utils.Unavailable(c, err)
+		}
 		attempt.reason = signInFailNotRegistered
 		h.auditSignIn(c, attempt)
 		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_ACCOUNT_NOT_REGISTERED",
@@ -229,6 +235,9 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 func (h *AuthHandler) Me(c *fiber.Ctx) error {
 	var user models.User
 	if err := h.DB.First(&user, middleware.CurrentUserID(c)).Error; err != nil {
+		if utils.LookupFailed(err) {
+			return utils.Unavailable(c, err)
+		}
 		return utils.NotFound(c, "User not found")
 	}
 	return utils.OK(c, h.present(&user))
@@ -273,6 +282,9 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 
 	var user models.User
 	if err := h.DB.First(&user, middleware.CurrentUserID(c)).Error; err != nil {
+		if utils.LookupFailed(err) {
+			return utils.Unavailable(c, err)
+		}
 		return utils.NotFound(c, "User not found")
 	}
 	if !utils.CheckPassword(user.PasswordHash, req.CurrentPassword) {

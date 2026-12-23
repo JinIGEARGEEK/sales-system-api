@@ -121,6 +121,9 @@ func RequireAPIKey(db *gorm.DB) fiber.Handler {
 				Joins("JOIN users ON users.id = api_keys.owner_user_id").
 				Where("api_keys.key_hash = ?", hash).
 				Take(&row).Error
+			if utils.LookupFailed(err) {
+				return utils.Unavailable(c, err)
+			}
 			if err != nil {
 				return utils.Unauthorized(c, "Invalid API key")
 			}

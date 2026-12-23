@@ -163,6 +163,7 @@ X-API-Key: sk_live_<REDACTED-64-HEX-CHARS-SHOWN-ONLY-ONCE-HERE>
 | Header missing | `401 Unauthorized`: `{"error":{"code":"UNAUTHORIZED","message":"Missing X-API-Key header"}}` |
 | Key unknown, malformed, or revoked | `401 Unauthorized`: `{"error":{"code":"UNAUTHORIZED","message":"Invalid API key"}}` |
 | Owner account since deactivated | Same as above: a key stops working once its owner is deactivated (within 30 s, like a revoke) |
+| The key couldn't be checked (our database is unreachable) | `503 Service Unavailable`: `{"error":{"code":"SERVICE_UNAVAILABLE", ...}}`. Your key may be fine: retry later. Doesn't count as a refused key. |
 | Too many refused keys from your IP | `429 Too Many Requests` with `Retry-After`, after 20 refused keys (`401`) from one IP in 10 minutes, every `/open` request from it gets `429` until the window ends, without its key being checked. Missing headers and a valid key's own errors don't count. |
 | Valid key, endpoint outside its scopes | `403 Forbidden`: `{"error":{"code":"FORBIDDEN","message":"This API key lacks the deals:read scope"}}`. Where either of two scopes works, both are named: "lacks the payments:read or payment_schedules:read scope". |
 
@@ -1250,6 +1251,7 @@ Every error follows the same envelope:
 | 422 | `VALIDATION_ERROR` | An unparseable `updated_since` (any list, §11i), missing required field, invalid `website`/`email`/`phone` format, a Company `branch_code`/`postal_code` that isn't 5 digits, invalid `status`, a `size`/`revenue_size`/`role_title`/`category`/`source`/`business_unit` that isn't a valid/active option, a Contact `company_id` naming no Company, or an `assigned_to` that isn't an active sales-role user |
 | 429 | `TOO_MANY_REQUESTS` | Over 300 requests/minute on this key |
 | 500 | `INTERNAL_ERROR` | Unexpected server error: safe to retry (pair with an `Idempotency-Key`, §12a, on a Create so a retry after a `500` can't double-create) |
+| 503 | `SERVICE_UNAVAILABLE` | Our database couldn't be reached to check your key: safe to retry after a short wait |
 
 ## 14. Quick start (curl)
 

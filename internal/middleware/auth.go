@@ -18,7 +18,8 @@ const (
 
 // RequireAuth enforces the Bearer JWT convention in api-system-spec.md §1.2:
 // exactly a 401 on missing/expired/invalid token, matching the frontend's
-// axios interceptor redirect-to-/login behavior.
+// axios interceptor redirect-to-/login behavior. A database that can't answer
+// is a 503, never a 401: the token may be fine, and a 401 signs the user out.
 //
 // Beyond the signature/expiry check, it also rejects a structurally-valid
 // token whose holder has since been deactivated or logged out: it compares
@@ -52,6 +53,9 @@ func RequireAuth(cfg *config.Config, db *gorm.DB) fiber.Handler {
 				Select("is_active, token_version, role").
 				Where("id = ?", claims.UserID).
 				Take(&row).Error; err != nil {
+				if utils.LookupFailed(err) {
+					return utils.Unavailable(c, err)
+				}
 				return utils.Unauthorized(c, "Invalid or expired token")
 			}
 			state = authState{isActive: row.IsActive, tokenVersion: row.TokenVersion, role: row.Role}
@@ -99,7 +103,7 @@ func RequirePasswordChanged(db *gorm.DB, passwordLogin bool) fiber.Handler {
 		mustChange, cached := mustChangeCacheGet(userID)
 		if !cached {
 			if err := db.Model(&models.User{}).Where("id = ?", userID).Pluck("must_change_password", &mustChange).Error; err != nil {
-				return utils.Unauthorized(c, "Invalid or expired token")
+				return utils.Unavailable(c, err)
 			}
 			mustChangeCacheSet(userID, mustChange)
 		}

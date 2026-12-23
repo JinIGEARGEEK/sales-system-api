@@ -4,6 +4,12 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history: going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased: A database failure is no longer a 401
+
+- **Fixed:** when the database couldn't answer, the token check returned `401 Invalid or expired token`, so the frontend signed the user out although their token was fine. `RequireAuth`, the forced-password-change gate and `RequireAPIKey` now answer `503 SERVICE_UNAVAILABLE`; so do `POST /auth/login` (was `401 Invalid email or password`), `POST /auth/google` (was `403 GOOGLE_ACCOUNT_NOT_REGISTERED`), `GET /auth/me` and `POST /auth/change-password` (were `404`). A missing user or key is unchanged.
+- **Effect on integrations:** an outage no longer counts as refused API keys, so it can't get a caller's IP blocked for 10 minutes.
+- **Tests:** `internal/middleware/auth_outage_test.go`.
+
 ## Unreleased: Rich-text notes on Lead, Potential Customer and Company
 
 - **Changed:** `notes` on **Lead**, **Potential Customer (Prospect)** and **Company** now accepts and stores sanitized HTML in the existing column/JSON key (no migration), through the same sanitizer as Task `description` (`cleanRichField`, generalized from `cleanDescription`). It applies to `POST`/`PUT /leads|prospects|companies` and so to `PATCH` (which runs the PUT). Optional field: an empty editor body (`<p></p>`) stores `""`; only the 20000-byte raw cap applies (`422 notes too_long`); resending the unchanged stored value is always accepted, so an old long plain note never blocks another edit. Older rows stay plain text; reads return stored values unchanged.
