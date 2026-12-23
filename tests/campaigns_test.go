@@ -90,7 +90,7 @@ func TestCampaign_BulkCreateTasksAndProgress(t *testing.T) {
 		"targets": []map[string]interface{}{
 			{"related_type": "company", "related_id": company.ID},
 			{"related_type": "contact", "related_id": contact.ID},
-			// Duplicate of the first target — must be deduped, not create a
+			// Duplicate of the first target: must be deduped, not create a
 			// second Task for the same (type, id) pair.
 			{"related_type": "company", "related_id": company.ID},
 		},

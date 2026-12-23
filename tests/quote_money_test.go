@@ -32,7 +32,7 @@ func bulkInstallmentsRequest(t *testing.T, dealID uint, admin *models.User, amou
 
 // TestPaymentInstallmentBulkCreate_RejectsScheduleOverReceivable guards that
 // a generated schedule can't plan more than the Deal's receivable once its
-// existing installments are counted — and that a rejected batch inserts
+// existing installments are counted, and that a rejected batch inserts
 // nothing.
 func TestPaymentInstallmentBulkCreate_RejectsScheduleOverReceivable(t *testing.T) {
 	app, db := testutil.App(t)

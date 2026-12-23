@@ -10,19 +10,19 @@ import (
 )
 
 // The extraction logic above is split from ExtractFlowAccountQuote's own
-// fitz.NewFromMemory/doc.Text calls only in spirit — go-fitz doesn't expose
+// fitz.NewFromMemory/doc.Text calls only in spirit: go-fitz doesn't expose
 // a way to build a Document from a raw text string, so these tests exercise
 // the same regex/parsing pipeline directly against a fixture string shaped
 // exactly like go-fitz's real Text() output for a FlowAccount export
 // (glyph-bug placeholders included), rather than round-tripping an actual
-// PDF. The fixture is a redacted stand-in — company/customer/contact names
-// and item descriptions genericized — not a real quote; only the layout,
+// PDF. The fixture is a redacted stand-in: company/customer/contact names
+// and item descriptions genericized, not a real quote; only the layout,
 // the � placeholders in place of every สระอา, and the numbers matter.
 func flowAccountFixtureText() string {
 	// Deliberately mirrors real go-fitz output: paragraph-merged single-space
 	// text per "line", the header row repeated per page, and the
 	// company/customer footer block landing mid-description on the page
-	// break inside item 2 — the same layout quirk the real sample has.
+	// break inside item 2: the same layout quirk the real sample has.
 	page1 := "# ร�ยละเอียด จำ�นวน ร�ค�ต่อหน่วย ส่วนลด มูลค่�\n" +
 		"1 ส่วนเว็บไซต์หลักของระบบตัวอย่าง\n" +
 		"1 82,900.00   82,900.00\n" +
@@ -50,7 +50,7 @@ func TestFlowAccountGlyphFix(t *testing.T) {
 }
 
 // parseFlowAccountText runs the same field/table extraction
-// ExtractFlowAccountQuote does, minus the PDF-opening step — used directly
+// ExtractFlowAccountQuote does, minus the PDF-opening step: used directly
 // by these tests so they don't depend on go-fitz's own PDF I/O.
 func parseFlowAccountText(t *testing.T, raw string) *FlowAccountExtraction {
 	t.Helper()
@@ -126,7 +126,7 @@ func TestParseFlowAccountText(t *testing.T) {
 	assert.Equal(t, 1.0, out.Items[0].Qty)
 	assert.Equal(t, 82900.0, out.Items[0].Price)
 	// Item 2's description continues after the company/customer footer
-	// block that lands between its two halves on the page break — the
+	// block that lands between its two halves on the page break: the
 	// trailing-text handling should have re-joined them.
 	assert.Contains(t, out.Items[1].Description, "ระบบ CMS สำหรับจัดการเนื้อหา")
 	assert.Equal(t, 1.0, out.Items[1].Qty)

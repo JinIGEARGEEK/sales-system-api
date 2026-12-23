@@ -22,8 +22,8 @@ func (d *Deal) SyncWonAt(now time.Time) {
 }
 
 // BeforeSave runs SyncWonAt on every Create/Save of a Deal struct, so every
-// path that can change a Deal's status — Create, Update, UpdateStage, Lead
-// conversion, the bulk helpers — maintains won_at without each handler
+// path that can change a Deal's status: Create, Update, UpdateStage, Lead
+// conversion, the bulk helpers: maintains won_at without each handler
 // having to remember to. A column-only write (Update/Updates with a map,
 // UpdateColumn) doesn't persist hook changes; no handler changes status
 // that way, and any that ever does must set won_at itself.

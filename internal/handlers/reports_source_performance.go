@@ -12,13 +12,13 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// sourcePerformanceRow — one lead source, followed from Lead all the way to
+// sourcePerformanceRow: one lead source, followed from Lead all the way to
 // Won revenue (FR-CRM-005: the lead-source conversion report stops at
 // Qualified).
 type sourcePerformanceRow struct {
 	Source string `json:"source"`
 	// Leads created in the window with this source; Qualified = those that
-	// reached Qualified (status Qualified, or already converted to a Deal —
+	// reached Qualified (status Qualified, or already converted to a Deal:
 	// conversion leaves status at Qualified, but checking converted_deal_id
 	// too keeps a later status edit from hiding a real conversion).
 	Leads     int64 `json:"leads"`
@@ -27,7 +27,7 @@ type sourcePerformanceRow struct {
 	// (Σ deals.value, same revenue figure top-referrers uses).
 	DealsWon int64   `json:"deals_won"`
 	WonValue float64 `json:"won_value"`
-	// WinRate = DealsWon / Leads × 100 — lead-to-won, the end-to-end yield
+	// WinRate = DealsWon / Leads × 100: lead-to-won, the end-to-end yield
 	// of the source. 0 when Leads is 0.
 	WinRate float64 `json:"win_rate"`
 	// DirectDealsWon/DirectWonValue: Won Deals created in the window with no
@@ -47,7 +47,7 @@ func leadQualifiedSQL(db *gorm.DB, table string) (string, []interface{}) {
 	return "(" + table + ".status = ? OR " + table + ".converted_deal_id IS NOT NULL)", []interface{}{utils.QualifiedLeadStage(db)}
 }
 
-// fetchSourcePerformance — shared by SourcePerformance and its CSV export.
+// fetchSourcePerformance: shared by SourcePerformance and its CSV export.
 //
 // Deal → source link: a Lead-originated Deal is attributed to its Lead's
 // source, joined through either leads.converted_deal_id or deals.lead_id

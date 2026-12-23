@@ -4,7 +4,7 @@ FROM golang:1.26-alpine AS build
 WORKDIR /src
 
 # gcc/musl-dev: needed to cgo-link github.com/gen2brain/go-fitz (MuPDF, used
-# for FlowAccount PDF quote extraction) — it ships its own static MuPDF
+# for FlowAccount PDF quote extraction): it ships its own static MuPDF
 # libs per platform, so no separate MuPDF package/runtime dependency is
 # needed, just a C toolchain at build time.
 RUN apk add --no-cache gcc musl-dev
@@ -30,7 +30,7 @@ COPY --from=build /out/api ./api
 # Contract/Attachment files. WORKDIR creates /app root-owned, so without
 # pre-creating this as app the non-root process's os.MkdirAll("./uploads")
 # fails and every upload 500s. (A Railway Volume mounted here replaces this
-# directory with the volume's own root-owned mount — see the README.)
+# directory with the volume's own root-owned mount: see the README.)
 RUN mkdir -p ./uploads && chown app:app ./api ./uploads
 USER app
 

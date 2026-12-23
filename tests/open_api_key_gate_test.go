@@ -21,7 +21,7 @@ import (
 var routeParam = regexp.MustCompile(`:[A-Za-z0-9_]+\??`)
 
 // TestOpenAPI_EveryRouteRequiresValidKey walks every route the app actually
-// registers under /api/v1/open — not a hand-kept list — and asserts each one
+// registers under /api/v1/open (not a hand-kept list) and asserts each one
 // rejects a request with no key, a bogus key, or a staff Bearer JWT instead
 // of a key, with 401 before any handler runs. A new /open route that is
 // registered outside the RequireAPIKey group (or ahead of it) fails here.
@@ -65,7 +65,7 @@ func TestOpenAPI_EveryRouteRequiresValidKey(t *testing.T) {
 
 // TestOpenAPI_EveryRouteIsDocumented fails when an /open route is registered
 // without a matching operation in docs/swagger.json (add annotations, then
-// regenerate — see docs/embed.go).
+// regenerate; see docs/embed.go).
 func TestOpenAPI_EveryRouteIsDocumented(t *testing.T) {
 	app, _ := testutil.App(t)
 	var spec struct {
@@ -89,7 +89,7 @@ func TestOpenAPI_EveryRouteIsDocumented(t *testing.T) {
 var routeParamName = regexp.MustCompile(`:([A-Za-z0-9_]+)`)
 
 // TestOpenAPI_FailedKeyGuard: after OPEN_API_KEY_FAILURE_LIMIT refused keys
-// from one IP, /open answers 429 (Retry-After) without looking keys up —
+// from one IP, /open answers 429 (Retry-After) without looking keys up,
 // even a valid key from that IP waits out the window. Missing headers and a
 // valid key's own errors don't count.
 func TestOpenAPI_FailedKeyGuard(t *testing.T) {

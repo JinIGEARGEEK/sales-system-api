@@ -1,5 +1,5 @@
-// Package notifier tests using a real Postgres test DB via internal/testutil
-// — safe here (unlike internal/middleware) because internal/testutil does
+// Package notifier tests using a real Postgres test DB via internal/testutil:
+// safe here (unlike internal/middleware) because internal/testutil does
 // NOT import internal/notifier, so there's no import-cycle concern and this
 // can stay `package notifier` to reach the unexported check*/alreadyNotified/
 // recipientEmails helpers directly.
@@ -26,7 +26,7 @@ func ageProspect(t *testing.T, db *gorm.DB, id uint, age time.Duration) {
 }
 
 // snapshotProspectStages captures every ProspectStage row's mutable fields
-// and returns a func that restores them — needed because internal/testutil's
+// and returns a func that restores them: needed because internal/testutil's
 // TruncateAll deliberately does NOT truncate prospect_stages (it's seeded
 // once per test binary, not per test, see testutil.seedPipelineConfig), so a
 // test that mutates is_disqualified_stage/name on the shared seeded rows must
@@ -75,7 +75,7 @@ func seedTestProspect(t *testing.T, db *gorm.DB, status models.ProspectStatus, a
 }
 
 // --- checkProspectStaleRule: the "Disqualified-rename gap" regression (fixed
-// in 4e713b7) — an Admin renaming the ProspectStage flagged
+// in 4e713b7): an Admin renaming the ProspectStage flagged
 // IsDisqualifiedStage must NOT re-enable stale notifications for Prospects
 // sitting in that (renamed) stage, since checkProspectStaleRule is supposed
 // to resolve the exclusion by the flag, not by the hardcoded literal
@@ -86,7 +86,7 @@ func TestCheckProspectStaleRule_DisqualifiedRenameGap(t *testing.T) {
 	defer snapshotProspectStages(t, db)()
 
 	// Rename the seeded default "Disqualified" ProspectStage (is_disqualified_stage
-	// stays true) — this is exactly the scenario 4e713b7's commit message
+	// stays true); this is exactly the scenario 4e713b7's commit message
 	// describes: an Admin renaming the stage.
 	const renamedTo = "Not Interested"
 	require.NoError(t, db.Model(&models.ProspectStage{}).
@@ -97,14 +97,14 @@ func TestCheckProspectStaleRule_DisqualifiedRenameGap(t *testing.T) {
 	owner := testutil.CreateUser(t, db, models.RoleSalesRep)
 
 	// A Prospect sitting in the renamed disqualified stage, stale well past
-	// the threshold — must NOT be notified. Before the fix, the query
+	// the threshold: must NOT be notified. Before the fix, the query
 	// excluded only the literal "Disqualified", so this prospect (status ==
 	// "Not Interested") would have wrongly matched and gotten notified.
 	disqualified := seedTestProspect(t, db, models.ProspectStatus(renamedTo), &owner.ID)
 	ageProspect(t, db, disqualified.ID, 10*24*time.Hour)
 
 	// Control: a genuinely-stale, still-active Prospect must still be
-	// notified — proves the rule isn't just vacuously excluding everything.
+	// notified: proves the rule isn't just vacuously excluding everything.
 	active := seedTestProspect(t, db, models.ProspectStatusEngaging, &owner.ID)
 	ageProspect(t, db, active.ID, 10*24*time.Hour)
 
@@ -144,7 +144,7 @@ func TestCheckProspectStaleRule_FallsBackToLiteralWhenNoStageFlagged(t *testing.
 // TestCheckProspectStaleRule_ExactlyOneFlaggedStageWins covers the
 // terminal-stage-exclusivity invariant from 166c030: checkProspectStaleRule's
 // lookup (`Where("is_disqualified_stage = ?", true).First(...)`) only makes
-// sense — resolves one unambiguous name — when handlers enforce that at most
+// sense (resolves one unambiguous name) when handlers enforce that at most
 // one ProspectStage row can carry the flag at a time. This asserts the
 // happy-path contract that invariant is supposed to guarantee: with exactly
 // one row flagged, its exact (possibly custom) name is the one excluded, and
@@ -168,7 +168,7 @@ func TestCheckProspectStaleRule_ExactlyOneFlaggedStageWins(t *testing.T) {
 
 	// A Prospect that happens to carry the *old* literal name "Disqualified"
 	// as a free-form status value (never actually re-flagged) should NOT be
-	// treated as disqualified anymore — only the flagged row's current name
+	// treated as disqualified anymore, only the flagged row's current name
 	// ("Archived") is excluded.
 	staleUnderOldLiteral := seedTestProspect(t, db, models.ProspectStatusDisqualified, &owner.ID)
 	ageProspect(t, db, staleUnderOldLiteral.ID, 10*24*time.Hour)

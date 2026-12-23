@@ -16,7 +16,7 @@ import (
 var checkedAt = time.Date(2026, 12, 3, 2, 0, 0, 0, time.UTC)
 
 // testdata/dbd_ptt.json is DBD's real response for PTT (0107544000108),
-// captured 2026-12-03 — public registry data of a listed company.
+// captured 2026-12-03: public registry data of a listed company.
 func TestParseDBD_RealResponse(t *testing.T) {
 	body, err := os.ReadFile("testdata/dbd_ptt.json")
 	require.NoError(t, err)

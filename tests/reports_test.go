@@ -274,7 +274,7 @@ func TestProjectsAtRisk_OnlyOverdueAndUnfinished(t *testing.T) {
 // TestReports_EmptyResultsAreJSONArraysNotNull guards a real bug caught
 // while building these endpoints: a `var rows []T` destination that Scan
 // never touches (because zero rows matched) stays a nil Go slice, which
-// json.Marshal renders as `null`, not `[]` — and the frontend crashes
+// json.Marshal renders as `null`, not `[]`, and the frontend crashes
 // calling .map()/.length on a null response body. Every list-shaped report
 // endpoint must return `[]` on an empty result, not `null`.
 func TestReports_EmptyResultsAreJSONArraysNotNull(t *testing.T) {
@@ -548,7 +548,7 @@ func TestReports_ExportForbiddenForSalesRep(t *testing.T) {
 // TestContractsStuckExport_IncludesAssignedTo guards a real gap caught while
 // reviewing this endpoint: contractStuckRow gained an AssignedTo field (and
 // the JSON response surfaces it) without ContractsStuckExport's CSV header/
-// row ever being updated to match — the column was silently missing from the
+// row ever being updated to match: the column was silently missing from the
 // export while present in the JSON response for the same report.
 func TestContractsStuckExport_IncludesAssignedTo(t *testing.T) {
 	app, db := testutil.App(t)

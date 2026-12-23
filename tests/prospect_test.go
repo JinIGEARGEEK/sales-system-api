@@ -33,7 +33,7 @@ func TestProspectCreate_LinksCompanyID(t *testing.T) {
 
 // TestProspectTags_RoundTripThroughCreateAndUpdate guards that tags are
 // settable directly on Create/Update, unlike Lead's own leadForm (which only
-// exposes tags via bulk-tag) — Prospect deliberately mirrors Contact's
+// exposes tags via bulk-tag): Prospect deliberately mirrors Contact's
 // simpler pattern here instead, since editing one Prospect's tags at a time
 // from its detail page is a real workflow, not just a bulk-select action.
 func TestProspectTags_RoundTripThroughCreateAndUpdate(t *testing.T) {
@@ -63,7 +63,7 @@ func TestProspectTags_RoundTripThroughCreateAndUpdate(t *testing.T) {
 
 // TestProspectCreate_RejectsManualConvertedStatus guards
 // rejectManualConvertedStatus: ProspectStatusConverted's own doc comment says
-// it's set automatically by Convert only — a client passing
+// it's set automatically by Convert only: a client passing
 // status: "Converted" directly to Create must not be able to fake that
 // state (no Lead behind it, ConvertedLeadID never set).
 func TestProspectCreate_RejectsManualConvertedStatus(t *testing.T) {
@@ -123,7 +123,7 @@ func TestProspectUpdate_AllowsResubmittingAlreadyConvertedStatus(t *testing.T) {
 
 // TestProspectConvert_CreatesLeadAndReusesCompany guards the core Convert
 // path: reuses the Prospect's own linked Company (no duplicate), creates a
-// Lead back-referencing the Prospect, and flips the Prospect to Converted —
+// Lead back-referencing the Prospect, and flips the Prospect to Converted:
 // mirrors TestLeadConvert_ReusesLeadsExistingCompany's Lead→Deal coverage one
 // funnel stage earlier.
 func TestProspectConvert_CreatesLeadAndReusesCompany(t *testing.T) {
@@ -192,7 +192,7 @@ func TestProspectConvert_ExplicitCompanyIDOverridesProspectsOwnLink(t *testing.T
 }
 
 // TestProspectConvert_RejectsDoubleConversion guards the ConvertedLeadID
-// guard — converting an already-converted Prospect must 409, not silently
+// guard: converting an already-converted Prospect must 409, not silently
 // create a second Lead.
 func TestProspectConvert_RejectsDoubleConversion(t *testing.T) {
 	app, db := testutil.App(t)

@@ -17,7 +17,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// merge.go — POST /companies/:id/merge and POST /contacts/:id/merge
+// merge.go: POST /companies/:id/merge and POST /contacts/:id/merge
 // (api-system-spec.md §4/§5). :id is the record that survives; every
 // source_ids record has its references re-pointed at it (merge_refs.go), its
 // fields folded into the target's empty ones (merge_fill.go), and is then

@@ -98,12 +98,12 @@ func validateContactCompany(c *fiber.Ctx, db *gorm.DB, companyID uint) error {
 }
 
 // validateContactForm runs every check ContactHandler.Create and Update
-// share — required name (and, on Create, company_id — Update allows
+// share: required name (and, on Create, company_id, Update allows
 // company_id=0 to mean "keep the current Company", so requireCompanyID is
 // false there), email/phone format, active role_title, and status
 // normalization.
 //
-// Returns utils.ErrHandled (see its doc) if invalid — the caller should
+// Returns utils.ErrHandled (see its doc) if invalid: the caller should
 // `return nil`, not `return err`, exactly like every other validateX helper
 // in this codebase (see validateDealRequiredFields, deals.go).
 // storedRoleTitle is the Contact's saved job title on Update (nil on
@@ -307,7 +307,7 @@ func (h *ContactHandler) Update(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a contact
-// @Description Soft-delete (AuditedModel) — recoverable via Restore/Trash below. Never a hard delete, since Deal/Activity/Task records reference contact_id. Admin/Sales Manager only. Writes a contact/deleted audit entry.
+// @Description Soft-delete (AuditedModel): recoverable via Restore/Trash below. Never a hard delete, since Deal/Activity/Task records reference contact_id. Admin/Sales Manager only. Writes a contact/deleted audit entry.
 // @Tags contacts
 // @Security BearerAuth
 // @Param id path int true "Contact ID"

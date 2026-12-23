@@ -3,8 +3,8 @@ package models
 import "time"
 
 // CompanyRegistry is a snapshot of a Company's entry in the official juristic
-// person registry — today the Department of Business Development's open data
-// API (internal/registry) — taken when someone looked the Company up by its
+// person registry: today the Department of Business Development's open data
+// API (internal/registry): taken when someone looked the Company up by its
 // tax ID. Stored as one jsonb column (Company.Registry), written only by the
 // server (POST /companies/:id/registry/refresh), never by a Company PUT, so
 // it always reflects what the registry said at CheckedAt.

@@ -125,7 +125,7 @@ func TestDealReceivable(t *testing.T) {
 
 	incl := &models.Quote{Items: models.JSONItems{{Qty: 1, Price: 107000}}, PriceType: models.QuotePriceTypeInclTax, VatEnabled: true}
 	amount, _ = DealReceivable(0, incl)
-	assert.Equal(t, 107000.0, amount, "an incl_tax quote is owed exactly its prices — no VAT on top")
+	assert.Equal(t, 107000.0, amount, "an incl_tax quote is owed exactly its prices, no VAT on top")
 }
 
 // Every part is rounded to satang and the grand total is built from the

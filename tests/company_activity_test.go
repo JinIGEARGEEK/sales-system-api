@@ -14,7 +14,7 @@ import (
 
 // TestCompanyGet_LastActivityAt guards last_activity_at's definition:
 // MAX(activities.created_at) scoped to related_type = 'company' for THIS
-// company only — an Activity logged against a Deal (even one belonging to
+// company only: an Activity logged against a Deal (even one belonging to
 // this company) must not count, and a Company with no company-scoped
 // Activity at all must report null rather than erroring.
 func TestCompanyGet_LastActivityAt(t *testing.T) {
@@ -50,7 +50,7 @@ func TestCompanyGet_LastActivityAt(t *testing.T) {
 		require.NoError(t, db.Model(&models.Activity{}).Where("related_id = ? AND related_type = ? AND type = ?", company.ID, models.RelatedTypeCompany, models.ActivityTypeEmail).
 			Update("created_at", newer).Error)
 
-		// Deal-scoped Activity against a Deal that belongs to this company —
+		// Deal-scoped Activity against a Deal that belongs to this company:
 		// must NOT count toward last_activity_at (company-scoped only).
 		contact := seedContact(t, db, company.ID)
 		deal := &models.Deal{CompanyID: company.ID, ContactID: contact.ID, Title: "D", Stage: models.DealStageLead, Status: models.DealStatusOpen}

@@ -13,7 +13,7 @@ definitions:
       key_prefix:
         description: |-
           KeyPrefix is the raw key's first utils.APIKeyPrefixLen chars (the
-          "sk_live_" marker plus a few bytes of the secret) — stored only so an
+          "sk_live_" marker plus a few bytes of the secret): stored only so an
           Admin can tell keys apart in the list UI without the full secret ever
           touching the DB.
         type: string
@@ -25,7 +25,7 @@ definitions:
         type: integer
       revoked_at:
         description: |-
-          RevokedAt/RevokedBy record a soft revoke (IsActive=false) — kept
+          RevokedAt/RevokedBy record a soft revoke (IsActive=false): kept
           instead of deleting the row so a revoked key's audit trail (who made
           it, when, who killed it) survives for the Admin API-key list.
         type: string
@@ -58,19 +58,19 @@ definitions:
         type: string
       created_by_id:
         description: |-
-          CreatedByID — the author: the only user who may edit the activity
+          CreatedByID: the author: the only user who may edit the activity
           (ActivityHandler.Update).
         type: integer
       edited_at:
         description: |-
-          EditedAt — when the author last edited it (PUT /activities/:id); nil
+          EditedAt, when the author last edited it (PUT /activities/:id); nil
           if never. Separate from UpdatedAt, which a backdated create also sets.
         type: string
       id:
         type: integer
       mentioned_user_ids:
         description: |-
-          MentionedUserIDs — the teammates this note @mentions (FR-CRM-034),
+          MentionedUserIDs: the teammates this note @mentions (FR-CRM-034),
           as accepted by ActivityHandler.Create (handlers/mentions.go): each was
           notified in-app. The note itself keeps the readable "@First Last".
         items:
@@ -84,7 +84,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
         description: |-
-          Composite index on (related_type, related_id) — every List query filters
+          Composite index on (related_type, related_id); every List query filters
           on both together (see ActivityHandler.List), so this is far more
           effective than two separate single-column indexes bitmap-AND'd together.
       subject:
@@ -212,7 +212,7 @@ definitions:
         type: integer
       campaign_max_targets:
         description: |-
-          CampaignMaxTargets — the most people one campaign run may create tasks
+          CampaignMaxTargets: the most people one campaign run may create tasks
           for (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to
           MaxCampaignTargetsLimit; 200 by default (2026-12-05; was fixed at 200).
         type: integer
@@ -244,7 +244,7 @@ definitions:
         type: integer
       last_weekly_digest_at:
         description: |-
-          LastWeeklyDigestAt — when the digest last went out; server-set only,
+          LastWeeklyDigestAt, when the digest last went out; server-set only,
           so a restart mid-Monday can't send the same week twice.
         type: string
       lead_score_band_style:
@@ -293,7 +293,7 @@ definitions:
         type: integer
       lead_scoring_mql_threshold:
         description: |-
-          LeadScoringMqlThreshold — FR-CRM-007: the MQL band's lower bound (see
+          LeadScoringMqlThreshold: FR-CRM-007: the MQL band's lower bound (see
           the lead score model below). Lives here rather than a new
           singleton table since it's one more Admin-tunable number, same shape as
           the two fields above.
@@ -307,7 +307,7 @@ definitions:
         type: string
       require_signed_contract_before_won:
         description: |-
-          RequireSignedContractBeforeWon — FR-CRM-045: "configurable, not
+          RequireSignedContractBeforeWon: FR-CRM-045: "configurable, not
           hard-enforced by default," so it defaults false. When true,
           DealHandler blocks a Deal from moving into Won (via Create, Update, or
           UpdateStage) unless it already has at least one Contract with
@@ -315,11 +315,11 @@ definitions:
         type: boolean
       smtp_configured:
         description: |-
-          SMTPConfigured — read-only, derived from config.Config.SMTPHost at
+          SMTPConfigured: read-only, derived from config.Config.SMTPHost at
           request time (SettingsHandler.Get/Update set it), never persisted
           (gorm:"-"). Task due-date email reminders (internal/notifier,
           internal/utils/mailer.go) silently no-op with only a server-side log
-          line when SMTP_HOST is unset — this is the only place an Admin can see
+          line when SMTP_HOST is unset; this is the only place an Admin can see
           that from the app itself, closing a "why aren't reminder emails
           arriving" gap with zero visibility before this.
         type: boolean
@@ -327,7 +327,7 @@ definitions:
         type: string
       weekly_digest_enabled:
         description: |-
-          WeeklyDigestEnabled — the Monday-morning Overview Pipeline email to
+          WeeklyDigestEnabled: the Monday-morning Overview Pipeline email to
           Admins and Sales Managers (internal/notifier/weekly_digest.go). On by
           default; it only ever sends when SMTP is configured.
         type: boolean
@@ -335,7 +335,7 @@ definitions:
   github_com_igeargeek_sales-system-api_internal_models.Attachment:
     properties:
       caption:
-        description: Caption — an optional line about the file, shown under its name.
+        description: 'Caption: an optional line about the file, shown under its name.'
         type: string
       category:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AttachmentCategory'
@@ -359,7 +359,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AttachmentRelatedType'
         description: |-
-          Composite index on (related_type, related_id) — every List query filters
+          Composite index on (related_type, related_id); every List query filters
           on both together (see AttachmentHandler.List), same reasoning as Activity's.
       updated_at:
         type: string
@@ -490,7 +490,7 @@ definitions:
         type: string
       business_category:
         description: |-
-          BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the
+          BusinessCategory (หมวดธุรกิจ) is what the company does, in words: the
           registered objective when filled from the DBD lookup
           (CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.
           Like BranchCode, an update that omits it keeps the saved value.
@@ -502,7 +502,7 @@ definitions:
       custom_fields:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues'
-        description: CustomFields — Admin-defined custom field values; see Deal.CustomFields.
+        description: 'CustomFields: Admin-defined custom field values; see Deal.CustomFields.'
       deleted_at:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
@@ -521,7 +521,7 @@ definitions:
         type: string
       province:
         description: |-
-          Province (จังหวัด) — free text; the form offers Thailand's 77
+          Province (จังหวัด): free text; the form offers Thailand's 77
           provinces but any name is accepted (a branch abroad, an old spelling).
         type: string
       registry:
@@ -654,7 +654,7 @@ definitions:
       custom_fields:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues'
-        description: CustomFields — Admin-defined custom field values; see Deal.CustomFields.
+        description: 'CustomFields: Admin-defined custom field values; see Deal.CustomFields.'
       deleted_at:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
@@ -672,7 +672,7 @@ definitions:
         type: boolean
       line_id:
         description: |-
-          LineID — the contact's LINE ID (optional; carried over from the
+          LineID: the contact's LINE ID (optional; carried over from the
           Potential Customer/Lead a conversion created this Contact from).
         type: string
       marketing_consent:
@@ -687,7 +687,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActiveArchivedStatus'
         description: |-
-          index — mirrors Company.Status's own index: List/Export both filter on
+          index: mirrors Company.Status's own index: List/Export both filter on
           this column (applyContactFilters), same as Company's, so it shouldn't
           be the one AuditedModel resource among the two left doing a sequential
           scan for that filter as the table grows.
@@ -717,7 +717,7 @@ definitions:
         description: |-
           EffectiveStatus is the read-derived status to display: "expired" once a
           Signed contract's EndDate has passed, else Status. Never stored or
-          accepted on write — Status stays "signed", so the Won gate
+          accepted on write: Status stays "signed", so the Won gate
           (validateContractSignedBeforeWon, the frontend's useContractGate) keeps
           counting it, and a client that saves Status back never turns a
           lapsed-but-signed contract into a stored "expired" one. Filled by the
@@ -829,7 +829,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.BillingCycle'
         description: |-
-          BillingCycle/Price describe what the renewal is worth — informational
+          BillingCycle/Price describe what the renewal is worth: informational
           (and shown in the renewal Task), not used to generate any invoice:
           invoices are issued in FlowAccount, charged via a Contract.
       company_id:
@@ -937,7 +937,7 @@ definitions:
           at the handler layer, see DealHandler.Update).
       position:
         description: |-
-          Position orders this Deal's Kanban card within its own Stage lane only —
+          Position orders this Deal's Kanban card within its own Stage lane only;
           never compared across stages. Set to MAX(position)+1 in its lane on
           Create (including Lead conversion) and on any lane change that carries
           no position (the edit form, a dropdown-move), and to the client's
@@ -998,7 +998,7 @@ definitions:
         type: integer
       won_at:
         description: |-
-          WonAt is when the Deal became Won (status won), nil while it isn't —
+          WonAt is when the Deal became Won (status won), nil while it isn't:
           what the dashboard and reports count "won this period" by, rather than
           created_at. Kept in step with Status by the BeforeSave hook (won_at.go)
           on every struct write; see database.BackfillDealWonAt for older rows.
@@ -1124,7 +1124,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit'
         description: |-
-          BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a
+          BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go): a
           lightweight tag of which Project or Product this Lead is interested
           in, not a real FK into the Project/CustomerProduct tables (api-system-
           spec.md §7.1/§7.4 note this exact distinction for Deal; same applies
@@ -1182,14 +1182,14 @@ definitions:
         type: boolean
       job_title:
         description: |-
-          Fit inputs — scoring facts about the person. Optional on PUT: an
+          Fit inputs: scoring facts about the person. Optional on PUT: an
           omitted field keeps the stored value.
         type: string
       last_engaged_at:
         type: string
       line_id:
         description: |-
-          LineID — the contact's LINE ID (optional; carried over from the
+          LineID: the contact's LINE ID (optional; carried over from the
           Potential Customer on conversion).
         type: string
       location:
@@ -1206,7 +1206,7 @@ definitions:
         type: string
       position:
         description: |-
-          Position orders this Lead's Kanban card within its own Status lane only —
+          Position orders this Lead's Kanban card within its own Status lane only;
           see Deal.Position's doc comment (deal.go) for the full scheme; mirrored
           here identically, driven by LeadHandler.UpdateStatus.
         type: number
@@ -1218,7 +1218,7 @@ definitions:
       prospect_id:
         description: |-
           ProspectID is set when this Lead originated from a Marketing Prospect
-          via ProspectHandler.Convert (nil for a Lead created directly) — mirrors
+          via ProspectHandler.Convert (nil for a Lead created directly): mirrors
           Deal.LeadID's back-reference to its own originating record.
         type: integer
       referred_by_id:
@@ -1229,26 +1229,26 @@ definitions:
         description: |-
           ReferredByType/ReferredByID capture which existing Company or Contact
           referred this Lead in (relevant when Source is "Referral", but not
-          enforced to only that source — a rep can still record it if the source
+          enforced to only that source: a rep can still record it if the source
           changes later). Both-or-neither: validated together in the handler
           (models.IsValidReferrerType, activity.go), not via a DB constraint.
           Typed as ActivityRelatedType itself (not a bare string) so it stays
           compile-time-consistent with every other enum field on this struct
-          (Source/Status/BusinessUnit below) — restricted to just company/contact
+          (Source/Status/BusinessUnit below): restricted to just company/contact
           of that broader enum's values, since Deal/Prospect aren't valid referrers.
       sales_ready:
         description: |-
-          SalesReady is a rep's manual "Mark Sales Ready" — classification stays
+          SalesReady is a rep's manual "Mark Sales Ready": classification stays
           "sql" through every rescore while it's set.
         type: boolean
       sales_score:
         type: integer
       score:
         description: |-
-          Score/Classification — FR-CRM-006/007. Score (0–100) = Σ part score ×
+          Score/Classification: FR-CRM-006/007. Score (0–100) = Σ part score ×
           its weight (internal/scoring), recomputed whenever an input changes
           and daily (Recency, decay). The four part scores are each 0–100.
-          ScoreBand is the band Score falls in (cold, warm, mql, sql, hot — or
+          ScoreBand is the band Score falls in (cold, warm, mql, sql, hot, or
           a–d with the "grades" band style). MarketingScore and SalesScore
           (0–100) split engagement points by track. LastEngagedAt is what
           Recency counts from. Classification is the older 3-way bucket, kept
@@ -1524,7 +1524,7 @@ definitions:
     properties:
       create_task:
         description: |-
-          CreateTask — AutoMigrate adds this NOT NULL DEFAULT true, which also
+          CreateTask: AutoMigrate adds this NOT NULL DEFAULT true, which also
           backfills every pre-existing rule to true. Create must write an
           explicit false itself (GORM omits zero values for defaulted columns).
         type: boolean
@@ -1540,7 +1540,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationEntityType'
         description: |-
-          varchar(32), not (16) — "payment_installment" (20 chars) needs the
+          varchar(32), not (16): "payment_installment" (20 chars) needs the
           extra room; widened rather than shortening the value once RecipientRole
           on this same struct already uses varchar(32).
       id:
@@ -1656,7 +1656,7 @@ definitions:
   github_com_igeargeek_sales-system-api_internal_models.Payment:
     properties:
       amount:
-        description: Amount is the cash that arrived — net of any withholding tax.
+        description: 'Amount is the cash that arrived: net of any withholding tax.'
         type: number
       created_at:
         type: string
@@ -1681,7 +1681,7 @@ definitions:
           the same Deal. Linked payments settle their own installment first; the
           rest still waterfall in due-date order (utils.
           ComputeInstallmentStatusesFromPayments). App-level reference only, like
-          every other id column here — PaymentInstallmentHandler.Delete clears it.
+          every other id column here: PaymentInstallmentHandler.Delete clears it.
         type: integer
       method:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.PaymentMethod'
@@ -1703,7 +1703,7 @@ definitions:
       wht_certificate_received:
         description: |-
           WhtCertificateReceived tracks whether the customer's withholding tax
-          certificate (หนังสือรับรองการหักภาษี ณ ที่จ่าย, "50 ทวิ") has arrived —
+          certificate (หนังสือรับรองการหักภาษี ณ ที่จ่าย, "50 ทวิ") has arrived:
           accounting needs it to claim the WHT credit, and it often lags the
           payment by weeks.
         type: boolean
@@ -1750,7 +1750,7 @@ definitions:
       default_probability:
         description: |-
           DefaultProbability is the win probability a Deal entering this stage
-          gets when none is given (utils.DefaultProbabilityFor) — derived from
+          gets when none is given (utils.DefaultProbabilityFor): derived from
           the flags and the stage's place in the funnel, never stored. Filled on
           every /admin/pipeline-stages response so the frontend prefills the
           server's number rather than keeping a table of its own.
@@ -1850,7 +1850,7 @@ definitions:
         type: string
       completion_files:
         description: |-
-          CompletionFiles — the last closure's evidence files (0 to 5), in
+          CompletionFiles: the last closure's evidence files (0 to 5), in
           upload order. completion_file_url/completion_file_name mirror the
           first one, for clients written when a closure took a single file.
         items:
@@ -1878,7 +1878,7 @@ definitions:
       expected_proposal_date:
         description: |-
           ExpectedProposalDate/ExpectedStartDate are planning estimates set by
-          Sales before work is confirmed — distinct from StartDate (which is
+          Sales before work is confirmed: distinct from StartDate (which is
           record-creation time, not a schedule) and TargetEndDate (the deadline
           the projects-at-risk report checks). Both nullable: unknown until
           estimated.
@@ -1899,7 +1899,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectStatus'
         description: |-
-          index — List/Export both filter on this column (applyProjectFilters);
+          index: List/Export both filter on this column (applyProjectFilters);
           previously the one status column among Company/Contact/Project left
           unindexed despite the identical filter shape.
       target_end_date:
@@ -1933,7 +1933,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit'
         description: |-
-          BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a
+          BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go): a
           lightweight tag of which Project or Product this Prospect is interested
           in, not a real FK. Carried over automatically to the Lead on conversion.
       business_unit_item:
@@ -1966,7 +1966,7 @@ definitions:
       id:
         type: integer
       line_id:
-        description: LineID — the contact's LINE ID (optional, free text).
+        description: 'LineID: the contact''s LINE ID (optional, free text).'
         type: string
       marketing_consent:
         type: boolean
@@ -1979,7 +1979,7 @@ definitions:
       position:
         description: |-
           Position orders this Prospect's Kanban card within its own Status lane
-          only — see Deal.Position's doc comment (deal.go) for the full scheme;
+          only; see Deal.Position's doc comment (deal.go) for the full scheme;
           mirrored here identically, driven by ProspectHandler.UpdateStatus.
         type: number
       previous_stage:
@@ -2029,7 +2029,7 @@ definitions:
       deleted_by:
         type: integer
       description:
-        description: Description — same as PipelineStage.Description, for Prospects.
+        description: Description, same as PipelineStage.Description, for Prospects.
         type: string
       id:
         type: integer
@@ -2042,7 +2042,7 @@ definitions:
       sort_order:
         type: integer
       stale_days:
-        description: StaleDays — same as PipelineStage.StaleDays, for Prospects.
+        description: StaleDays, same as PipelineStage.StaleDays, for Prospects.
         type: integer
       updated_at:
         type: string
@@ -2070,7 +2070,7 @@ definitions:
       credit_days:
         description: |-
           CreditDays is purely informational context for ValidityDate (which
-          already serves as the actual due date/"ครบกำหนด") — how many days of
+          already serves as the actual due date/"ครบกำหนด"): how many days of
           credit were granted, not itself used in any date arithmetic here.
         type: integer
       deal_id:
@@ -2078,23 +2078,23 @@ definitions:
       discount_total:
         description: |-
           DiscountTotal is a flat currency amount subtracted once from the
-          items' summed (already-per-item-discounted) subtotal — independent of
+          items' summed (already-per-item-discounted) subtotal: independent of
           each QuoteItem's own DiscountPercent above.
         type: number
       extraction_status:
         description: |-
           ExtractionStatus/ExtractionWarnings record the outcome of best-effort
           field extraction from an uploaded FlowAccount PDF (Upload handler,
-          utils.ExtractFlowAccountQuote) — nil/empty for every Quote created the
+          utils.ExtractFlowAccountQuote): nil/empty for every Quote created the
           normal line-item way, since extraction never runs for those. "ok": every
           field extraction looked for was found and self-consistent. "partial":
           some fields extracted, ExtractionWarnings lists what's missing/suspect
-          (e.g. a recomputed total that doesn't match the PDF's printed one) —
+          (e.g. a recomputed total that doesn't match the PDF's printed one):
           the rep should double-check those before Sending. "failed": the upload
           still succeeded and the file is still attached, but the PDF didn't look
           like a FlowAccount export at all (or had no readable text layer), so
           nothing was pre-filled. A pointer for the same AutoMigrate-hazard
-          reason as Number above — existing rows never had this column.
+          reason as Number above: existing rows never had this column.
         type: string
       extraction_warnings:
         items:
@@ -2113,7 +2113,7 @@ definitions:
       issue_date:
         description: |-
           IssueDate is the quote's "as of" date (rendered as "วันที่" in the
-          quotation-builder reference) — parsed the same permissive way as
+          quotation-builder reference): parsed the same permissive way as
           ValidityDate via ParseFlexDate.
         type: string
       items:
@@ -2123,18 +2123,18 @@ definitions:
       notes:
         description: |-
           Notes prints on the exported PDF (payment terms, validity terms,
-          etc.) — InternalNotes deliberately never does; see ExportPDF, which
+          etc.): InternalNotes deliberately never does; see ExportPDF, which
           only ever reads Notes.
         type: string
       number:
         description: |-
           Number is a generated, immutable document number (e.g. "QT2026080004")
-          assigned once at Create time via utils.NextDocumentNumber — never
+          assigned once at Create time via utils.NextDocumentNumber; never
           user-edited afterward. See internal/utils/document_number.go. A
           pointer, not a plain string with "not null": AutoMigrate ADD COLUMN
           NOT NULL on a table that already has rows would fail outright on any
           pre-existing database (same class of hazard database.go already
-          avoids for other columns) — every Quote row created going forward
+          avoids for other columns); every Quote row created going forward
           always gets one, but rows from before this field existed stay nil
           rather than requiring a backfill. A unique index tolerates any number
           of NULLs in Postgres, so this doesn't relax uniqueness for quotes that
@@ -2145,7 +2145,7 @@ definitions:
       reference_number:
         description: |-
           ReferenceNumber is free-text, user-entered (e.g. the customer's own PO
-          number) — unrelated to Number above, which this system generates.
+          number): unrelated to Number above, which this system generates.
         type: string
       revision_no:
         type: integer
@@ -2160,7 +2160,7 @@ definitions:
       scope_of_work:
         description: |-
           ScopeOfWork is a free-text narrative describing the overall engagement
-          (deliverables/phases/terms) — separate from each line item's own
+          (deliverables/phases/terms): separate from each line item's own
           Description, which stays a short per-item label. Optional; rendered as
           a wrapped paragraph above the line-items table in ExportPDF.
         type: string
@@ -2174,7 +2174,7 @@ definitions:
         type: string
       vat_enabled:
         description: |-
-          VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals — no
+          VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals: no
           separate rate field, since 7% is the statutory rate, not something a
           quote should be able to override.
         type: boolean
@@ -2193,7 +2193,7 @@ definitions:
         type: string
       discount_percent:
         description: |-
-          DiscountPercent (0-100) reduces this item's own line total —
+          DiscountPercent (0-100) reduces this item's own line total:
           independent of Quote.DiscountTotal, which is a further flat-amount
           discount applied once across the whole quote's subtotal. Defaults to
           0 (no discount), so every item created before this field existed
@@ -2367,20 +2367,20 @@ definitions:
     properties:
       assigned_to:
         description: |-
-          AssignedTo is a TaskHandler.List filter column — indexed for the same
+          AssignedTo is a TaskHandler.List filter column: indexed for the same
           reason Deal.AssignedTo/Lead.AssignedTo are.
         type: integer
       campaign_id:
         description: |-
           CampaignID links a task to the Campaign it was bulk-created for (see
-          CampaignHandler.BulkCreateTasks) — nullable, since most tasks aren't
+          CampaignHandler.BulkCreateTasks): nullable, since most tasks aren't
           created as part of a campaign.
         type: integer
       created_at:
         type: string
       description:
         description: |-
-          Description is a free-text elaboration on Title, optional — kept as a
+          Description is a free-text elaboration on Title, optional: kept as a
           separate field rather than folded into Title so the task list can show
           a short name with the fuller detail available on demand.
         type: string
@@ -2409,7 +2409,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority'
         description: |-
-          Priority is a plain triage label (Low/Medium/High) — display-only, no
+          Priority is a plain triage label (Low/Medium/High): display-only, no
           automated behavior (unlike Status), same spirit as Deal.LostReason.
       related_id:
         type: integer
@@ -2417,7 +2417,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskRelatedType'
         description: |-
-          Composite index on (related_type, related_id) — every List query filters
+          Composite index on (related_type, related_id); every List query filters
           on both together (see TaskHandler.List), same reasoning as Activity's.
       status:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus'
@@ -2661,7 +2661,7 @@ definitions:
         description: |-
           MustChangePassword is set whenever an Admin assigns this account's password
           (creation or reset) and cleared once the holder sets their own via
-          POST /auth/change-password — see middleware.RequirePasswordChanged.
+          POST /auth/change-password; see middleware.RequirePasswordChanged.
         type: boolean
       notes:
         type: string
@@ -2703,7 +2703,7 @@ definitions:
       covered:
         description: |-
           Covered is how much of this installment's Amount has been paid,
-          cumulatively — see ComputeInstallmentStatusesFromPayments's doc for
+          cumulatively; see ComputeInstallmentStatusesFromPayments's doc for
           the waterfall allocation this comes from.
         type: number
       installment:
@@ -3034,7 +3034,7 @@ definitions:
     properties:
       end_date:
         description: |-
-          EndDate — the term's end, YYYY-MM-DD or RFC 3339, stored as a date.
+          EndDate: the term's end, YYYY-MM-DD or RFC 3339, stored as a date.
           On Update, omitted keeps the stored value and null/"" clears it.
         type: string
       quote_id:
@@ -3049,7 +3049,7 @@ definitions:
       company_name:
         description: |-
           CompanyName names the Company when Convert has to create one (no
-          company_id, and the Lead has no live Company) — see
+          company_id, and the Lead has no live Company); see
           resolveOrCreateCompany.
         type: string
       contact_id:
@@ -3103,7 +3103,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.BillingCycle'
         description: |-
-          BillingCycle/Price describe what the renewal is worth — informational
+          BillingCycle/Price describe what the renewal is worth: informational
           (and shown in the renewal Task), not used to generate any invoice:
           invoices are issued in FlowAccount, charged via a Contract.
       company_id:
@@ -3214,7 +3214,7 @@ definitions:
           at the handler layer, see DealHandler.Update).
       position:
         description: |-
-          Position orders this Deal's Kanban card within its own Stage lane only —
+          Position orders this Deal's Kanban card within its own Stage lane only;
           never compared across stages. Set to MAX(position)+1 in its lane on
           Create (including Lead conversion) and on any lane change that carries
           no position (the edit form, a dropdown-move), and to the client's
@@ -3277,7 +3277,7 @@ definitions:
         type: string
       won_at:
         description: |-
-          WonAt is when the Deal became Won (status won), nil while it isn't —
+          WonAt is when the Deal became Won (status won), nil while it isn't:
           what the dashboard and reports count "won this period" by, rather than
           created_at. Kept in step with Status by the BeforeSave hook (won_at.go)
           on every struct write; see database.BackfillDealWonAt for older rows.
@@ -3379,7 +3379,7 @@ definitions:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LostReason'
         description: |-
           LostReason is required on a move into a Lost stage, as on PUT (a
-          Deal already Lost with a stored reason may omit it to reposition) —
+          Deal already Lost with a stored reason may omit it to reposition):
           the Kanban drag and the Overview Pipeline's side panel (FR-CRM-123)
           both ask for it. Ignored on a move into any other stage.
       outcome_review:
@@ -3395,7 +3395,7 @@ definitions:
         description: |-
           Position is the Kanban drag-drop's computed insertion point within the
           destination Stage lane (a pointer so an omitted field, e.g. the mobile
-          dropdown-move, is distinguishable from an explicit 0) — see
+          dropdown-move, is distinguishable from an explicit 0); see
           Deal.Position's doc comment (models/deal.go).
         type: number
       stage:
@@ -3490,7 +3490,7 @@ definitions:
       accuracy_ratio:
         description: |-
           AccuracyRatio is ActualWonToDate / WeightedForecast, 0 when
-          WeightedForecast is 0 (nothing to divide by — e.g. a very early
+          WeightedForecast is 0 (nothing to divide by, e.g. a very early
           quarter with no snapshots yet).
         type: number
       actual_won_to_date:
@@ -3575,7 +3575,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadClassification'
         description: |-
-          Classification — FR-CRM-007. Only "sql" is honored as an explicit
+          Classification: FR-CRM-007. Only "sql" is honored as an explicit
           manual override (a rep marking a Lead "sales-ready"); any other value
           (including empty) falls back to the auto-computed mql/none result from
           computeAndClassify, so a client can't accidentally set "mql" directly.
@@ -3585,7 +3585,7 @@ definitions:
         type: integer
       disqualified_reason:
         description: |-
-          DisqualifiedReason — see resolveLeadDisqualifiedReason: kept while
+          DisqualifiedReason; see resolveLeadDisqualifiedReason: kept while
           the Lead stays disqualified and the key is omitted, cleared when it
           leaves the disqualified stage.
         type: string
@@ -3595,7 +3595,7 @@ definitions:
         type: boolean
       job_title:
         description: |-
-          Lead-scoring Fit inputs and the manual Sales Ready mark — pointers so
+          Lead-scoring Fit inputs and the manual Sales Ready mark: pointers so
           an omitted field keeps the stored value on PUT (older clients don't
           send them). sales_ready: false clears a mark; classification "sql"
           still sets one.
@@ -3703,7 +3703,7 @@ definitions:
     properties:
       disqualified_reason:
         description: |-
-          DisqualifiedReason (optional) — see resolveLeadDisqualifiedReason:
+          DisqualifiedReason (optional); see resolveLeadDisqualifiedReason:
           stored when moving into the disqualified stage, kept there when
           omitted, cleared on any move out of it.
         type: string
@@ -3720,7 +3720,7 @@ definitions:
         description: |-
           Position is the Kanban drag-drop's computed insertion point within the
           destination Status lane (a pointer so an omitted field, e.g. the mobile
-          dropdown-move, is distinguishable from an explicit 0) — see
+          dropdown-move, is distinguishable from an explicit 0); see
           Lead.Position's doc comment (models/lead.go).
         type: number
       status:
@@ -3831,13 +3831,14 @@ definitions:
       activity_id:
         type: integer
       actor_id:
-        description: 'ActorID — who caused it: the mentioning user. Nil for task reminders.'
+        description: 'ActorID, who caused it: the mentioning user. Nil for task reminders.'
         type: integer
       actor_name:
-        description: ActorName — the mentioning user's "First Last"; "" for task reminders.
+        description: 'ActorName: the mentioning user''s "First Last"; "" for task
+          reminders.'
         type: string
       body:
-        description: Body — the start of the Activity notes for a mention; "" otherwise.
+        description: 'Body: the start of the Activity notes for a mention; "" otherwise.'
         type: string
       created_at:
         type: string
@@ -3857,22 +3858,22 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
         description: |-
-          RelatedType/RelatedID/RelatedName — the Deal/Contact/Company/
+          RelatedType/RelatedID/RelatedName: the Deal/Contact/Company/
           Prospect/Lead the source Task or Activity belongs to.
       task_id:
         type: integer
       task_status:
         allOf:
         - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus'
-        description: TaskStatus/DueDate — the Task's current state, for task_* rows.
+        description: 'TaskStatus/DueDate: the Task''s current state, for task_* rows.'
       team_card_id:
         description: |-
-          TeamCardID — the Team Board card the alert is about (team_card_*
+          TeamCardID: the Team Board card the alert is about (team_card_*
           kinds); listed as related_type "team_card" / related_id.
         type: integer
       title:
         description: |-
-          Title — the Task title or the Activity subject at the time of the
+          Title: the Task title or the Activity subject at the time of the
           alert, so the list reads the way it did when it fired.
         type: string
       user_id:
@@ -3885,7 +3886,7 @@ definitions:
     properties:
       create_task:
         description: |-
-          CreateTask — optional; defaults to true on Create, unchanged on Update
+          CreateTask: optional; defaults to true on Create, unchanged on Update
           when omitted.
         type: boolean
       entity_type:
@@ -4178,7 +4179,7 @@ definitions:
       allow_overpayment:
         description: |-
           AllowOverpayment lets this save take the Deal's settled total (cash +
-          WHT) past its receivable; without it that's a 422. Not stored — the
+          WHT) past its receivable; without it that's a 422. Not stored: the
           audit entry records that it was used.
         type: boolean
       amount:
@@ -4188,7 +4189,7 @@ definitions:
       installment_id:
         description: |-
           InstallmentID is raw so Update can tell "absent" (keep) from null
-          (unlink) from a number (link) — a plain *uint can't.
+          (unlink) from a number (link): a plain *uint can't.
         type: integer
       method:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.PaymentMethod'
@@ -4269,7 +4270,7 @@ definitions:
       company_id:
         type: integer
       company_name:
-        description: CompanyName — see convertRequest.CompanyName.
+        description: CompanyName; see convertRequest.CompanyName.
         type: string
       contact_id:
         type: integer
@@ -4327,7 +4328,7 @@ definitions:
       tags:
         description: |-
           Tags is settable directly here (unlike Lead's own leadForm, which only
-          exposes tags via bulk-tag) — mirrors Contact's simpler pattern instead,
+          exposes tags via bulk-tag): mirrors Contact's simpler pattern instead,
           since Marketing editing a single Prospect's tags one at a time from its
           detail page is a real, expected workflow.
         items:
@@ -4361,7 +4362,7 @@ definitions:
         description: |-
           Position is the Kanban drag-drop's computed insertion point within the
           destination Status lane (a pointer so an omitted field, e.g. the mobile
-          dropdown-move, is distinguishable from an explicit 0) — see
+          dropdown-move, is distinguishable from an explicit 0); see
           Prospect.Position's doc comment (models/prospect.go).
         type: number
       status:
@@ -4387,7 +4388,7 @@ definitions:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.QuotePriceType'
       reference_number:
         description: |-
-          The rest are all optional/additive (quotation-builder rebuild) — a
+          The rest are all optional/additive (quotation-builder rebuild): a
           caller that omits them entirely (any pre-existing client) behaves
           exactly as before: zero-value CreditDays/WhtRate/DiscountTotal, empty
           PriceType (defaulted below), VatEnabled/WhtEnabled left at whatever
@@ -4438,7 +4439,7 @@ definitions:
       credit_days:
         description: |-
           CreditDays is purely informational context for ValidityDate (which
-          already serves as the actual due date/"ครบกำหนด") — how many days of
+          already serves as the actual due date/"ครบกำหนด"): how many days of
           credit were granted, not itself used in any date arithmetic here.
         type: integer
       deal_id:
@@ -4448,23 +4449,23 @@ definitions:
       discount_total:
         description: |-
           DiscountTotal is a flat currency amount subtracted once from the
-          items' summed (already-per-item-discounted) subtotal — independent of
+          items' summed (already-per-item-discounted) subtotal: independent of
           each QuoteItem's own DiscountPercent above.
         type: number
       extraction_status:
         description: |-
           ExtractionStatus/ExtractionWarnings record the outcome of best-effort
           field extraction from an uploaded FlowAccount PDF (Upload handler,
-          utils.ExtractFlowAccountQuote) — nil/empty for every Quote created the
+          utils.ExtractFlowAccountQuote): nil/empty for every Quote created the
           normal line-item way, since extraction never runs for those. "ok": every
           field extraction looked for was found and self-consistent. "partial":
           some fields extracted, ExtractionWarnings lists what's missing/suspect
-          (e.g. a recomputed total that doesn't match the PDF's printed one) —
+          (e.g. a recomputed total that doesn't match the PDF's printed one):
           the rep should double-check those before Sending. "failed": the upload
           still succeeded and the file is still attached, but the PDF didn't look
           like a FlowAccount export at all (or had no readable text layer), so
           nothing was pre-filled. A pointer for the same AutoMigrate-hazard
-          reason as Number above — existing rows never had this column.
+          reason as Number above: existing rows never had this column.
         type: string
       extraction_warnings:
         items:
@@ -4483,7 +4484,7 @@ definitions:
       issue_date:
         description: |-
           IssueDate is the quote's "as of" date (rendered as "วันที่" in the
-          quotation-builder reference) — parsed the same permissive way as
+          quotation-builder reference): parsed the same permissive way as
           ValidityDate via ParseFlexDate.
         type: string
       items:
@@ -4493,18 +4494,18 @@ definitions:
       notes:
         description: |-
           Notes prints on the exported PDF (payment terms, validity terms,
-          etc.) — InternalNotes deliberately never does; see ExportPDF, which
+          etc.): InternalNotes deliberately never does; see ExportPDF, which
           only ever reads Notes.
         type: string
       number:
         description: |-
           Number is a generated, immutable document number (e.g. "QT2026080004")
-          assigned once at Create time via utils.NextDocumentNumber — never
+          assigned once at Create time via utils.NextDocumentNumber; never
           user-edited afterward. See internal/utils/document_number.go. A
           pointer, not a plain string with "not null": AutoMigrate ADD COLUMN
           NOT NULL on a table that already has rows would fail outright on any
           pre-existing database (same class of hazard database.go already
-          avoids for other columns) — every Quote row created going forward
+          avoids for other columns); every Quote row created going forward
           always gets one, but rows from before this field existed stay nil
           rather than requiring a backfill. A unique index tolerates any number
           of NULLs in Postgres, so this doesn't relax uniqueness for quotes that
@@ -4515,7 +4516,7 @@ definitions:
       reference_number:
         description: |-
           ReferenceNumber is free-text, user-entered (e.g. the customer's own PO
-          number) — unrelated to Number above, which this system generates.
+          number): unrelated to Number above, which this system generates.
         type: string
       revision_no:
         type: integer
@@ -4530,7 +4531,7 @@ definitions:
       scope_of_work:
         description: |-
           ScopeOfWork is a free-text narrative describing the overall engagement
-          (deliverables/phases/terms) — separate from each line item's own
+          (deliverables/phases/terms): separate from each line item's own
           Description, which stays a short per-item label. Optional; rendered as
           a wrapped paragraph above the line-items table in ExportPDF.
         type: string
@@ -4544,7 +4545,7 @@ definitions:
         type: string
       vat_enabled:
         description: |-
-          VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals — no
+          VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals: no
           separate rate field, since 7% is the statutory rate, not something a
           quote should be able to override.
         type: boolean
@@ -4718,7 +4719,7 @@ definitions:
       leads:
         description: |-
           Leads created in the window with this source; Qualified = those that
-          reached Qualified (status Qualified, or already converted to a Deal —
+          reached Qualified (status Qualified, or already converted to a Deal:
           conversion leaves status at Qualified, but checking converted_deal_id
           too keeps a later status edit from hiding a real conversion).
         type: integer
@@ -4728,7 +4729,7 @@ definitions:
         type: string
       win_rate:
         description: |-
-          WinRate = DealsWon / Leads × 100 — lead-to-won, the end-to-end yield
+          WinRate = DealsWon / Leads × 100: lead-to-won, the end-to-end yield
           of the source. 0 when Leads is 0.
         type: number
       won_value:
@@ -4968,7 +4969,7 @@ definitions:
         description: |-
           MustChangePassword is set whenever an Admin assigns this account's password
           (creation or reset) and cleared once the holder sets their own via
-          POST /auth/change-password — see middleware.RequirePasswordChanged.
+          POST /auth/change-password; see middleware.RequirePasswordChanged.
         type: boolean
       notes:
         type: string
@@ -5002,7 +5003,7 @@ info:
   contact: {}
   description: |-
     CRM/sales-pipeline API. Covers most staff routes and every
-    /open/* (X-API-Key) route — tests/open_api_key_gate_test.go fails
+    /open/* (X-API-Key) route: tests/open_api_key_gate_test.go fails
     when an /open route is missing here. biz_spec/api-system-spec.md
     stays the complete contract. Run `go run github.com/swaggo/swag/cmd/swag@v1.16.6
     init -g cmd/api/main.go -o docs --parseDependency --parseInternal` from the
@@ -5286,8 +5287,8 @@ paths:
       - ad-campaigns
   /admin/api-keys:
     get:
-      description: Returns every API key's metadata — never the raw secret, which
-        is only ever shown once at Create.
+      description: Returns every API key's metadata; never the raw secret, which is
+        only ever shown once at Create.
       produces:
       - application/json
       responses:
@@ -5304,12 +5305,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new open-API key acting as owner_user_id (must be an
-        active existing User — the key inherits that user's role and attributes created_by/updated_by
+      description: 'Creates a new open-API key acting as owner_user_id (must be an
+        active existing User: the key inherits that user''s role and attributes created_by/updated_by
         to them on every /open/* write). preset (expense, marketing, operations, legacy)
         and/or scopes choose what the key may call; with neither, it gets the legacy
-        scope set. Returns the raw key in the "key" field — shown exactly once; only
-        its hash is ever persisted.
+        scope set. Returns the raw key in the "key" field: shown exactly once; only
+        its hash is ever persisted.'
       parameters:
       - description: API key fields
         in: body
@@ -5343,10 +5344,10 @@ paths:
       - admin
   /admin/api-keys/{id}/logs:
     get:
-      description: Returns this key's POST/PUT calls against /open/companies and /open/contacts
-        (see models.OpenAPIRequestLog) — distinct from /audit-log, whose actor is
-        the key's owner USER (several keys can share one owner), so this is the only
-        place "which specific integration made this change" is answerable.
+      description: 'Returns this key''s POST/PUT calls against /open/companies and
+        /open/contacts (see models.OpenAPIRequestLog): distinct from /audit-log, whose
+        actor is the key''s owner USER (several keys can share one owner), so this
+        is the only place "which specific integration made this change" is answerable.'
       parameters:
       - description: API key ID
         in: path
@@ -6071,7 +6072,7 @@ paths:
       - admin/lead-stages
   /admin/lead-stages/{id}:
     delete:
-      description: 'Admin-only. Soft-delete (is_active: false) — existing Leads keep
+      description: 'Admin-only. Soft-delete (is_active: false); existing Leads keep
         the name; new saves can''t pick it.'
       parameters:
       - description: Lead status ID
@@ -6302,7 +6303,7 @@ paths:
       - admin/pipeline-stages
   /admin/pipeline-stages/{id}:
     delete:
-      description: 'Admin-only. Soft-delete (is_active: false) — existing Deals may
+      description: 'Admin-only. Soft-delete (is_active: false); existing Deals may
         still reference the name.'
       parameters:
       - description: Pipeline stage ID
@@ -6507,7 +6508,7 @@ paths:
       - admin/prospect-stages
   /admin/prospect-stages/{id}:
     delete:
-      description: 'Admin-only. Soft-delete (is_active: false) — existing Potential
+      description: 'Admin-only. Soft-delete (is_active: false); existing Potential
         Customers may still reference the name.'
       parameters:
       - description: Prospect stage ID
@@ -6689,9 +6690,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Admin-only. One row per (year, quarter); creating a second row
-        for the same period is rejected — PATCH the existing one instead. quarter
-        must be 1-4, year must be a valid year, and target_value must be non-negative.
+      description: 'Admin-only. One row per (year, quarter); creating a second row
+        for the same period is rejected: PATCH the existing one instead. quarter must
+        be 1-4, year must be a valid year, and target_value must be non-negative.'
       parameters:
       - description: Sales target fields
         in: body
@@ -6718,8 +6719,8 @@ paths:
       - admin/sales-targets
   /admin/sales-targets/{id}:
     delete:
-      description: Admin-only. A hard delete (unlike PipelineStage's soft-delete)
-        — nothing else references a SalesTarget row by ID, and removing one just reverts
+      description: Admin-only. A hard delete (unlike PipelineStage's soft-delete);
+        nothing else references a SalesTarget row by ID, and removing one just reverts
         that period to the flat AppSettings.QuarterlySalesTarget/4 fallback.
       parameters:
       - description: Sales target ID
@@ -6794,13 +6795,13 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Admin-only. quarterly_sales_target and annual_revenue_goal are
+      description: 'Admin-only. quarterly_sales_target and annual_revenue_goal are
         required on every PATCH (this is a singleton row, not a per-field partial-update
         resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won,
         weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF
         letterhead fields (company_name, company_name_en, company_address, company_tax_id,
-        company_branch_code — 5 digits, company_phone, company_email, company_website,
-        quote_terms; "" clears one) are optional and left unchanged if omitted.
+        company_branch_code: 5 digits, company_phone, company_email, company_website,
+        quote_terms; "" clears one) are optional and left unchanged if omitted.'
       parameters:
       - description: Settings fields
         in: body
@@ -6973,9 +6974,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Registers url to receive events (names from GET /admin/webhooks/events,
+      description: 'Registers url to receive events (names from GET /admin/webhooks/events,
         or "*" for all). url must be https outside development. Returns the signing
-        secret in "secret" — shown only here and on rotate.
+        secret in "secret": shown only here and on rotate.'
       parameters:
       - description: name, url, events
         in: body
@@ -7293,34 +7294,34 @@ paths:
       - attachments
   /audit-log:
     get:
-      description: 'Append-only audit log, read-only (NFR-007) — no write handlers
+      description: 'Append-only audit log, read-only (NFR-007): no write handlers
         exist for this resource at all. Non-Admin callers are hard-restricted server-side
         (not just route-gated) to a fixed slice of Deal history: entity_type=deal,
         ignoring any entity_type/actor_id they pass. Within that slice, allowed actions
-        differ by role — Sales Rep sees stage_changed only; Sales Manager additionally
+        differ by role: Sales Rep sees stage_changed only; Sales Manager additionally
         sees reassigned/bulk_reassigned (the Deal detail page''s "Owner History" card,
         FR-CRM-025/M-8). Admin has full reach across all entity types (settings, project,
         customer_product, deal, etc.) and may filter by entity_type/actor_id. entity_id/date_from/date_to
         apply to every role, so a non-Admin can still request a specific Deal''s history
         or a date-bounded slice.'
       parameters:
-      - description: Filter by entity type (Admin only — ignored for Sales Rep/Sales
-          Manager, who are hard-restricted to entity_type=deal)
+      - description: 'Filter by entity type (Admin only: ignored for Sales Rep/Sales
+          Manager, who are hard-restricted to entity_type=deal)'
         in: query
         name: entity_type
         type: string
-      - description: Filter by acting user ID (Admin only — ignored for Sales Rep/Sales
-          Manager)
+      - description: 'Filter by acting user ID (Admin only: ignored for Sales Rep/Sales
+          Manager)'
         in: query
         name: actor_id
         type: string
-      - description: Filter by action (e.g. stage_changed) — applies to all roles,
-          narrowing within the role's visible slice
+      - description: 'Filter by action (e.g. stage_changed): applies to all roles,
+          narrowing within the role''s visible slice'
         in: query
         name: action
         type: string
-      - description: Filter by entity ID (e.g. a specific Deal ID) — applies to all
-          roles
+      - description: 'Filter by entity ID (e.g. a specific Deal ID): applies to all
+          roles'
         in: query
         name: entity_id
         type: string
@@ -7442,11 +7443,11 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a Company. name is required; size/revenue_size must each
+      description: 'Creates a Company. name is required; size/revenue_size must each
         match an active configured option (see /admin/company-sizes, /admin/revenue-sizes).
-        industry is free text — any non-empty value is auto-registered as an active
-        /admin/industries option if it isn't one already. domain is derived server-side
-        from website.
+        industry is free text: any non-empty value is auto-registered as an active
+        /admin/industries option if it isn''t one already. domain is derived server-side
+        from website.'
       parameters:
       - description: Company fields
         in: body
@@ -7485,8 +7486,8 @@ paths:
       - companies
   /companies/{companyId}/products:
     get:
-      description: Lists a Company's Customer-Product records with the Product merged
-        in — powers the Company profile's "Products in use" section. FR-CRM-066.
+      description: 'Lists a Company''s Customer-Product records with the Product merged
+        in: powers the Company profile''s "Products in use" section. FR-CRM-066.'
       parameters:
       - description: Company ID
         in: path
@@ -7516,7 +7517,7 @@ paths:
         start_date defaults to now when omitted; end_date is optional (RFC 3339 or
         YYYY-MM-DD, 422 if unparseable); status defaults to "Interested". Optional
         renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle
-        (monthly|quarterly|half_yearly|yearly|one_time), price (>= 0) — renewal_date
+        (monthly|quarterly|half_yearly|yearly|one_time), price (>= 0); renewal_date
         drives the customer_product_renewal notification rule.'
       parameters:
       - description: Company ID
@@ -7554,8 +7555,8 @@ paths:
       - products
   /companies/{companyId}/projects:
     get:
-      description: Lists a Company's Projects, newest first — powers the Company profile's
-        "Projects" section. FR-CRM-070.
+      description: 'Lists a Company''s Projects, newest first: powers the Company
+        profile''s "Projects" section. FR-CRM-070.'
       parameters:
       - description: Company ID
         in: path
@@ -7618,10 +7619,10 @@ paths:
       - projects
   /companies/{id}:
     delete:
-      description: Soft-delete (AuditedModel) — recoverable via Restore/Trash below.
+      description: 'Soft-delete (AuditedModel): recoverable via Restore/Trash below.
         Never a hard delete, since Deals/Contacts/Payments reference company_id. Admin/Sales
         Manager only; 409 while the Company has an open or Won Deal. Writes a company/deleted
-        audit entry.
+        audit entry.'
       parameters:
       - description: Company ID
         in: path
@@ -7841,12 +7842,12 @@ paths:
       - companies
   /companies/{id}/registry/refresh:
     post:
-      description: Looks the Company's own tax_id up in the official registry (as
-        GET /companies/registry-lookup) and saves the result as its `registry` snapshot
-        — the only way that field is written. Doesn't touch any other field. 422 when
+      description: 'Looks the Company''s own tax_id up in the official registry (as
+        GET /companies/registry-lookup) and saves the result as its `registry` snapshot:
+        the only way that field is written. Doesn''t touch any other field. 422 when
         the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot
         is kept); 503 REGISTRY_UNAVAILABLE; 429 REGISTRY_BUSY or TOO_MANY_REQUESTS
-        (shares the lookup's per-user limit).
+        (shares the lookup''s per-user limit).'
       parameters:
       - description: Company ID
         in: path
@@ -7948,8 +7949,8 @@ paths:
       consumes:
       - multipart/form-data
       description: 'Uploads a CSV file (header row skipped, up to 10MB / 5000 data
-        rows) with columns name,industry,size,website — name is required per row.
-        A row matches an existing Company by normalized website domain, else by case-insensitive/whitespace-trimmed
+        rows) with columns name,industry,size,website: name is required per row. A
+        row matches an existing Company by normalized website domain, else by case-insensitive/whitespace-trimmed
         name when the row or that Company has no website (FR-CRM-014): a match is
         updated (name is kept; industry/size/website only when the CSV cell is non-empty),
         otherwise a new Company is created. Runs in one transaction with a savepoint
@@ -7992,7 +7993,7 @@ paths:
         file, maps its columns onto these fields and sends the rows as JSON (at most
         5000). Each row needs company.name; contact is optional, but needs a name
         when any contact field is filled. Validation (website domain, email, phone,
-        active job title — matched case-insensitively) skips a row without writing
+        active job title: matched case-insensitively) skips a row without writing
         it. Companies dedupe exactly like POST /companies/import (website domain,
         else name when either side has no website; a match keeps its name and only
         non-empty cells overwrite), contacts like POST /contacts/import (normalized
@@ -8033,17 +8034,17 @@ paths:
       - companies
   /companies/registry-lookup:
     get:
-      description: Asks the Department of Business Development's open data registry
+      description: 'Asks the Department of Business Development''s open data registry
         for the juristic person with this 13-digit tax ID and returns its snapshot
         (names, type, status, registration date, capital, head office, objective,
-        address — no postcode), for prefilling a Company form, plus existing_companies
-        — the Companies already in the CRM with this tax ID (any branch), so the form
+        address: no postcode), for prefilling a Company form, plus existing_companies;
+        the Companies already in the CRM with this tax ID (any branch), so the form
         can link to them instead of creating a duplicate. Nothing is saved. Cached
         24 h per tax ID; limited to 30 lookups/refreshes a minute per user. 422 for
-        a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND
+        a tax ID that isn''t 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND
         when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when
-        it can't be reached; 429 REGISTRY_BUSY (Retry-After) when too many lookups
-        are queued for the registry, TOO_MANY_REQUESTS past the per-user limit.
+        it can''t be reached; 429 REGISTRY_BUSY (Retry-After) when too many lookups
+        are queued for the registry, TOO_MANY_REQUESTS past the per-user limit.'
       parameters:
       - description: 13-digit tax ID (spaces/dashes allowed)
         in: query
@@ -8211,9 +8212,9 @@ paths:
       - contacts
   /contacts/{id}:
     delete:
-      description: Soft-delete (AuditedModel) — recoverable via Restore/Trash below.
+      description: 'Soft-delete (AuditedModel): recoverable via Restore/Trash below.
         Never a hard delete, since Deal/Activity/Task records reference contact_id.
-        Admin/Sales Manager only. Writes a contact/deleted audit entry.
+        Admin/Sales Manager only. Writes a contact/deleted audit entry.'
       parameters:
       - description: Contact ID
         in: path
@@ -8552,13 +8553,13 @@ paths:
       consumes:
       - multipart/form-data
       description: 'Uploads a CSV file (header row skipped, up to 10MB / 5000 data
-        rows) with columns company_id,name,email,phone,role_title — company_id (a
-        whole number) and name are required per row, and every company_id must be
-        an existing Company (422 before anything is imported). Dedupes by email per
-        FR-CRM-014, case-insensitively and within the row''s own Company: a match
-        there is updated (name always; phone/role_title only when the CSV cell is
-        non-empty), otherwise a new Contact is created — a Contact is never moved
-        to another Company. Same savepoint-per-row treatment as ImportCompanies.'
+        rows) with columns company_id,name,email,phone,role_title: company_id (a whole
+        number) and name are required per row, and every company_id must be an existing
+        Company (422 before anything is imported). Dedupes by email per FR-CRM-014,
+        case-insensitively and within the row''s own Company: a match there is updated
+        (name always; phone/role_title only when the CSV cell is non-empty), otherwise
+        a new Contact is created; a Contact is never moved to another Company. Same
+        savepoint-per-row treatment as ImportCompanies.'
       parameters:
       - description: 'CSV file: company_id,name,email,phone,role_title'
         in: formData
@@ -8624,8 +8625,8 @@ paths:
       consumes:
       - application/json
       description: 'Updates status, quote_id and/or end_date (YYYY-MM-DD; omitted
-        keeps it, null clears it — drives the contract_expiry notification rule).
-        status signed needs an uploaded signed document and signed_date (422 otherwise).
+        keeps it, null clears it: drives the contract_expiry notification rule). status
+        signed needs an uploaded signed document and signed_date (422 otherwise).
         A contract whose stored status is signed is locked: any change is a 409 (resending
         the stored values is not). Status changes are audited. Only the parent Deal''s
         assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md
@@ -8713,11 +8714,11 @@ paths:
     post:
       consumes:
       - multipart/form-data
-      description: Uploads the signed document, sets signed_file_url/signed_date,
-        and sets status to Signed (audited). A contract already signed is a 409 —
-        its signed document isn't replaced; add further files as Attachments. Only
-        the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may upload.
-        api-system-spec.md §8.1.
+      description: 'Uploads the signed document, sets signed_file_url/signed_date,
+        and sets status to Signed (audited). A contract already signed is a 409: its
+        signed document isn''t replaced; add further files as Attachments. Only the
+        parent Deal''s assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md
+        §8.1.'
       parameters:
       - description: Contract ID
         in: path
@@ -8770,12 +8771,12 @@ paths:
     patch:
       consumes:
       - application/json
-      description: 'Updates a Customer-Product record — the Company/Product link created
+      description: 'Updates a Customer-Product record: the Company/Product link created
         via AddForCompany (or auto-created when a Deal is won, FR-CRM-064). company_id/product_id
         are immutable after creation; status, end_date (e.g. when moving to Churned;
         RFC 3339 timestamp stored as that instant, or YYYY-MM-DD = server-local midnight;
         null clears; anything else is a 422) and the renewal fields (renewal_date,
-        billing_cycle, price — partial merge: only keys present change, null clears)
+        billing_cycle, price, partial merge: only keys present change, null clears)
         can change. Writes an audit-log entry when status changes (FR-CRM-082).'
       parameters:
       - description: Customer-Product ID
@@ -8818,10 +8819,10 @@ paths:
       - products
   /dashboard/forecast-accuracy:
     get:
-      description: Per-quarter forecast-vs-actual history built from the daily ForecastSnapshot
-        job (internal/notifier/forecast_snapshots.go) — the last snapshot of each
-        quarter plus the running snapshot for the current quarter, each with an accuracy_ratio
-        (actual ÷ forecast).
+      description: 'Per-quarter forecast-vs-actual history built from the daily ForecastSnapshot
+        job (internal/notifier/forecast_snapshots.go): the last snapshot of each quarter
+        plus the running snapshot for the current quarter, each with an accuracy_ratio
+        (actual ÷ forecast).'
       parameters:
       - description: How many most-recent quarters to return (default 8)
         in: query
@@ -9121,10 +9122,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: amount must be > 0, due_date is required. No validation against
-        the Deal's value or existing installments — permissive, matching Payment's
-        own lack of a "can't exceed deal value" check. Only the Deal's assigned Sales
-        Rep (or Admin/Sales Manager) may create.
+      description: 'amount must be > 0, due_date is required. No validation against
+        the Deal''s value or existing installments: permissive, matching Payment''s
+        own lack of a "can''t exceed deal value" check. Only the Deal''s assigned
+        Sales Rep (or Admin/Sales Manager) may create.'
       parameters:
       - description: Deal ID
         in: path
@@ -9170,12 +9171,12 @@ paths:
       consumes:
       - application/json
       description: 'Creates every installment in one batch insert + one summary audit-log
-        entry, instead of the caller looping N calls to Create — mirrors CampaignHandler.BulkCreateTasks''s
+        entry, instead of the caller looping N calls to Create: mirrors CampaignHandler.BulkCreateTasks''s
         shape. The frontend computes the actual split (equal amounts, spaced dates);
         this endpoint only validates and inserts, same per-row rules as the single-row
         Create. The whole batch is rejected (422, fields.installments ["exceeds_receivable"])
         when the Deal''s existing installments plus this batch would total more than
-        its receivable — the Outstanding Balance rule: latest Accepted Quote''s taxable
+        its receivable: the Outstanding Balance rule: latest Accepted Quote''s taxable
         amount + VAT when priced, else the Deal value; skipped when that receivable
         is 0. Only the Deal''s assigned Sales Rep (or Admin/Sales Manager) may create.'
       parameters:
@@ -9257,18 +9258,18 @@ paths:
       - application/json
       description: 'Records money received on a Deal. amount (cash received, net of
         WHT) must be > 0; method must be a valid PaymentMethod; paid_at defaults to
-        now. Optional: wht_amount (>= 0, default 0 — withholding tax the customer
-        deducted; counts as settled), wht_certificate_received (default false — the
-        50 ทวิ certificate), document_number (FlowAccount receipt/tax-invoice number,
-        max 64 chars, blank = null), installment_id (a PaymentInstallment of the same
-        Deal; that installment is settled first). paid_at may not be after today (server-local,
-        422). A Lost Deal takes no payments (422). A non-empty document_number already
-        on another non-deleted Payment is 409. If the Deal''s cash + WHT would then
-        exceed its receivable (latest Accepted Quote''s taxable amount + VAT when
-        it has priced items, else the Deal value) by more than 0.005 it''s a 422 on
-        amount ("exceeds_receivable") unless allow_overpayment: true. Writes a payment
-        created audit entry. Only the Deal''s assigned Sales Rep (or Admin/Sales Manager)
-        may create. api-system-spec.md §7.5.'
+        now. Optional: wht_amount (>= 0, default 0, withholding tax the customer deducted;
+        counts as settled), wht_certificate_received (default false, the 50 ทวิ certificate),
+        document_number (FlowAccount receipt/tax-invoice number, max 64 chars, blank
+        = null), installment_id (a PaymentInstallment of the same Deal; that installment
+        is settled first). paid_at may not be after today (server-local, 422). A Lost
+        Deal takes no payments (422). A non-empty document_number already on another
+        non-deleted Payment is 409. If the Deal''s cash + WHT would then exceed its
+        receivable (latest Accepted Quote''s taxable amount + VAT when it has priced
+        items, else the Deal value) by more than 0.005 it''s a 422 on amount ("exceeds_receivable")
+        unless allow_overpayment: true. Writes a payment created audit entry. Only
+        the Deal''s assigned Sales Rep (or Admin/Sales Manager) may create. api-system-spec.md
+        §7.5.'
       parameters:
       - description: Deal ID
         in: path
@@ -9409,13 +9410,13 @@ paths:
     post:
       consumes:
       - multipart/form-data
-      description: Uploads a PDF quote in place of line items — sets file_name/file_url/file_size/uploaded_at.
+      description: 'Uploads a PDF quote in place of line items: sets file_name/file_url/file_size/uploaded_at.
         If the PDF looks like a FlowAccount quotation export, best-effort extraction
         also pre-fills items/scope_of_work/reference_number/issue_date/vat/wht/notes
         (see extraction_status/extraction_warnings on the response); extraction is
-        never fatal — a PDF that isn't a FlowAccount export still uploads with extraction_status
-        "failed". Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may
-        upload. api-system-spec.md §7.4.
+        never fatal: a PDF that isn''t a FlowAccount export still uploads with extraction_status
+        "failed". Only the Deal''s assigned Sales Rep (or Admin/Sales Manager) may
+        upload. api-system-spec.md §7.4.'
       parameters:
       - description: Deal ID
         in: path
@@ -9461,12 +9462,12 @@ paths:
       - quotes
   /deals/{id}:
     delete:
-      description: Soft-delete (AuditedModel) — recoverable via Restore/Trash below,
+      description: 'Soft-delete (AuditedModel): recoverable via Restore/Trash below,
         and written to the audit log (action deleted). Only the assigned Sales Rep
         (or Admin/Sales Manager) may delete. A Won Deal with money attached (a non-deleted
         Payment, any installment, or a signed Contract) is 409 WON_DEAL_PROTECTED
         for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without
-        it), stored in the audit entry.
+        it), stored in the audit entry.'
       parameters:
       - description: Deal ID
         in: path
@@ -9503,9 +9504,9 @@ paths:
       tags:
       - deals
     get:
-      description: Returns a single Deal by ID, plus the read-only value_quote_number
-        (number of the Accepted quote its value is synced from — value_quote_id —
-        else null).
+      description: 'Returns a single Deal by ID, plus the read-only value_quote_number
+        (number of the Accepted quote its value is synced from: value_quote_id, else
+        null).'
       parameters:
       - description: Deal ID
         in: path
@@ -9598,7 +9599,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: Full update of a Deal — same validation as Create. An omitted stage/status
+      description: Full update of a Deal, same validation as Create. An omitted stage/status
         keeps the stored value; moving from a Won/Lost stage to an open one sets status
         open. Moving a Won Deal with money attached (a non-deleted Payment, any installment,
         or a signed Contract) out of Won is 409 (WON_DEAL_PROTECTED) for non-managers;
@@ -9828,8 +9829,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Sets the Deal's assigned_to, writing a reassigned audit log entry.
-        Stricter than the deals group's default access — Sales Rep cannot call this.
+      description: 'Sets the Deal''s assigned_to, writing a reassigned audit log entry.
+        Stricter than the deals group''s default access: Sales Rep cannot call this.'
       parameters:
       - description: Deal ID
         in: path
@@ -9900,8 +9901,8 @@ paths:
       consumes:
       - application/json
       description: 'Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets
-        status to won/lost alongside stage — or open (clearing lost_reason) on a move
-        into any other stage — and re-derives probability in the same transaction;
+        status to won/lost alongside stage, or open (clearing lost_reason) on a move
+        into any other stage, and re-derives probability in the same transaction;
         writes a stage_changed audit log entry per §8.5''s explicit minimum scope.
         Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon
         is enabled and the deal has no Contract with status Signed. A move into a
@@ -9939,8 +9940,8 @@ paths:
           description: OK
           headers:
             X-Lane-Rebalanced:
-              description: \"true\" when the destination lane was renumbered to 1..n
-                — refetch the lane, its other cards' positions changed
+              description: '\"true\" when the destination lane was renumbered to 1..n:
+                refetch the lane, its other cards'' positions changed'
               type: string
           schema:
             $ref: '#/definitions/internal_handlers.dealDetail'
@@ -9985,7 +9986,7 @@ paths:
       description: 'Soft-deletes every listed Deal (same as Delete), in one transaction,
         writing a bulk_archived audit entry per row. A Won Deal with money attached
         (a non-deleted Payment, any installment, or a signed Contract) is skipped
-        and reported, not archived — delete it singly with a reason. Returns 200 {
+        and reported, not archived: delete it singly with a reason. Returns 200 {
         archived: id[], skipped: [{ id, reason: "won_deal_with_money" }] }.'
       parameters:
       - description: Deal IDs
@@ -10233,8 +10234,8 @@ paths:
       - leads
   /leads/{id}:
     delete:
-      description: Admin/Sales Rep/Sales Manager, and only if the caller owns the
-        lead or has manager-level write access. Soft-delete — recoverable via Restore/Trash.
+      description: 'Admin/Sales Rep/Sales Manager, and only if the caller owns the
+        lead or has manager-level write access. Soft-delete: recoverable via Restore/Trash.'
       parameters:
       - description: Lead ID
         in: path
@@ -10260,7 +10261,7 @@ paths:
       tags:
       - leads
     get:
-      description: Any authenticated role (deliberately open — e.g. reachable from
+      description: Any authenticated role (deliberately open, e.g. reachable from
         Prospect conversion).
       parameters:
       - description: Lead ID
@@ -10403,7 +10404,7 @@ paths:
       - application/json
       description: 'Admin/Sales Rep/Sales Manager, and only if the caller owns the
         lead or has manager-level write access. Converts a Lead into a Deal, reusing
-        or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md
+        or creating the linked Company/Contact as needed: FR-CRM-004, api-system-spec.md
         §3. deal.custom_fields (optional) is type-checked like Deal Create''s, but
         required custom fields aren''t enforced here. The new deal gets Deal Create''s
         validation: value >= 0, a valid expected_close_date, an active stage/channel,
@@ -10895,9 +10896,9 @@ paths:
       - leads
   /leads/{id}/score-breakdown:
     get:
-      description: 'FR-CRM-007 — the Lead''s score recomputed live (internal/scoring):
+      description: 'FR-CRM-007: the Lead''s score recomputed live (internal/scoring):
         score (rounded) and score_exact, band and band_style, classification and sales_ready,
-        parts (fit, behavior, intent, recency — each with its raw points, full points,
+        parts (fit, behavior, intent, recency; each with its raw points, full points,
         0–100 score, weight, weighted contribution and the matched criteria, count
         = matching occurrences), marketing_score, sales_score, last_engaged_at and
         days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.'
@@ -10929,8 +10930,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: 'Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move
-        — unlike the full-record `PUT /leads/:id`, this only ever touches status/position,
+      description: 'Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move:
+        unlike the full-record `PUT /leads/:id`, this only ever touches status/position,
         so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage.
         disqualified_reason (optional) is stored when the new status is the disqualified
         stage (null or "" clears it, omitted keeps it); a move to any other status
@@ -10959,8 +10960,8 @@ paths:
           description: OK
           headers:
             X-Lane-Rebalanced:
-              description: \"true\" when the destination lane was renumbered to 1..n
-                — refetch the lane, its other cards' positions changed
+              description: '\"true\" when the destination lane was renumbered to 1..n:
+                refetch the lane, its other cards'' positions changed'
               type: string
           schema:
             $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Lead'
@@ -11094,9 +11095,9 @@ paths:
       - leads
   /leads/status-counts:
     get:
-      description: Lead counts keyed by status under the same filters as GET /leads,
-        minus status itself — the Leads list's status-pill counts. A status with no
-        Leads is omitted. Admin/Sales Rep/Sales Manager/Marketing only.
+      description: 'Lead counts keyed by status under the same filters as GET /leads,
+        minus status itself: the Leads list''s status-pill counts. A status with no
+        Leads is omitted. Admin/Sales Rep/Sales Manager/Marketing only.'
       parameters:
       - description: Filter by lead source
         in: query
@@ -12693,9 +12694,9 @@ paths:
       - open
   /open/me:
     get:
-      description: Returns the key's id, name, prefix, the staff user it acts as (and
-        that user's role), and its scopes — a quick way for an integration to check
-        its own access.
+      description: 'Returns the key''s id, name, prefix, the staff user it acts as
+        (and that user''s role), and its scopes: a quick way for an integration to
+        check its own access.'
       produces:
       - application/json
       responses:
@@ -12712,7 +12713,7 @@ paths:
     get:
       description: 'Returns every currently active option value the Open API validates
         against: industry (free text, shown here as a reference list rather than an
-        enforced one — any value is still accepted), size, revenue_size, role_title,
+        enforced one, any value is still accepted), size, revenue_size, role_title,
         Lead/Prospect sources, Prospect and Deal pipeline stages (in board order),
         product categories and active tags, plus the fixed project statuses, task
         priorities, campaign types and lead event types. Lets an external integrator
@@ -13850,10 +13851,10 @@ paths:
       - deals
   /payment-installments/{id}:
     delete:
-      description: Hard delete, with a payment_installment deleted audit entry holding
+      description: 'Hard delete, with a payment_installment deleted audit entry holding
         the row as it was. Payments linked to it (installment_id, deleted ones included)
-        are unlinked, not deleted — their money rejoins the Deal's waterfall. Only
-        the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.
+        are unlinked, not deleted: their money rejoins the Deal''s waterfall. Only
+        the parent Deal''s assigned Sales Rep (or Admin/Sales Manager) may delete.'
       parameters:
       - description: Payment Installment ID
         in: path
@@ -14158,9 +14159,9 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Admin-only. Full edit of the catalog entry's own fields — distinct
+      description: 'Admin-only. Full edit of the catalog entry''s own fields: distinct
         from Deactivate, which only ever flips is_active off and is left as the dedicated
-        "remove from catalog" action.
+        "remove from catalog" action.'
       parameters:
       - description: Product ID
         in: path
@@ -14197,7 +14198,7 @@ paths:
       - products
   /products/{id}/deactivate:
     patch:
-      description: 'Admin-only. Sets is_active: false — the dedicated "remove from
+      description: 'Admin-only. Sets is_active: false; the dedicated "remove from
         catalog" action, leaving existing Customer-Product references intact.'
       parameters:
       - description: Product ID
@@ -14245,10 +14246,10 @@ paths:
       - export
   /projects:
     get:
-      description: Paginated cross-company Project view (the single-Company view ListForCompany
-        can't provide) — merges the Company name into each Project. Open to any authenticated
-        role; no field-level RBAC applies to List (the Operation-role field restriction
-        only affects Update). FR-CRM-067.
+      description: 'Paginated cross-company Project view (the single-Company view
+        ListForCompany can''t provide): merges the Company name into each Project.
+        Open to any authenticated role; no field-level RBAC applies to List (the Operation-role
+        field restriction only affects Update). FR-CRM-067.'
       parameters:
       - description: Filter by status
         in: query
@@ -14317,9 +14318,9 @@ paths:
       description: 'Any authenticated role may call this endpoint, but field access
         is enforced inside the handler by the caller''s role (§8.3/§1.7): Sales/Admin/other
         roles may update any field in projectForm; a caller with the Operation role
-        is restricted to only status and production_reference — sending any other
-        JSON body key as Operation returns 403. Writes an audit-log entry when status
-        changes (FR-CRM-082).'
+        is restricted to only status and production_reference; sending any other JSON
+        body key as Operation returns 403. Writes an audit-log entry when status changes
+        (FR-CRM-082).'
       parameters:
       - description: Project ID
         in: path
@@ -14552,9 +14553,9 @@ paths:
       - prospects
   /prospects/{id}:
     delete:
-      description: Soft-deletes a Potential Customer (AuditedModel) — recoverable
+      description: 'Soft-deletes a Potential Customer (AuditedModel): recoverable
         via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may
-        only delete their own potential customers.
+        only delete their own potential customers.'
       parameters:
       - description: Prospect ID
         in: path
@@ -14888,11 +14889,11 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move
-        — unlike the full-record `PUT /prospects/:id`, this only ever touches status/position,
+      description: 'Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move:
+        unlike the full-record `PUT /prospects/:id`, this only ever touches status/position,
         so a drag-move never risks blanking out the rest of the record. status "Converted"
         still cannot be set directly (only via POST /prospects/:id/convert). Mirrors
-        DealHandler.UpdateStage/LeadHandler.UpdateStatus.
+        DealHandler.UpdateStage/LeadHandler.UpdateStatus.'
       parameters:
       - description: Prospect ID
         in: path
@@ -14912,8 +14913,8 @@ paths:
           description: OK
           headers:
             X-Lane-Rebalanced:
-              description: \"true\" when the destination lane was renumbered to 1..n
-                — refetch the lane, its other cards' positions changed
+              description: '\"true\" when the destination lane was renumbered to 1..n:
+                refetch the lane, its other cards'' positions changed'
               type: string
           schema:
             $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Prospect'
@@ -15045,9 +15046,9 @@ paths:
       - prospects
   /quote-templates:
     get:
-      description: Returns every saved Quote Template, newest first. Not paginated
-        — expected to stay small (a handful of reusable starting points, not a growing
-        archive).
+      description: 'Returns every saved Quote Template, newest first. Not paginated:
+        expected to stay small (a handful of reusable starting points, not a growing
+        archive).'
       produces:
       - application/json
       responses:
@@ -15092,8 +15093,8 @@ paths:
       - quote-templates
   /quote-templates/{id}:
     delete:
-      description: Hard-deletes a Quote Template — no trash/restore (see models.QuoteTemplate's
-        doc).
+      description: 'Hard-deletes a Quote Template: no trash/restore (see models.QuoteTemplate''s
+        doc).'
       parameters:
       - description: Quote Template ID
         in: path
@@ -15222,8 +15223,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Updates status/items and every other Quote field (number excepted
-        — immutable after Create). Status moves follow models.CanTransitionQuoteStatus
+      description: 'Updates status/items and every other Quote field (number excepted:
+        immutable after Create). Status moves follow models.CanTransitionQuoteStatus
         (draft→sent/accepted/rejected, sent→draft/accepted/rejected, accepted→rejected;
         an expired Sent quote can''t be accepted), else 409. An Accepted/Rejected
         quote is read-only: changing any other field is a 409 (resending stored values
@@ -15663,12 +15664,12 @@ paths:
       - reports
   /reports/outcome-competitors:
     get:
-      description: Reviewed closed Deals (newest review matching the Deal's status,
-        same window/filters as /reports/outcomes) grouped by competitor_name — trimmed,
+      description: 'Reviewed closed Deals (newest review matching the Deal''s status,
+        same window/filters as /reports/outcomes) grouped by competitor_name: trimmed,
         case-insensitive, shown in the newest spelling; blank names excluded. wins/losses
         = won/lost Deals naming it, lost_value = their lost value, top_loss_reasons
         = top 3 primary reasons of those losses (count DESC). Sorted by losses DESC,
-        wins DESC, name.
+        wins DESC, name.'
       parameters:
       - description: Filter by assigned Sales Rep user ID
         in: query
@@ -15766,7 +15767,7 @@ paths:
       description: 'Won Deals with money still owed, sorted by outstanding_amount
         descending. receivable_amount = latest Accepted Quote''s taxable amount +
         VAT when it has priced line items (receivable_source "quote"), else the Deal
-        value ("deal_value") — including an Accepted uploaded PDF whose extraction
+        value ("deal_value"), including an Accepted uploaded PDF whose extraction
         found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount.
         Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus)
         from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none)
@@ -15884,11 +15885,11 @@ paths:
       - reports
   /reports/prospect-source-conversion:
     get:
-      description: Total vs. Converted Prospect counts and conversion rate, grouped
-        by prospect source — Marketing's own funnel report, one stage earlier than
+      description: 'Total vs. Converted Prospect counts and conversion rate, grouped
+        by prospect source: Marketing''s own funnel report, one stage earlier than
         the Lead source conversion report. Open to Admin, Marketing, Sales Manager,
         and Sales Rep (a wider role set than the rest of the reports group, which
-        is Admin/Sales Manager only).
+        is Admin/Sales Manager only).'
       parameters:
       - description: Filter by assigned Sales Rep user ID
         in: query
@@ -16417,7 +16418,7 @@ paths:
       - reports
   /tags:
     get:
-      description: 'Any authenticated role — open so tag pickers on Companies/Deals/Contacts
+      description: 'Any authenticated role: open so tag pickers on Companies/Deals/Contacts
         can populate. Returns a paginated list of tags. Filters: category, status,
         search (matches name).'
       parameters:
@@ -17171,7 +17172,7 @@ paths:
       - team-board
   /team-members:
     get:
-      description: Any authenticated role — not Admin-restricted, §2.2. Lightweight
+      description: Any authenticated role, not Admin-restricted, §2.2. Lightweight
         active-user list (id, name, email, role) for assignee dropdowns; role lets
         a picker offer only the sales-pipeline roles (Admin, Sales Rep, Sales Manager,
         Marketing) that assigned_to accepts.
@@ -17230,7 +17231,7 @@ paths:
       description: Admin only. Creates a user account; email must be on the allowed
         company domain. If password is omitted, a temporary password is generated
         and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false)
-        a password is refused with 422 and the account gets none — it signs in with
+        a password is refused with 422 and the account gets none; it signs in with
         Google. The response never includes password_hash (excluded via json:"-").
       parameters:
       - description: User fields (first_name, last_name, email, tel, password, role,
@@ -17406,8 +17407,8 @@ paths:
       - users
   /users/{id}/restore:
     post:
-      description: Admin only. Restores a soft-deleted user. Leaves is_active false
-        — an Admin re-activates separately via Update.
+      description: 'Admin only. Restores a soft-deleted user. Leaves is_active false:
+        an Admin re-activates separately via Update.'
       parameters:
       - description: User ID
         in: path

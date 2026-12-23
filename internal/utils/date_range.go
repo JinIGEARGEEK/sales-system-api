@@ -77,7 +77,7 @@ func (r DateRange) IsZero() bool {
 
 // Apply filters query to `column >= From AND column < ToExclusive`, for
 // whichever bounds are set. Qualify column (deals.created_at) wherever the
-// query joins another table — every table has created_at.
+// query joins another table; every table has created_at.
 func (r DateRange) Apply(query *gorm.DB, column string) *gorm.DB {
 	if r.From != nil {
 		query = query.Where(column+" >= ?", *r.From)

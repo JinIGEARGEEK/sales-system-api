@@ -1,6 +1,6 @@
 // Package apitests holds black-box integration tests that exercise the whole
-// stack — routes.Setup wired to real handlers, running against an isolated
-// "sales_system_test" Postgres database — via Fiber's in-process app.Test,
+// stack: routes.Setup wired to real handlers, running against an isolated
+// "sales_system_test" Postgres database, via Fiber's in-process app.Test,
 // so no real TCP listener ever binds to :8080.
 package apitests
 
@@ -96,7 +96,7 @@ func listIDs(t *testing.T, app *fiber.App, path string, userID uint, role models
 }
 
 // keepSeedConfig snapshots the seed-once config tables (pipeline_stages,
-// prospect_stages, app_settings — not truncated between tests, see
+// prospect_stages, app_settings, not truncated between tests, see
 // testutil) and restores them when the test ends, for a test that renames a
 // stage, sets a stale threshold, or flips a setting. Without it the change
 // leaks into every later test in the run.

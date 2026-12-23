@@ -12,7 +12,7 @@ import (
 )
 
 // TestProspectStages_SeededDefaults guards that DefaultProspectStages
-// (Marketing's own working-stage list, "Converted" deliberately excluded —
+// (Marketing's own working-stage list, "Converted" deliberately excluded;
 // see ProspectStage's own doc) are seeded and listable via the admin endpoint.
 func TestProspectStages_SeededDefaults(t *testing.T) {
 	app, db := testutil.App(t)
@@ -24,7 +24,7 @@ func TestProspectStages_SeededDefaults(t *testing.T) {
 	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/admin/prospect-stages", nil, admin.ID, admin.Role)
 	resp := doJSON(t, app, req, &out)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	// Not an exact-length assertion — prospect_stages is a seed-once config
+	// Not an exact-length assertion: prospect_stages is a seed-once config
 	// table (like prospect_source_options/pipeline_stages), deliberately
 	// excluded from TruncateAll between tests, so another test in this
 	// package may have already added a row by the time this one runs.
@@ -38,7 +38,7 @@ func TestProspectStages_SeededDefaults(t *testing.T) {
 	assert.Contains(t, names, "Engaging")
 	assert.NotContains(t, names, "Converted", `"Converted" is a reserved, system-set stage and must never appear in this table`)
 
-	// The seeded "Disqualified" row must carry IsDisqualifiedStage — frontend
+	// The seeded "Disqualified" row must carry IsDisqualifiedStage: frontend
 	// code resolves the disqualified-equivalent stage through this flag
 	// (mirrors PipelineStage.IsWonStage/IsLostStage) instead of hardcoding the
 	// literal name, since an Admin can rename it like any other stage.
@@ -50,7 +50,7 @@ func TestProspectStages_SeededDefaults(t *testing.T) {
 }
 
 // TestProspectStages_ListOpenWritesAdminOnly guards the route-level
-// RequireRoles gate — same list-open/writes-admin-only split as every other
+// RequireRoles gate, same list-open/writes-admin-only split as every other
 // pipeline-config resource (Marketing owns day-to-day Prospect data, not
 // this taxonomy's config).
 func TestProspectStages_ListOpenWritesAdminOnly(t *testing.T) {
@@ -73,7 +73,7 @@ func TestProspectStages_ListOpenWritesAdminOnly(t *testing.T) {
 }
 
 // TestProspectStages_RejectsReservedConvertedName guards that "Converted"
-// can never be created or renamed-into via this admin endpoint — it's a
+// can never be created or renamed-into via this admin endpoint; it's a
 // system-set terminal status (POST /prospects/:id/convert), never a row an
 // Admin manages here.
 func TestProspectStages_RejectsReservedConvertedName(t *testing.T) {
@@ -102,7 +102,7 @@ func TestProspectCreate_RejectsInactiveStage(t *testing.T) {
 }
 
 // TestProspectStages_OnlyOneDisqualifiedStageAtATime guards that setting
-// is_disqualified_stage on a new/updated row clears it from every other row —
+// is_disqualified_stage on a new/updated row clears it from every other row:
 // checkProspectStaleRule (internal/notifier/workflow_rules.go) resolves "the"
 // disqualified stage with a single `.First()` lookup, so two flagged rows
 // would leave it picking whichever one Postgres returns first.
@@ -159,7 +159,7 @@ func TestProspectStages_DeactivateThenReject(t *testing.T) {
 
 	// prospect_stages is a seed-once config table, deliberately excluded from
 	// TruncateAll's per-test wipe (same as prospect_source_options/
-	// pipeline_stages) — hard-delete the row this test creates so a rerun
+	// pipeline_stages): hard-delete the row this test creates so a rerun
 	// against the same (not recreated) test database doesn't collide with
 	// the uniqueIndex on Name.
 	t.Cleanup(func() {

@@ -52,7 +52,7 @@ func thaiNumber(n int64) string {
 }
 
 // thaiSixDigits reads 0–999,999. A trailing 1 reads "เอ็ด" whenever any
-// higher digit precedes it — in this group or (hasHigher) a "ล้าน" group.
+// higher digit precedes it, in this group or (hasHigher) a "ล้าน" group.
 func thaiSixDigits(n int64, hasHigher bool) string {
 	var b strings.Builder
 	for pos := 5; pos >= 0; pos-- {

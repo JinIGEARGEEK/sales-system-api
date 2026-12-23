@@ -20,8 +20,8 @@ func dealPutBody(deal *models.Deal, assignedTo *uint) map[string]interface{} {
 	}
 }
 
-// badAssignees returns a Production user and an inactive Sales Rep — the
-// two kinds of user validateAssignee rejects — plus a nonexistent id.
+// badAssignees returns a Production user and an inactive Sales Rep: the
+// two kinds of user validateAssignee rejects, plus a nonexistent id.
 func badAssignees(t *testing.T, db *gorm.DB) map[string]uint {
 	t.Helper()
 	production := testutil.CreateUser(t, db, models.RoleOperation)
@@ -38,7 +38,7 @@ func assertAssigneeRejected(t *testing.T, resp *http.Response, body sessionErrBo
 	assert.True(t, errField(body, "assigned_to"), name)
 }
 
-// TestDealAssignee_CreateUpdateReassignRejectInvalid — deal Create, Update
+// TestDealAssignee_CreateUpdateReassignRejectInvalid: deal Create, Update
 // and Reassign only accept an active user in a sales-pipeline role.
 func TestDealAssignee_CreateUpdateReassignRejectInvalid(t *testing.T) {
 	app, db := testutil.App(t)
@@ -76,7 +76,7 @@ func TestDealAssignee_CreateUpdateReassignRejectInvalid(t *testing.T) {
 	assert.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
 }
 
-// TestDealUpdate_UnchangedStaleAssigneeStillEditable — the assignee is only
+// TestDealUpdate_UnchangedStaleAssigneeStillEditable: the assignee is only
 // re-validated when it changes, so a deal whose owner was deactivated can
 // still be edited (e.g. renamed) before it's reassigned.
 func TestDealUpdate_UnchangedStaleAssigneeStillEditable(t *testing.T) {
@@ -117,7 +117,7 @@ func TestDealUpdate_SalesRepHandsOff(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, doJSON(t, app, req, nil).StatusCode, "no longer theirs")
 }
 
-// TestDealUpdate_AuditsValueCompanyAndOwner — PUT writes an "updated" row for
+// TestDealUpdate_AuditsValueCompanyAndOwner: PUT writes an "updated" row for
 // value/company_id changes and a "reassigned" row for an owner change, with
 // before/after, and nothing extra when they're unchanged.
 func TestDealUpdate_AuditsValueCompanyAndOwner(t *testing.T) {
@@ -153,7 +153,7 @@ func TestDealUpdate_AuditsValueCompanyAndOwner(t *testing.T) {
 	assert.Equal(t, []string{"updated", "reassigned"}, auditActions(t, db, "deal", deal.ID))
 }
 
-// TestBulkReassign_RejectsInvalidAssignee — the shared bulk reassign used by
+// TestBulkReassign_RejectsInvalidAssignee: the shared bulk reassign used by
 // deals, leads and prospects validates the new assignee up front and
 // changes nothing on failure.
 func TestBulkReassign_RejectsInvalidAssignee(t *testing.T) {

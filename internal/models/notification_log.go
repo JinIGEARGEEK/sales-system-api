@@ -3,7 +3,7 @@ package models
 import "time"
 
 // NotificationLog records that NotificationRule RuleID already fired for
-// entity EntityID in Context — the idempotency mechanism the background
+// entity EntityID in Context: the idempotency mechanism the background
 // notifier ticker uses in place of Task's single NotifiedAt column, since one
 // rule fires against many entities, and a "deal" rule can validly re-fire if
 // the Deal idles again after later moving to a different stage. Context is
@@ -11,7 +11,7 @@ import "time"
 // status for "prospect", the stale tier for "company", "due_soon"/"overdue"
 // for "payment_installment" (one alert per state), the date itself for
 // "customer_product_renewal"/"contract_expiry", or "" for "quote"/"contract"
-// rules (which only ever need to fire once per entity — their
+// rules (which only ever need to fire once per entity: their
 // validity/target date doesn't change after the fact).
 type NotificationLog struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`

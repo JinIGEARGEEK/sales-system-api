@@ -14,7 +14,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// lead_merge.go — POST /leads/:id/merge (api-system-spec.md §3), modelled on
+// lead_merge.go: POST /leads/:id/merge (api-system-spec.md §3), modelled on
 // the Contact merge (merge.go): :id survives, every source Lead's
 // references move to it, its empty fields are filled from the sources, and
 // the sources are soft-deleted, in one transaction.

@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// Product — api-system-spec.md §8.2.
+// Product: api-system-spec.md §8.2.
 type Product struct {
 	AuditedModel
 	Name        string  `gorm:"not null" json:"name"`
@@ -24,7 +24,7 @@ const (
 )
 
 // ValidCustomerProductStatuses lists every accepted CustomerProductStatus
-// value, for handler-layer validation — this is a fixed lifecycle enum
+// value, for handler-layer validation; this is a fixed lifecycle enum
 // (mirrors LostReason), not an open-ended categorization list.
 var ValidCustomerProductStatuses = []CustomerProductStatus{
 	CustomerProductInterested, CustomerProductTrial, CustomerProductActive, CustomerProductChurned,
@@ -69,7 +69,7 @@ func IsValidBillingCycle(b BillingCycle) bool {
 	return false
 }
 
-// CustomerProduct — api-system-spec.md §8.2.
+// CustomerProduct: api-system-spec.md §8.2.
 type CustomerProduct struct {
 	AuditedModel
 	CompanyID    uint                  `gorm:"not null;index" json:"company_id"`
@@ -83,7 +83,7 @@ type CustomerProduct struct {
 	// once per RenewalDate value, so rolling it forward a year after
 	// renewing re-arms the reminder. Optional; nil never fires.
 	RenewalDate *time.Time `gorm:"type:date;index" json:"renewal_date"`
-	// BillingCycle/Price describe what the renewal is worth — informational
+	// BillingCycle/Price describe what the renewal is worth: informational
 	// (and shown in the renewal Task), not used to generate any invoice:
 	// invoices are issued in FlowAccount, charged via a Contract.
 	BillingCycle *BillingCycle `gorm:"type:varchar(16)" json:"billing_cycle"`

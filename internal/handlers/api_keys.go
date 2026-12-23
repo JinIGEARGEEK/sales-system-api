@@ -12,7 +12,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// APIKeyHandler manages models.APIKey — the credentials external integrations
+// APIKeyHandler manages models.APIKey: the credentials external integrations
 // use against the /open/* group (see middleware.RequireAPIKey). Admin-only,
 // same access level as every other /admin/* config resource.
 type APIKeyHandler struct {
@@ -25,7 +25,7 @@ func NewAPIKeyHandler(db *gorm.DB) *APIKeyHandler {
 
 // List godoc
 // @Summary List API keys (Admin only)
-// @Description Returns every API key's metadata — never the raw secret, which is only ever shown once at Create.
+// @Description Returns every API key's metadata; never the raw secret, which is only ever shown once at Create.
 // @Tags admin
 // @Security BearerAuth
 // @Produce json
@@ -81,7 +81,7 @@ func resolveScopes(c *fiber.Ctx, preset string, scopes []string) ([]string, erro
 
 // Create godoc
 // @Summary Create an API key (Admin only)
-// @Description Creates a new open-API key acting as owner_user_id (must be an active existing User — the key inherits that user's role and attributes created_by/updated_by to them on every /open/* write). preset (expense, marketing, operations, legacy) and/or scopes choose what the key may call; with neither, it gets the legacy scope set. Returns the raw key in the "key" field — shown exactly once; only its hash is ever persisted.
+// @Description Creates a new open-API key acting as owner_user_id (must be an active existing User: the key inherits that user's role and attributes created_by/updated_by to them on every /open/* write). preset (expense, marketing, operations, legacy) and/or scopes choose what the key may call; with neither, it gets the legacy scope set. Returns the raw key in the "key" field: shown exactly once; only its hash is ever persisted.
 // @Tags admin
 // @Security BearerAuth
 // @Accept json
@@ -137,7 +137,7 @@ func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
 
 	return utils.Created(c, fiber.Map{
 		"api_key": key,
-		// key is the only time the raw secret is ever returned — not
+		// key is the only time the raw secret is ever returned, not
 		// recoverable afterward, same as a generated password.
 		"key": raw,
 	})
@@ -222,7 +222,7 @@ func (h *APIKeyHandler) Scopes(c *fiber.Ctx) error {
 
 // Logs godoc
 // @Summary List a key's Open API write history (Admin only)
-// @Description Returns this key's POST/PUT calls against /open/companies and /open/contacts (see models.OpenAPIRequestLog) — distinct from /audit-log, whose actor is the key's owner USER (several keys can share one owner), so this is the only place "which specific integration made this change" is answerable.
+// @Description Returns this key's POST/PUT calls against /open/companies and /open/contacts (see models.OpenAPIRequestLog): distinct from /audit-log, whose actor is the key's owner USER (several keys can share one owner), so this is the only place "which specific integration made this change" is answerable.
 // @Tags admin
 // @Security BearerAuth
 // @Produce json

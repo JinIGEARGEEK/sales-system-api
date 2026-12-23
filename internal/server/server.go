@@ -1,7 +1,7 @@
 // Package server builds the Fiber app: its config (error handler, body
 // limit, timeouts, trusted proxies), the global middleware stack, /health,
 // and every route. Shared by cmd/api/main.go and testutil.App so the test
-// suite exercises the exact app production runs — the same error envelope,
+// suite exercises the exact app production runs: the same error envelope,
 // panic recovery and body limit.
 package server
 
@@ -36,10 +36,10 @@ const BodyLimit = utils.MaxFilesPerUpload*utils.MaxUploadSize + 1<<20
 
 // Server timeouts. fasthttp's are unlimited by default, so a slow or stalled
 // client could hold a connection (and its goroutine/buffer) forever.
-//   - ReadTimeout bounds reading the whole request, body included — 5
+//   - ReadTimeout bounds reading the whole request, body included: 5
 //     minutes is a full 5-file (50MB) upload at about 1.4 Mbit/s, workable
 //     for a phone on a poor connection.
-//   - WriteTimeout bounds writing the response — the PDF/CSV exports are
+//   - WriteTimeout bounds writing the response: the PDF/CSV exports are
 //     rendered in the handler before the write starts, so this only has to
 //     cover shipping the bytes to a slow client.
 //   - IdleTimeout bounds a keep-alive connection between requests; kept
@@ -51,7 +51,7 @@ const (
 	IdleTimeout  = 2 * time.Minute
 )
 
-// healthDBTimeout bounds /health's DB ping — well under railway.toml's
+// healthDBTimeout bounds /health's DB ping: well under railway.toml's
 // healthcheckTimeout, so a hung database reads as "unhealthy", not as a
 // health check that never answers.
 const healthDBTimeout = 2 * time.Second
@@ -72,7 +72,7 @@ func New(cfg *config.Config, db *gorm.DB, storage utils.Storage, proxies *client
 		// c.Protocol()/c.Hostname(). Same list the login limiter uses
 		// (internal/clientip). ProxyHeader is deliberately left unset, so
 		// c.IP() stays the socket peer: Fiber would read X-Forwarded-For's
-		// leftmost entry, which is client-writable — use clientip for a
+		// leftmost entry, which is client-writable: use clientip for a
 		// real client address.
 		EnableTrustedProxyCheck: true,
 		TrustedProxies:          cfg.TrustedProxies,
@@ -96,7 +96,7 @@ func New(cfg *config.Config, db *gorm.DB, storage utils.Storage, proxies *client
 		ExposeHeaders: handlers.LaneRebalancedHeader,
 	}))
 
-	// Unauthenticated — used by the hosting platform's health check (e.g.
+	// Unauthenticated: used by the hosting platform's health check (e.g.
 	// Railway) to decide whether a deploy is ready to receive traffic. Pings
 	// the database: a process that's up but can't reach Postgres would
 	// 500 every real request, so it shouldn't be reported ready.
@@ -118,9 +118,9 @@ func New(cfg *config.Config, db *gorm.DB, storage utils.Storage, proxies *client
 	return app
 }
 
-// apiErrorHandler guarantees every error — including a panic caught by
+// apiErrorHandler guarantees every error, including a panic caught by
 // recover.New() or a handler that returns a bare error instead of routing
-// through utils.* — still gets the §1.5 JSON envelope instead of Fiber's
+// through utils.*, still gets the §1.5 JSON envelope instead of Fiber's
 // default plain-text response.
 func apiErrorHandler(c *fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
@@ -130,7 +130,7 @@ func apiErrorHandler(c *fiber.Ctx, err error) error {
 		message = fe.Message
 	}
 	// 5xx messages can carry raw Go/GORM/driver error text (internal details
-	// that shouldn't reach a client) — log the real error server-side and
+	// that shouldn't reach a client): log the real error server-side and
 	// return a generic message instead. 4xx messages (e.g. Fiber's own
 	// "Cannot GET /x") are safe to pass through as-is.
 	if code >= fiber.StatusInternalServerError {

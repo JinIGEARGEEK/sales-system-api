@@ -14,7 +14,7 @@ import (
 )
 
 // S3Storage stores objects in an S3-compatible bucket (AWS S3, Cloudflare
-// R2, Backblaze B2, MinIO) — see biz_spec/s3-migration-plan.md. Selected via
+// R2, Backblaze B2, MinIO); see biz_spec/s3-migration-plan.md. Selected via
 // STORAGE_BACKEND=s3; cmd/api newStorageBackend refuses to boot unless the
 // required S3_* vars are set.
 type S3Storage struct {
@@ -37,7 +37,7 @@ const (
 )
 
 // NewS3Storage builds an S3-compatible client. endpoint/forcePathStyle are
-// only needed for non-AWS providers (R2/B2/MinIO) — leave endpoint empty and
+// only needed for non-AWS providers (R2/B2/MinIO): leave endpoint empty and
 // forcePathStyle false for real AWS S3.
 func NewS3Storage(ctx context.Context, bucket, region, endpoint, accessKeyID, secretAccessKey string, forcePathStyle bool) (*S3Storage, error) {
 	cfg, err := config.LoadDefaultConfig(ctx,

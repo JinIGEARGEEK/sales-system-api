@@ -1,6 +1,6 @@
 package models
 
-// IndustryOption is an Admin-configurable Company industry — replaces the
+// IndustryOption is an Admin-configurable Company industry: replaces the
 // previously frontend-only hardcoded INDUSTRY_OPTIONS list as the source of
 // truth for what industries exist, same shape as PipelineStage/
 // LeadSourceOption. Company.Industry itself stays a plain string column
@@ -14,7 +14,7 @@ type IndustryOption struct {
 
 func (IndustryOption) TableName() string { return "industry_options" }
 
-// IndustryOption accessor methods — implement handlers.namedOptionModel so
+// IndustryOption accessor methods: implement handlers.namedOptionModel so
 // OptionHandler[T, PT] (internal/handlers/option_crud.go) can generically
 // Create/Update/Delete it without a per-type struct literal.
 func (o *IndustryOption) GetName() string      { return o.Name }
@@ -38,8 +38,8 @@ var DefaultIndustryOptions = []IndustryOption{
 }
 
 // CompanySizeOption is an Admin-configurable Company size bucket. Unlike
-// IndustryOption, there's no prior hardcoded list to preserve — Size was
-// unconstrained free text before this — so DefaultCompanySizeOptions is a
+// IndustryOption, there's no prior hardcoded list to preserve: Size was
+// unconstrained free text before this, so DefaultCompanySizeOptions is a
 // starting point an Admin is expected to tune, not a fixed business rule
 // (same framing as DefaultLeadScoringCriteria).
 type CompanySizeOption struct {
@@ -50,7 +50,7 @@ type CompanySizeOption struct {
 
 func (CompanySizeOption) TableName() string { return "company_size_options" }
 
-// CompanySizeOption accessor methods — implement handlers.namedOptionModel so
+// CompanySizeOption accessor methods: implement handlers.namedOptionModel so
 // OptionHandler[T, PT] (internal/handlers/option_crud.go) can generically
 // Create/Update/Delete it without a per-type struct literal.
 func (o *CompanySizeOption) GetName() string      { return o.Name }
@@ -69,7 +69,7 @@ var DefaultCompanySizeOptions = []CompanySizeOption{
 	{Name: "501-1000 คน", IsActive: true},
 	{Name: "1000+ คน", IsActive: true},
 	// Deliberately overlaps the numeric buckets above rather than replacing
-	// them — added 2026-09-22 as a coarser catch-all bucket alongside the
+	// them: added 2026-09-22 as a coarser catch-all bucket alongside the
 	// existing fine-grained ranges, not a reordering of them. An Admin who
 	// wants a strictly non-overlapping list can deactivate/rename the ones
 	// they don't want from /admin/company-sizes; this seed only sets the
@@ -78,8 +78,8 @@ var DefaultCompanySizeOptions = []CompanySizeOption{
 }
 
 // RevenueSizeOption is an Admin-configurable Company revenue bracket. Unlike
-// IndustryOption, there's no prior hardcoded list to preserve — RevenueSize was
-// unconstrained free text before this — so DefaultRevenueSizeOptions is a
+// IndustryOption, there's no prior hardcoded list to preserve: RevenueSize was
+// unconstrained free text before this, so DefaultRevenueSizeOptions is a
 // starting point an Admin is expected to tune, not a fixed business rule
 // (same framing as DefaultLeadScoringCriteria).
 type RevenueSizeOption struct {
@@ -90,7 +90,7 @@ type RevenueSizeOption struct {
 
 func (RevenueSizeOption) TableName() string { return "revenue_size_options" }
 
-// RevenueSizeOption accessor methods — implement handlers.namedOptionModel so
+// RevenueSizeOption accessor methods: implement handlers.namedOptionModel so
 // OptionHandler[T, PT] (internal/handlers/option_crud.go) can generically
 // Create/Update/Delete it without a per-type struct literal.
 func (o *RevenueSizeOption) GetName() string      { return o.Name }

@@ -14,8 +14,8 @@ import (
 
 // TestQuoteUpload_RejectsContentTypeMismatch guards the content-sniffing fix
 // in internal/utils/storage.go (validateContentSniff): a file whose actual
-// bytes don't match what its extension claims — an HTML payload renamed to
-// "quote.pdf" here — must be rejected (400) rather than trusting the
+// bytes don't match what its extension claims: an HTML payload renamed to
+// "quote.pdf" here: must be rejected (400) rather than trusting the
 // filename/extension alone, which would otherwise let a caller stash
 // arbitrary mislabeled content behind a trusted-looking extension.
 func TestQuoteUpload_RejectsContentTypeMismatch(t *testing.T) {
@@ -31,7 +31,7 @@ func TestQuoteUpload_RejectsContentTypeMismatch(t *testing.T) {
 }
 
 // TestQuoteUpload_AllowsRealPDF is the companion happy-path check: a real
-// PDF named "quote.pdf" must still upload successfully — the sniff check
+// PDF named "quote.pdf" must still upload successfully: the sniff check
 // isn't rejecting valid files of the type they claim to be.
 func TestQuoteUpload_AllowsRealPDF(t *testing.T) {
 	app, db := testutil.App(t)

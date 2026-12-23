@@ -25,7 +25,7 @@ func NewProjectHandler(db *gorm.DB, storage utils.Storage) *ProjectHandler {
 
 // ListForCompany godoc
 // @Summary List a Company's Projects
-// @Description Lists a Company's Projects, newest first — powers the Company profile's "Projects" section. FR-CRM-070.
+// @Description Lists a Company's Projects, newest first: powers the Company profile's "Projects" section. FR-CRM-070.
 // @Tags projects
 // @Security BearerAuth
 // @Produce json
@@ -65,7 +65,7 @@ type projectWithCompany struct {
 
 // List godoc
 // @Summary List projects
-// @Description Paginated cross-company Project view (the single-Company view ListForCompany can't provide) — merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Operation-role field restriction only affects Update). FR-CRM-067.
+// @Description Paginated cross-company Project view (the single-Company view ListForCompany can't provide): merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Operation-role field restriction only affects Update). FR-CRM-067.
 // @Tags projects
 // @Security BearerAuth
 // @Produce json
@@ -157,7 +157,7 @@ func (h *ProjectHandler) Create(c *fiber.Ctx) error {
 
 // newProjectFromForm builds a models.Project for companyID from a
 // projectForm, applying Create's own defaults (start_date -> now, status ->
-// "Not Started") — shared by Create (companyId from the path) and CreateOpen
+// "Not Started"): shared by Create (companyId from the path) and CreateOpen
 // (company_id from the body) so the two don't drift.
 func newProjectFromForm(form projectForm, companyID uint) models.Project {
 	project := models.Project{
@@ -177,7 +177,7 @@ func newProjectFromForm(form projectForm, companyID uint) models.Project {
 }
 
 // saveNewProject stamps created_by/updated_by and persists project, writing
-// the standard Created/Internal response — shared by Create and CreateOpen.
+// the standard Created/Internal response: shared by Create and CreateOpen.
 func (h *ProjectHandler) saveNewProject(c *fiber.Ctx, project models.Project) error {
 	if project.Status == models.ProjectStatusCompleted {
 		return requireCompletionEvidence(c)
@@ -192,7 +192,7 @@ func (h *ProjectHandler) saveNewProject(c *fiber.Ctx, project models.Project) er
 	return utils.Created(c, project)
 }
 
-// openProjectForm is projectForm plus company_id — the Open API has no
+// openProjectForm is projectForm plus company_id: the Open API has no
 // company-scoped path segment (unlike the staff-facing nested
 // POST /companies/:companyId/projects) so the target Company is named in the
 // body instead.
@@ -233,7 +233,7 @@ func (h *ProjectHandler) CreateOpen(c *fiber.Ctx) error {
 	return h.saveNewProject(c, newProjectFromForm(form.projectForm, company.ID))
 }
 
-// productionFieldForm is the field set Operation may touch — §8.3/§1.7.
+// productionFieldForm is the field set Operation may touch: §8.3/§1.7.
 type productionFieldForm struct {
 	Status              *models.ProjectStatus `json:"status"`
 	ProductionReference *string               `json:"production_reference"`
@@ -244,7 +244,7 @@ var productionAllowedKeys = map[string]bool{"status": true, "production_referenc
 
 // Update godoc
 // @Summary Update a project
-// @Description Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Operation role is restricted to only status and production_reference — sending any other JSON body key as Operation returns 403. Writes an audit-log entry when status changes (FR-CRM-082).
+// @Description Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Operation role is restricted to only status and production_reference; sending any other JSON body key as Operation returns 403. Writes an audit-log entry when status changes (FR-CRM-082).
 // @Tags projects
 // @Security BearerAuth
 // @Accept json

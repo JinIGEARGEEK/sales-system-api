@@ -19,7 +19,7 @@ func NewTagHandler(db *gorm.DB) *TagHandler {
 
 // List godoc
 // @Summary List tags (any authenticated role)
-// @Description Any authenticated role — open so tag pickers on Companies/Deals/Contacts can populate. Returns a paginated list of tags. Filters: category, status, search (matches name).
+// @Description Any authenticated role: open so tag pickers on Companies/Deals/Contacts can populate. Returns a paginated list of tags. Filters: category, status, search (matches name).
 // @Tags tags
 // @Security BearerAuth
 // @Produce json

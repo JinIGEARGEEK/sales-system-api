@@ -1,4 +1,4 @@
-// Package overview computes the Overview Pipeline payload (FR-CRM-123) — the
+// Package overview computes the Overview Pipeline payload (FR-CRM-123): the
 // board behind GET /pipeline/overview (handlers.PipelineOverviewHandler) and
 // the weekly digest email (notifier), so both always tell the same story. It
 // knows nothing about HTTP: callers pass Filters and Windows as values.
@@ -110,7 +110,7 @@ type Card struct {
 	FromProspect   bool       `json:"from_prospect"`
 	StageEnteredAt *time.Time `json:"stage_entered_at"`
 	CreatedAt      time.Time  `json:"created_at"`
-	// The record's own stage/status value — what an "other" lane card shows,
+	// The record's own stage/status value: what an "other" lane card shows,
 	// since that lane's name doesn't say.
 	Stage string `json:"stage"`
 	// The lane it left on its last move ("" if it has never moved), and
@@ -604,7 +604,7 @@ func buildSummary(db *gorm.DB, f Filters, cur, prev Window) (Summary, error) {
 
 	// Won uses deals.status rather than a stage name, so a renamed or custom
 	// Won stage still counts (status is kept in sync with the stage's
-	// is_won_stage flag on every write — handlers.resolveDealStatus).
+	// is_won_stage flag on every write: handlers.resolveDealStatus).
 	const inCur = "deals.stage_entered_at >= ? AND deals.stage_entered_at < ?"
 	if err := dealEntity.base(db, f).
 		Where("deals.status = ? AND deals.stage_entered_at >= ? AND deals.stage_entered_at < ?", models.DealStatusWon, prev.From, cur.To).

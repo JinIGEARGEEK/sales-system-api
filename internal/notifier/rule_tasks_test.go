@@ -78,7 +78,7 @@ func TestDealIdleRule_CreatesOneTaskForOwner(t *testing.T) {
 
 // A deactivated owner gets no Task (it used to be assigned to them, since
 // the owner check didn't look at is_active) and, with nobody else to alert,
-// nothing is logged — so reassigning to an active rep still alerts them.
+// nothing is logged, so reassigning to an active rep still alerts them.
 func TestDealIdleRule_InactiveOwnerGetsNoTask(t *testing.T) {
 	_, db := testutil.App(t)
 	gone := testutil.CreateUser(t, db, models.RoleSalesRep)
@@ -167,18 +167,18 @@ func TestPaymentInstallmentRule_TaskTitleAndPriority(t *testing.T) {
 		byTitle[task.Title] = task
 	}
 	require.Len(t, tasks, 2, "the paid installment must not fire")
-	overdue, ok := byTitle["Overdue payment: Notifier Test Deal — installment 2"]
+	overdue, ok := byTitle["Overdue payment: Notifier Test Deal (installment 2)"]
 	require.True(t, ok, "titles: %v", byTitle)
 	assert.Equal(t, models.TaskPriorityHigh, overdue.Priority)
 	assert.Equal(t, models.RelatedTypeDeal, overdue.RelatedType)
 	assert.Equal(t, deal.ID, overdue.RelatedID)
-	upcoming, ok := byTitle["Payment due "+third.DueDate.Format("2006-01-02")+": Notifier Test Deal — installment 3"]
+	upcoming, ok := byTitle["Payment due "+third.DueDate.Format("2006-01-02")+": Notifier Test Deal (installment 3)"]
 	require.True(t, ok, "titles: %v", byTitle)
 	assert.Equal(t, models.TaskPriorityMedium, upcoming.Priority)
 }
 
 // The window is RenewalGraceDays back to threshold ahead, inclusive, by
-// server-local calendar date — late in the evening included — and the SQL
+// server-local calendar date (late in the evening included) and the SQL
 // filter keeps exactly those rows.
 func TestRenewalWindow(t *testing.T) {
 	now := time.Date(2026, 9, 27, 22, 30, 0, 0, time.Local)
@@ -236,7 +236,7 @@ func TestCustomerProductRenewalRule_OncePerRenewalDate(t *testing.T) {
 
 	tasks := tasksFor(t, db)
 	require.Len(t, tasks, 1)
-	assert.Equal(t, "Renewal due "+renewal.Format("2006-01-02")+": CRM Cloud — Notifier Test Co", tasks[0].Title)
+	assert.Equal(t, "Renewal due "+renewal.Format("2006-01-02")+": CRM Cloud (Notifier Test Co)", tasks[0].Title)
 	assert.Equal(t, models.RelatedTypeCompany, tasks[0].RelatedType)
 	assert.Equal(t, deal.CompanyID, tasks[0].RelatedID)
 	require.NotNil(t, tasks[0].AssignedTo)

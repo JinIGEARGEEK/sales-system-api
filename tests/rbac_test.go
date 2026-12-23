@@ -26,9 +26,9 @@ func TestRBAC_RouteGates(t *testing.T) {
 		// /api/v1/audit-log was here (Admin-only) until 2026-09-08, when the
 		// route was opened to Sales Rep/Sales Manager too so Deal
 		// stage-change history could surface in the Activities pages as
-		// read-only context — see TestRBAC_AuditLogRestrictedForNonAdmin
-		// below for its own regression guard (both the route-gate — Admin/
-		// Sales Rep/Sales Manager 200, everyone else 403 — and the
+		// read-only context; see TestRBAC_AuditLogRestrictedForNonAdmin
+		// below for its own regression guard (both the route-gate: Admin/
+		// Sales Rep/Sales Manager 200, everyone else 403, and the
 		// handler-level restriction of what a non-Admin can actually see).
 	}
 
@@ -130,9 +130,9 @@ func TestRBAC_TagsWritesAreRestricted(t *testing.T) {
 // Sales Manager (so Deal history can surface in the Activities/Deal-detail
 // pages as read-only context), but List() then hard-restricts what a
 // non-Admin caller actually gets back to entity_type=deal, regardless of what
-// entity_type/actor_id they ask for — with a further split by role: Sales Rep
+// entity_type/actor_id they ask for, with a further split by role: Sales Rep
 // gets stage_changed only, Sales Manager also gets reassigned/bulk_reassigned
-// (the Owner History card, FR-CRM-025/M-8) — so this needs its own
+// (the Owner History card, FR-CRM-025/M-8), so this needs its own
 // regression guard beyond the plain route-gate check in TestRBAC_RouteGates
 // above.
 func TestRBAC_AuditLogRestrictedForNonAdmin(t *testing.T) {
@@ -143,7 +143,7 @@ func TestRBAC_AuditLogRestrictedForNonAdmin(t *testing.T) {
 	production := testutil.CreateUser(t, db, models.RoleOperation)
 	deal := seedDeal(t, db, nil)
 
-	// Three different audit rows on/around the same Deal — only the first
+	// Three different audit rows on/around the same Deal, only the first
 	// should ever reach a non-Admin caller, regardless of the query they send.
 	stageChange := models.AuditLogEntry{
 		EntityType: "deal", EntityID: deal.ID, Action: "stage_changed",
@@ -212,7 +212,7 @@ func TestRBAC_AuditLogRestrictedForNonAdmin(t *testing.T) {
 // of them, even though every role's own Deal/Lead/Contact/Company create/edit
 // forms, the shared Dashboard/Kanban board, and pages/crm/projects/index.vue's
 // Products tab need these for their stage/source/category/industry/size/
-// job-title dropdowns — companies/contacts/projects aren't Admin-gated
+// job-title dropdowns: companies/contacts/projects aren't Admin-gated
 // pages, so this broke them for Sales Rep/Sales Manager/Marketing/Production
 // alike, not just Production. List is now registered directly on `authed`
 // (open to any authenticated role) for all seven; the writes stay behind the

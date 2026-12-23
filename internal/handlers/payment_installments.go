@@ -23,7 +23,7 @@ func NewPaymentInstallmentHandler(db *gorm.DB) *PaymentInstallmentHandler {
 }
 
 // installmentStatuses loads a Deal's installments and its actual Payments,
-// then runs the shared allocation helper — linked payments
+// then runs the shared allocation helper: linked payments
 // (Payment.InstallmentID) settle their own installment first, the rest
 // waterfall; cash + WHT both count (Payment.SettledAmount).
 func (h *PaymentInstallmentHandler) installmentStatuses(dealID uint) ([]utils.InstallmentStatus, error) {
@@ -84,7 +84,7 @@ func (f paymentInstallmentForm) validate(c *fiber.Ctx) bool {
 
 // Create godoc
 // @Summary Add a planned installment to a deal's payment schedule (Admin/Sales Rep/Sales Manager)
-// @Description amount must be > 0, due_date is required. No validation against the Deal's value or existing installments — permissive, matching Payment's own lack of a "can't exceed deal value" check. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.
+// @Description amount must be > 0, due_date is required. No validation against the Deal's value or existing installments: permissive, matching Payment's own lack of a "can't exceed deal value" check. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.
 // @Tags payment-installments
 // @Security BearerAuth
 // @Accept json
@@ -123,7 +123,7 @@ const ScheduleExceedsReceivableCode = "exceeds_receivable"
 
 // checkScheduleWithinReceivable writes a 422 and returns utils.ErrHandled
 // when the Deal's existing installments plus `rows` would total more than
-// its receivable (to the satang). Paid installments count too — the schedule
+// its receivable (to the satang). Paid installments count too: the schedule
 // as a whole is what's measured against what's owed. A receivable of 0 (no
 // Accepted Quote and no Deal value yet) has nothing to measure against, so
 // it never blocks. Runs inside tx after the Deal row is locked (lockDeal),
@@ -161,7 +161,7 @@ type paymentInstallmentBulkForm struct {
 
 // BulkCreate godoc
 // @Summary Generate a payment schedule in one action (Admin/Sales Rep/Sales Manager)
-// @Description Creates every installment in one batch insert + one summary audit-log entry, instead of the caller looping N calls to Create — mirrors CampaignHandler.BulkCreateTasks's shape. The frontend computes the actual split (equal amounts, spaced dates); this endpoint only validates and inserts, same per-row rules as the single-row Create. The whole batch is rejected (422, fields.installments ["exceeds_receivable"]) when the Deal's existing installments plus this batch would total more than its receivable — the Outstanding Balance rule: latest Accepted Quote's taxable amount + VAT when priced, else the Deal value; skipped when that receivable is 0. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.
+// @Description Creates every installment in one batch insert + one summary audit-log entry, instead of the caller looping N calls to Create: mirrors CampaignHandler.BulkCreateTasks's shape. The frontend computes the actual split (equal amounts, spaced dates); this endpoint only validates and inserts, same per-row rules as the single-row Create. The whole batch is rejected (422, fields.installments ["exceeds_receivable"]) when the Deal's existing installments plus this batch would total more than its receivable: the Outstanding Balance rule: latest Accepted Quote's taxable amount + VAT when priced, else the Deal value; skipped when that receivable is 0. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.
 // @Tags payment-installments
 // @Security BearerAuth
 // @Accept json
@@ -277,7 +277,7 @@ func installmentSnapshot(i models.PaymentInstallment) models.JSONMap {
 
 // Delete godoc
 // @Summary Delete a planned installment
-// @Description Hard delete, with a payment_installment deleted audit entry holding the row as it was. Payments linked to it (installment_id, deleted ones included) are unlinked, not deleted — their money rejoins the Deal's waterfall. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.
+// @Description Hard delete, with a payment_installment deleted audit entry holding the row as it was. Payments linked to it (installment_id, deleted ones included) are unlinked, not deleted: their money rejoins the Deal's waterfall. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.
 // @Tags payment-installments
 // @Security BearerAuth
 // @Param id path int true "Payment Installment ID"

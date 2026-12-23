@@ -8,13 +8,13 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// InstallmentStatus is one PaymentInstallment plus its derived state —
+// InstallmentStatus is one PaymentInstallment plus its derived state:
 // "derived" because PaymentInstallment itself stores no status (see that
 // model's own doc comment).
 type InstallmentStatus struct {
 	Installment models.PaymentInstallment `json:"installment"`
 	// Covered is how much of this installment's Amount has been paid,
-	// cumulatively — see ComputeInstallmentStatusesFromPayments's doc for
+	// cumulatively; see ComputeInstallmentStatusesFromPayments's doc for
 	// the waterfall allocation this comes from.
 	Covered float64 `json:"covered"`
 	Status  string  `json:"status"` // "paid" | "partial" | "overdue" | "upcoming"
@@ -28,7 +28,7 @@ const (
 )
 
 // ComputeInstallmentStatusesFromPayments derives each installment's status
-// from a Deal's actual Payments, via a cumulative "waterfall" allocation —
+// from a Deal's actual Payments, via a cumulative "waterfall" allocation:
 // confirmed with the business owner as the reconciliation model.
 // Installments are sorted by DueDate ascending and money is applied to the
 // earliest ones first: an installment is "paid" once fully covered,
@@ -37,8 +37,8 @@ const (
 // nothing has been applied to it yet and it isn't overdue.
 //
 // Each payment settles SettledAmount() (cash + WHT deducted). A payment linked to one of these installments
-// (Payment.InstallmentID) is credited to that installment first — so paying
-// installment #2 early marks #2 paid rather than #1 — and any excess over
+// (Payment.InstallmentID) is credited to that installment first, so paying
+// installment #2 early marks #2 paid rather than #1, and any excess over
 // that installment's amount joins the unlinked money, which waterfalls
 // across whatever is still uncovered in due-date order exactly as before.
 // With no linked payments only the total settled matters.
@@ -91,7 +91,7 @@ func allocateInstallments(installments []models.PaymentInstallment, linked map[u
 			pool -= take
 		}
 
-		// Overdue from the day after the due date, by calendar day — the
+		// Overdue from the day after the due date, by calendar day: the
 		// same count the report's days_overdue/AgingBucket use, so an installment isn't
 		// "overdue" on its own due date while its aging says current.
 		isOverdue := calendar.LocalDaysBetween(inst.DueDate, now) > 0

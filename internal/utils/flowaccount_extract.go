@@ -20,7 +20,7 @@ type FlowAccountItem struct {
 
 // FlowAccountExtraction is the best-effort structured read of a FlowAccount
 // quotation PDF export, field-mapped onto Quote's own columns. Nothing here
-// blocks or fails the Upload handler that calls it — see
+// blocks or fails the Upload handler that calls it; see
 // ExtractFlowAccountQuote's own doc comment for when it returns an error at
 // all. Warnings records anything not confidently read, or a computed
 // mismatch worth a rep's second look, without stopping extraction of
@@ -38,7 +38,7 @@ type FlowAccountExtraction struct {
 }
 
 // Status summarizes Warnings for Quote.ExtractionStatus: "ok" (nothing to
-// flag) or "partial" (some fields extracted, some missing/suspect — see
+// flag) or "partial" (some fields extracted, some missing/suspect; see
 // Warnings). ExtractFlowAccountQuote itself returning an error is the
 // "failed" case; there's no struct value for it.
 func (e *FlowAccountExtraction) Status() string {
@@ -53,7 +53,7 @@ func (e *FlowAccountExtraction) Status() string {
 // ("า", U+0E32) has no correct entry in the font's ToUnicode map, so MuPDF's
 // text extraction (via go-fitz) reports it as U+FFFD, the standard "unknown
 // character" placeholder, instead. Every other Thai character in this font
-// maps correctly — confirmed by inspecting the font's raw per-glyph codes
+// maps correctly: confirmed by inspecting the font's raw per-glyph codes
 // directly, not guessed from how the scrambled output looked. The "ำา"→"ำ"
 // collapse fixes the one place this shows up as a false positive: the same
 // broken glyph fires a second, spurious time immediately after sara am
@@ -69,12 +69,12 @@ func flowAccountGlyphFix(text string) string {
 var (
 	reFlowAccountHeaderRow = regexp.MustCompile(`#\s*รายละเอียด\s*จำนวน\s*ราคาต่อหน่วย\s*ส่วนลด\s*มูลค่า`)
 	// The per-page company/customer header block FlowAccount repeats at the
-	// bottom of every page's text stream — matched so it can be stripped
+	// bottom of every page's text stream: matched so it can be stripped
 	// before slicing out item descriptions, since on a page break it lands
 	// mid-description otherwise (see the trailing-text handling below).
 	reFlowAccountFooterBlock = regexp.MustCompile(`(?s)บริษัท ไอเกียกีค จำกัด \(สำนักงานใหญ่\).*?หน้าที่\s*\d+\s*/\s*\d+`)
 	// The Thai amount-in-words line printed just above the subtotal (e.g.
-	// "(หนึ่งแสนเก้าหมื่นห้าพันเจ็ดร้อยสามบาทถ้วน)") — stripped so it doesn't
+	// "(หนึ่งแสนเก้าหมื่นห้าพันเจ็ดร้อยสามบาทถ้วน)"): stripped so it doesn't
 	// glue onto the last item's description.
 	reFlowAccountAmountInWords = regexp.MustCompile(`\(.*?บาทถ้วน\)`)
 	reFlowAccountReferenceNo   = regexp.MustCompile(`เลขที่\s+(\S+)`)
@@ -87,11 +87,11 @@ var (
 	reFlowAccountNotesBlock    = regexp.MustCompile(`(?s)หมายเหตุ\s+(.+?)\n\s*ในนาม`)
 	reFlowAccountLeadingIdx    = regexp.MustCompile(`^\s*\d+\s*`)
 	// One item row: qty, unit price, an optional discount cell (blank for
-	// most quotes — FlowAccount's UI enters it as a percentage, so a
+	// most quotes: FlowAccount's UI enters it as a percentage, so a
 	// non-blank value is assumed to be one and flagged for a rep to
 	// confirm, since this sample export had none to verify the format
 	// against), then the line's value. Matches the row as FlowAccount
-	// renders it — qty/price/discount/value on one line, immediately after
+	// renders it: qty/price/discount/value on one line, immediately after
 	// the row's own wrapped, possibly multi-line description.
 	reFlowAccountItemRow = regexp.MustCompile(`(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+(?:(\d+(?:\.\d+)?%?)\s+)?([\d,]+\.\d{2})`)
 )
@@ -105,11 +105,11 @@ func parseFlowAccountMoney(s string) float64 {
 // returns a best-effort structured read of it. It only ever returns an error
 // when the file couldn't be opened as a PDF at all, or doesn't look like a
 // FlowAccount quotation export in the first place (no "ใบเสนอราคา" title, no
-// "เลขที่" reference line) — callers (the Upload handler) treat that as
+// "เลขที่" reference line): callers (the Upload handler) treat that as
 // Quote.ExtractionStatus = "failed" and fall back to today's behavior:
 // the file stays attached, nothing gets pre-filled, no error surfaces to the
 // rep. A non-nil result with a non-empty Warnings list is "partial", not a
-// failure — whatever it did find is still worth pre-filling.
+// failure: whatever it did find is still worth pre-filling.
 func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 	doc, err := fitz.NewFromMemory(pdfBytes)
 	if err != nil {
@@ -153,13 +153,13 @@ func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 	if m := reFlowAccountScopeOfWork.FindStringSubmatch(text); m != nil {
 		out.ScopeOfWork = strings.Join(strings.Fields(m[1]), " ")
 	} else {
-		out.Warnings = append(out.Warnings, "job title (ชื่องาน) not found — scope of work left blank")
+		out.Warnings = append(out.Warnings, "job title (ชื่องาน) not found, scope of work left blank")
 	}
 
 	if m := reFlowAccountVat.FindStringSubmatch(text); m != nil {
 		out.VatEnabled = true
 		if m[1] != "7" {
-			out.Warnings = append(out.Warnings, fmt.Sprintf("printed VAT rate is %s%%, not the system's fixed 7%% — verify manually", m[1]))
+			out.Warnings = append(out.Warnings, fmt.Sprintf("printed VAT rate is %s%%, not the system's fixed 7%%, please verify manually", m[1]))
 		}
 	}
 	if m := reFlowAccountWht.FindStringSubmatch(text); m != nil {
@@ -173,7 +173,7 @@ func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 
 	// Items live between the last table header and the subtotal line. Strip
 	// every repeated per-page header row and company/customer footer block
-	// first, so neither ends up swallowed into an item's description — the
+	// first, so neither ends up swallowed into an item's description: the
 	// footer in particular lands mid-description whenever that item's row
 	// happens to span a page break (see the trailing-text handling below).
 	itemsRegion := text
@@ -186,7 +186,7 @@ func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 
 	matches := reFlowAccountItemRow.FindAllStringSubmatchIndex(itemsRegion, -1)
 	if len(matches) == 0 {
-		out.Warnings = append(out.Warnings, "no line items recognized — the file is still attached, add items manually")
+		out.Warnings = append(out.Warnings, "no line items recognized. The file is still attached, please add items manually")
 	}
 	prevEnd := 0
 	for _, m := range matches {
@@ -199,12 +199,12 @@ func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 		if m[6] != -1 {
 			raw := itemsRegion[m[6]:m[7]]
 			discountPercent, _ = strconv.ParseFloat(strings.TrimSuffix(raw, "%"), 64)
-			out.Warnings = append(out.Warnings, fmt.Sprintf("item %q has a non-blank discount column (%s) — assumed to be a percentage, please verify", desc, raw))
+			out.Warnings = append(out.Warnings, fmt.Sprintf("item %q has a non-blank discount column (%s), assumed to be a percentage, please verify", desc, raw))
 		}
 		out.Items = append(out.Items, FlowAccountItem{Description: desc, Qty: qty, Price: price, DiscountPercent: discountPercent})
 	}
 	// Whatever's left after the last row (before the subtotal) is a
-	// continuation of that row's own description, not a new item — this is
+	// continuation of that row's own description, not a new item; this is
 	// the normal case whenever the last item's description happens to wrap
 	// across a page break, since the row's numeric cells print once, at the
 	// top of the row, while the description keeps flowing underneath.
@@ -216,7 +216,7 @@ func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 	}
 
 	// Cross-check the PDF's own printed grand total against what these
-	// fields recompute to (mirrors useQuoteTotals.ts/ComputeQuoteTotals) —
+	// fields recompute to (mirrors useQuoteTotals.ts/ComputeQuoteTotals):
 	// catches a misparsed number even when every field above "succeeded".
 	// Quote.DiscountTotal isn't extracted (this template has no whole-quote
 	// discount line separate from each item's own), so it's 0 here, matching
@@ -236,7 +236,7 @@ func ExtractFlowAccountQuote(pdfBytes []byte) (*FlowAccountExtraction, error) {
 			total -= taxable * out.WhtRate / 100
 		}
 		if diff := total - printed; diff > 1 || diff < -1 {
-			out.Warnings = append(out.Warnings, fmt.Sprintf("recomputed total (%.2f) doesn't match the PDF's printed total (%.2f) — check items/VAT/WHT", total, printed))
+			out.Warnings = append(out.Warnings, fmt.Sprintf("recomputed total (%.2f) doesn't match the PDF's printed total (%.2f), please check items/VAT/WHT", total, printed))
 		}
 	}
 

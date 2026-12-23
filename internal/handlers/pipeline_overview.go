@@ -11,7 +11,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// pipeline_overview.go — GET /pipeline/overview (FR-CRM-123). HTTP only:
+// pipeline_overview.go: GET /pipeline/overview (FR-CRM-123). HTTP only:
 // parses the date window, filters and card limit, then hands off to
 // internal/overview, which the weekly digest email shares.
 
@@ -47,7 +47,7 @@ func resolveOverviewWindow(c *fiber.Ctx) (cur, prev overview.Window, err error) 
 	return cur, overview.PreviousWindow(cur), nil
 }
 
-// Overview — GET /pipeline/overview?date_from=&date_to=&assigned_to=&source=&business_unit=&tag=&search=&card_limit=
+// Overview: GET /pipeline/overview?date_from=&date_to=&assigned_to=&source=&business_unit=&tag=&search=&card_limit=
 // salesPipelineRoles-gated (Admin/Sales Rep/Sales Manager/Marketing).
 func (h *PipelineOverviewHandler) Overview(c *fiber.Ctx) error {
 	cur, prev, err := resolveOverviewWindow(c)

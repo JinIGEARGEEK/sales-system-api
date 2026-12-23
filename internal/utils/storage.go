@@ -38,7 +38,7 @@ var ErrUnsupportedFileType = errors.New("unsupported file type")
 
 // allowedUploadExts restricts uploads (Quote/Contract docs, Attachments) to
 // document/image formats a browser won't execute. This matters once the file
-// is actually served (see the /uploads route) — an .html or .svg "attachment"
+// is actually served (see the /uploads route): an .html or .svg "attachment"
 // served from this app's own origin would be a stored-XSS vector against
 // anyone who opens the link; none of these extensions render as executable
 // content.
@@ -49,7 +49,7 @@ var allowedUploadExts = map[string]bool{
 
 // allowedContentTypesByExt maps each allowed extension to the sniffed
 // content types (via http.DetectContentType against the file's first bytes)
-// it's permitted to actually contain — closing the gap where the extension
+// it's permitted to actually contain: closing the gap where the extension
 // check above trusts the filename alone. Without this, a caller could
 // rename a disallowed file (HTML, SVG, ...) to a permitted extension to
 // slip past allowedUploadExts; since /uploads (routes.go) serves the file
@@ -62,7 +62,7 @@ var allowedUploadExts = map[string]bool{
 // legacy-CFB-specific signature, so .docx/.xlsx (zip-based) and .doc/.xls
 // (binary OLE) all fall back to a generic "could be any binary blob" result
 // (application/zip or application/octet-stream) that's allowed through here
-// rather than rejected — validating further into those container formats
+// rather than rejected: validating further into those container formats
 // would need a dedicated library this codebase doesn't otherwise depend on.
 // What this DOES catch: an HTML/SVG/script payload (or a plain-text file)
 // renamed to any of these extensions, and an image renamed to a document
@@ -80,18 +80,18 @@ var allowedContentTypesByExt = map[string]map[string]bool{
 }
 
 // Storage abstracts where uploaded files (Quote PDFs, signed Contracts,
-// Attachments) actually live — see biz_spec/s3-migration-plan.md for why:
+// Attachments) actually live; see biz_spec/s3-migration-plan.md for why:
 // local disk on a stateless container platform is wiped on every redeploy
 // and doesn't work past one replica. Handlers and the /uploads route only
 // ever talk to this interface, never to os/S3 directly, so the backend is a
 // config choice (STORAGE_BACKEND), not a code change.
 type Storage interface {
 	// Save validates fh (size, extension, sniffed content) and persists it
-	// under a new key, returning that key — NOT a URL. Callers store
+	// under a new key, returning that key, NOT a URL. Callers store
 	// UploadURL(key) as the record's file_url; downloads go through this
 	// API (handlers.FileHandler), never to the bucket directly.
 	Save(fh *multipart.FileHeader) (key string, size int64, err error)
-	// PutKey writes r (size bytes) under key as is — no validation, no new
+	// PutKey writes r (size bytes) under key as is: no validation, no new
 	// key. For copying objects between storages (internal/uploads backup)
 	// and for Save itself (saveUpload); handlers use Save.
 	PutKey(key string, r io.Reader, size int64) error
@@ -153,13 +153,13 @@ func validateUpload(fh *multipart.FileHeader) (ext string, err error) {
 
 // validateContentSniff rejects a file whose actual bytes (sniffed via
 // http.DetectContentType, the same algorithm net/http uses to guess a
-// response's Content-Type) don't match what ext claims to be — see
+// response's Content-Type) don't match what ext claims to be; see
 // allowedContentTypesByExt's own doc for exactly what this does and doesn't
 // catch. The client-supplied fh.Header's Content-Type is never trusted for
 // this; it's attacker-controlled the same as the filename/extension.
 func validateContentSniff(fh *multipart.FileHeader, ext string) error {
 	// validateUpload only ever calls this after confirming ext is a key of
-	// allowedUploadExts, which allowedContentTypesByExt mirrors exactly —
+	// allowedUploadExts, which allowedContentTypesByExt mirrors exactly,
 	// so allowed is never the nil map from a missing key in practice. If
 	// that precondition were ever violated, failing closed (nil map's zero
 	// value makes every sniffed type "not allowed" below) is the safe
@@ -172,7 +172,7 @@ func validateContentSniff(fh *multipart.FileHeader, ext string) error {
 	defer src.Close()
 
 	// http.DetectContentType only ever looks at (up to) the first 512
-	// bytes — reading less than that (a small file) is fine, and
+	// bytes: reading less than that (a small file) is fine, and
 	// io.ReadFull's ErrUnexpectedEOF/EOF for a short read just means "sniff
 	// on however many bytes the file actually has."
 	buf := make([]byte, 512)

@@ -9,7 +9,7 @@ import (
 )
 
 // resolve runs r.ClientIP for one request through app.Test, whose fake
-// connection always reports the socket peer as 0.0.0.0 — so "0.0.0.0" in a
+// connection always reports the socket peer as 0.0.0.0, so "0.0.0.0" in a
 // trusted list below stands in for "the request came via our proxy".
 func resolve(t *testing.T, r *Resolver, xff string) string {
 	t.Helper()
@@ -38,7 +38,7 @@ func TestClientIP(t *testing.T) {
 		xff     string
 		want    string
 	}{
-		// Untrusted peer: the header is ignored entirely, however it looks —
+		// Untrusted peer: the header is ignored entirely, however it looks;
 		// otherwise rotating it per request resets the login limiter.
 		{"no trusted proxies ignores the header", nil, "203.0.113.7", "0.0.0.0"},
 		{"untrusted peer ignores the header", []string{"10.0.0.0/8"}, "203.0.113.7", "0.0.0.0"},

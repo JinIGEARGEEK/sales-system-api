@@ -11,7 +11,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// LeadStageHandler — Admin CRUD for the configurable Lead status list (see
+// LeadStageHandler: Admin CRUD for the configurable Lead status list (see
 // LeadStage's own doc). Same shape as ProspectStageHandler: List is open to
 // every role (forms and boards need it), writes are Admin-only, and Delete
 // is a soft "is_active: false" flip since Leads store the status by name.
@@ -70,13 +70,13 @@ func (f *leadStageForm) validate() (map[string][]string, string) {
 	}
 	if flags > 1 {
 		return map[string][]string{"is_qualified_stage": {"conflict"}},
-			"A status can be qualified, disqualified or parked — only one"
+			"A status can be only one of qualified, disqualified or parked"
 	}
 	return nil, ""
 }
 
 // claimUniqueLeadStageFlags clears is_qualified_stage / is_disqualified_stage from
-// every other row when this save sets it — "the" qualified and disqualified
+// every other row when this save sets it: "the" qualified and disqualified
 // stages are each resolved with a single lookup (utils.QualifiedLeadStage,
 // DisqualifiedLeadStage). excludeID is 0 on Create.
 func claimUniqueLeadStageFlags(tx *gorm.DB, stage *models.LeadStage, excludeID uint) error {
@@ -195,7 +195,7 @@ func (h *LeadStageHandler) Update(c *fiber.Ctx) error {
 		if oldName == stage.Name {
 			return nil
 		}
-		// Leads store their status by name — carry them along, and the
+		// Leads store their status by name: carry them along, and the
 		// scoring rules that match on it, so scores don't silently change.
 		if err := renameStageReferences(tx, &models.Lead{}, "status", oldName, stage.Name); err != nil {
 			return err
@@ -213,7 +213,7 @@ func (h *LeadStageHandler) Update(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Deactivate a Lead status
-// @Description Admin-only. Soft-delete (is_active: false) — existing Leads keep the name; new saves can't pick it.
+// @Description Admin-only. Soft-delete (is_active: false); existing Leads keep the name; new saves can't pick it.
 // @Tags admin/lead-stages
 // @Security BearerAuth
 // @Param id path int true "Lead status ID"

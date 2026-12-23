@@ -16,8 +16,8 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/testutil"
 )
 
-// TestCompanyProvince: province (จังหวัด) is free text — trimmed, blank =
-// null, at most 64 characters — kept by an update that omits it and cleared
+// TestCompanyProvince: province (จังหวัด) is free text; trimmed, blank =
+// null, at most 64 characters: kept by an update that omits it and cleared
 // by an explicit null, like business_category.
 func TestCompanyProvince(t *testing.T) {
 	env, _ := newCompanyTaxEnv(t)
@@ -123,7 +123,7 @@ func TestAttachmentCaption(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 }
 
-// TestLeadStatusNurturing: Nurturing is a valid, open Lead status — a Lead
+// TestLeadStatusNurturing: Nurturing is a valid, open Lead status; a Lead
 // can move into it, and the Overview shows it as its own open lane between
 // Qualified and Disqualified.
 func TestLeadStatusNurturing(t *testing.T) {

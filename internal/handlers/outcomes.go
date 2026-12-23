@@ -17,12 +17,12 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// outcomes.go — Deal Outcome Factors: closure reviews (why a Deal was
+// outcomes.go: Deal Outcome Factors: closure reviews (why a Deal was
 // Won/Lost, why a Lead was Qualified/Disqualified) and post-closure notes,
 // as sub-resources of a Deal or a Lead (models.OutcomeReview,
 // models.OutcomeNote). A review can also be captured atomically with the
 // quick-move that closes the record (PATCH /deals/:id/stage,
-// PATCH /leads/:id/status, field outcome_review — see captureOutcomeReview).
+// PATCH /leads/:id/status, field outcome_review; see captureOutcomeReview).
 //
 // Access follows the parent record: anyone who may read it reads its
 // reviews/notes; writing a review or adding a note needs CanWrite on the
@@ -315,7 +315,7 @@ func (h *OutcomeHandler) parentFromParam(c *fiber.Ctx, entityType string) (*outc
 
 // createOutcomeReview inserts review for parent inside tx, with the
 // outcome_reviewed audit row, and re-syncs the parent's coarse reason
-// (syncOutcomeReason) — the review is the newest one by construction.
+// (syncOutcomeReason): the review is the newest one by construction.
 func createOutcomeReview(tx *gorm.DB, parent *outcomeParent, review *models.OutcomeReview, actorID uint) error {
 	review.EntityType = parent.EntityType
 	review.EntityID = parent.ID

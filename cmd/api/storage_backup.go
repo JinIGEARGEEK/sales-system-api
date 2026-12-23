@@ -20,7 +20,7 @@ import (
 // uploads.Backup). The source is the server's own storage (STORAGE_BACKEND,
 // S3_*); the backup bucket is BACKUP_S3_BUCKET, BACKUP_S3_REGION,
 // BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY and optionally
-// BACKUP_S3_ENDPOINT / BACKUP_S3_FORCE_PATH_STYLE — a different bucket,
+// BACKUP_S3_ENDPOINT / BACKUP_S3_FORCE_PATH_STYLE: a different bucket,
 // ideally at a different provider or account. Needs no database. Meant for a
 // scheduled job (a Railway cron service running this image with this
 // command).
@@ -48,7 +48,7 @@ func runStorageBackup(args []string) int {
 		return 1
 	}
 	if env("BACKUP_S3_BUCKET") == cfg.S3Bucket && env("BACKUP_S3_ENDPOINT") == cfg.S3Endpoint {
-		log.Print("BACKUP_S3_BUCKET is the storage bucket itself — a backup must go elsewhere")
+		log.Print("BACKUP_S3_BUCKET is the storage bucket itself: a backup must go elsewhere")
 		return 1
 	}
 	target, err := utils.NewS3Storage(context.Background(), env("BACKUP_S3_BUCKET"), env("BACKUP_S3_REGION"), env("BACKUP_S3_ENDPOINT"),

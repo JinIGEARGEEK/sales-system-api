@@ -57,7 +57,7 @@ func unreadCount(t *testing.T, app *fiber.App, u *models.User) int64 {
 }
 
 // Only ids whose user is active, isn't the author, and is still "@named" in
-// the note are notified — once each — and the activity records them.
+// the note are notified (once each) and the activity records them.
 func TestActivityCreate_MentionsNotifyOnlyRealMentions(t *testing.T) {
 	app, db := testutil.App(t)
 	author := testutil.CreateUser(t, db, models.RoleSalesRep)

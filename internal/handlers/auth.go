@@ -23,7 +23,7 @@ type AuthHandler struct {
 	// Google verifies "Sign in with Google" ID tokens; nil when
 	// GOOGLE_CLIENT_ID isn't set (Google sign-in off).
 	Google *googleauth.Verifier
-	// ClientIP resolves the caller's address for the sign-in audit — the
+	// ClientIP resolves the caller's address for the sign-in audit: the
 	// login rate limiter's resolver (internal/clientip), so a client can't
 	// write its own IP into the log. nil falls back to the socket peer.
 	ClientIP func(*fiber.Ctx) string
@@ -47,10 +47,10 @@ type loginRequest struct {
 // switch can tell the user to use Google instead of showing "not found".
 func passwordLoginDisabled(c *fiber.Ctx) error {
 	return utils.ErrorResponse(c, fiber.StatusForbidden, "PASSWORD_LOGIN_DISABLED",
-		"Password sign-in is turned off — sign in with Google")
+		"Password sign-in is turned off. Sign in with Google.")
 }
 
-// Login — POST /auth/login, api-system-spec.md §1.2.
+// Login: POST /auth/login, api-system-spec.md §1.2.
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	var req loginRequest
 	if !h.Cfg.PasswordLoginEnabled {
@@ -95,7 +95,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 }
 
 // startSession issues an access token for a user who just proved who they
-// are (password or Google) and records the login — the response both
+// are (password or Google) and records the login: the response both
 // sign-in routes share: { access_token, user }.
 func (h *AuthHandler) startSession(c *fiber.Ctx, attempt signInAttempt) error {
 	user := attempt.user
@@ -129,7 +129,7 @@ func (h *AuthHandler) present(user *models.User) *models.User {
 	return user
 }
 
-// GoogleConfig — GET /auth/google/config (no auth). What the login page
+// GoogleConfig: GET /auth/google/config (no auth). What the login page
 // needs to render: whether "Sign in with Google" is on, the OAuth client ID,
 // the Workspace domain (a hint for Google's account chooser), and whether to
 // show the email + password form (password_login_enabled). Served from here
@@ -147,7 +147,7 @@ type googleLoginRequest struct {
 	Credential string `json:"credential"`
 }
 
-// GoogleLogin — POST /auth/google. Signs in an existing, active user whose
+// GoogleLogin: POST /auth/google. Signs in an existing, active user whose
 // email matches a verified Google account in the allowed Workspace domain.
 // Never creates a user: accounts and roles stay Admin-managed (Admin → Users).
 // Same response as /auth/login.
@@ -182,7 +182,7 @@ func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
 		log.Printf("google login: %v", err)
 		attempt.reason = signInFailInvalidToken
 		h.auditSignIn(c, attempt)
-		return utils.Unauthorized(c, "Google sign-in failed — try again")
+		return utils.Unauthorized(c, "Google sign-in failed. Try again.")
 	}
 
 	var user models.User
@@ -190,7 +190,7 @@ func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
 		attempt.reason = signInFailNotRegistered
 		h.auditSignIn(c, attempt)
 		return utils.ErrorResponse(c, fiber.StatusForbidden, "GOOGLE_ACCOUNT_NOT_REGISTERED",
-			fmt.Sprintf("No account uses %s — ask an Admin to add you", identity.Email))
+			fmt.Sprintf("No account uses %s. Ask an Admin to add you.", identity.Email))
 	}
 	attempt.user = &user
 	if !user.IsActive {
@@ -211,9 +211,9 @@ func bumpTokenVersion(tx *gorm.DB, user *models.User) error {
 		UpdateColumn("token_version", gorm.Expr("token_version + 1")).Error
 }
 
-// Logout — POST /auth/logout. Bumps the caller's token_version so every
+// Logout: POST /auth/logout. Bumps the caller's token_version so every
 // still-valid token issued to them (a leaked one, another device) fails
-// RequireAuth from now on — revocation without a token blocklist. The
+// RequireAuth from now on: revocation without a token blocklist. The
 // frontend also clears its stored token per §1.2.
 func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 	var user models.User
@@ -225,7 +225,7 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// Me — GET /auth/me.
+// Me: GET /auth/me.
 func (h *AuthHandler) Me(c *fiber.Ctx) error {
 	var user models.User
 	if err := h.DB.First(&user, middleware.CurrentUserID(c)).Error; err != nil {
@@ -240,8 +240,8 @@ type changePasswordRequest struct {
 	ConfirmPassword string `json:"confirm_password"`
 }
 
-// ChangePassword — POST /auth/change-password. Any authenticated user calls this
-// to set their own password, clearing MustChangePassword — the one route
+// ChangePassword: POST /auth/change-password. Any authenticated user calls this
+// to set their own password, clearing MustChangePassword: the one route
 // middleware.RequirePasswordChanged always lets through so a forced-change
 // account isn't locked out of the only way to satisfy the requirement.
 // Revokes every token issued before the change, including the caller's own,
@@ -313,7 +313,7 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 
 // changePasswordResponse keeps the user fields at the top level of `data`
 // (what the frontend already reads as the updated User) and adds the
-// replacement token alongside them — the caller's current token stops
+// replacement token alongside them: the caller's current token stops
 // working once the password changes.
 type changePasswordResponse struct {
 	models.User

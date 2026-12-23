@@ -16,7 +16,7 @@ import (
 )
 
 // multipartQuoteUploadRequest builds a POST /deals/:dealId/quotes/upload
-// request uploading a real file — mirrors multipartAttachmentRequest
+// request uploading a real file: mirrors multipartAttachmentRequest
 // (upload_serving_test.go), just against the Quote upload route instead of
 // /attachments, and with no extra form fields (Upload only reads "file").
 func multipartQuoteUploadRequest(t *testing.T, dealID uint, filename string, content []byte, token string) *http.Request {
@@ -39,12 +39,12 @@ func multipartQuoteUploadRequest(t *testing.T, dealID uint, filename string, con
 // the Upload handler's extraction wiring (internal/utils/flowaccount_extract.go)
 // against regressing the upload path itself: a PDF that opens fine but isn't
 // a FlowAccount quotation export (no "ใบเสนอราคา"/"เลขที่" markers) must still
-// create the Quote exactly as before this feature existed — file attached,
-// items empty — with ExtractionStatus recording "failed" rather than nil, so
+// create the Quote exactly as before this feature existed: file attached,
+// items empty, with ExtractionStatus recording "failed" rather than nil, so
 // the frontend's review banner (extraction_status: 'failed') only ever shows
 // up for a Quote actually created via this Upload path. A real FlowAccount
 // export's happy path is covered directly against fixture text in
-// internal/utils/flowaccount_extract_test.go — this repo has no bundled Thai
+// internal/utils/flowaccount_extract_test.go; this repo has no bundled Thai
 // font to render one of those through fpdf for a true end-to-end test.
 func TestQuoteUpload_NonFlowAccountPDF_StillUploadsWithExtractionFailed(t *testing.T) {
 	app, db := testutil.App(t)
@@ -69,7 +69,7 @@ func TestQuoteUpload_NonFlowAccountPDF_StillUploadsWithExtractionFailed(t *testi
 	assert.Equal(t, "failed", *out.Data.ExtractionStatus)
 	assert.Empty(t, out.Data.Items)
 	// The Upload handler's own pre-extraction defaults (VatEnabled: true,
-	// PriceType: excl_tax) must survive untouched on the "failed" path —
+	// PriceType: excl_tax) must survive untouched on the "failed" path,
 	// only a successful/partial extraction should ever override them.
 	assert.True(t, out.Data.VatEnabled)
 	assert.Equal(t, models.QuotePriceTypeExclTax, out.Data.PriceType)

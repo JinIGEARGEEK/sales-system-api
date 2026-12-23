@@ -16,14 +16,14 @@ import (
 //
 // Deliberately does NOT use the stdlib's net/smtp.SendMail convenience
 // function: it only *opportunistically* upgrades to STARTTLS if the server
-// offers it, with no explicit tls.Config and — critically — no failure if
+// offers it, with no explicit tls.Config and (critically) no failure if
 // the server doesn't offer it at all, so a misconfigured or
 // downgrade-attacked relay would silently receive PLAIN-auth credentials and
 // the message body in cleartext. This dials TLS itself (port 465) or
 // requires and verifies STARTTLS (any other port, e.g. 587) and returns an
 // error rather than falling back to an unencrypted connection either way.
 //
-// If cfg.SMTPHost is empty (the default — no SMTP configured), this
+// If cfg.SMTPHost is empty (the default: no SMTP configured), this
 // silently returns nil: email is an optional extra on top of the in-app
 // alerts (rule-created Tasks, the notification log), and the company runs
 // without SMTP, so every background tick used to log one "skipping email"
@@ -34,7 +34,7 @@ func SendMail(cfg *config.Config, to, subject, body string) error {
 		return nil
 	}
 	if to == "" {
-		log.Printf("mailer: no recipient address — skipping email (subject: %q)", subject)
+		log.Printf("mailer: no recipient address, skipping email (subject: %q)", subject)
 		return nil
 	}
 
@@ -91,7 +91,7 @@ func MailEnabled(cfg *config.Config) bool {
 	return cfg != nil && cfg.SMTPHost != ""
 }
 
-// LogMailStatus logs, once at startup, whether email delivery is on — the
+// LogMailStatus logs, once at startup, whether email delivery is on: the
 // single place that says "email is off", in place of SendMail's old
 // per-message warning.
 func LogMailStatus(cfg *config.Config) {
@@ -99,11 +99,11 @@ func LogMailStatus(cfg *config.Config) {
 		log.Printf("mailer: email enabled via %s:%s", cfg.SMTPHost, cfg.SMTPPort)
 		return
 	}
-	log.Println("mailer: SMTP_HOST not set — email is disabled; alerts are delivered in-app only (rule-created Tasks, notification log)")
+	log.Println("mailer: SMTP_HOST not set: email is disabled; alerts are delivered in-app only (rule-created Tasks, notification log)")
 }
 
 // dialSMTP connects and, for any port other than the well-known implicit-TLS
-// port 465, requires and verifies STARTTLS — returning an error (never a
+// port 465, requires and verifies STARTTLS: returning an error (never a
 // plaintext connection) if the server doesn't offer it.
 func dialSMTP(cfg *config.Config) (*smtp.Client, error) {
 	addr := net.JoinHostPort(cfg.SMTPHost, cfg.SMTPPort)
@@ -128,7 +128,7 @@ func dialSMTP(cfg *config.Config) (*smtp.Client, error) {
 	}
 	if ok, _ := client.Extension("STARTTLS"); !ok {
 		_ = client.Close()
-		return nil, fmt.Errorf("SMTP server at %s does not offer STARTTLS — refusing to send credentials/mail in cleartext", addr)
+		return nil, fmt.Errorf("SMTP server at %s does not offer STARTTLS: refusing to send credentials/mail in cleartext", addr)
 	}
 	if err := client.StartTLS(tlsConfig); err != nil {
 		_ = client.Close()

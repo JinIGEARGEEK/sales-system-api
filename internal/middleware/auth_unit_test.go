@@ -4,7 +4,7 @@ package middleware
 // database at all: role gating, the request-locals accessors, and the
 // authCache/mustChangeCache TTL + invalidate logic. Deliberately package
 // `middleware` (not `middleware_test`) so it can reach the unexported
-// authCache/mustChangeCache internals directly — these can't import
+// authCache/mustChangeCache internals directly; these can't import
 // internal/testutil anyway (see auth_db_test.go for the DB-backed cases,
 // which live in an external package for exactly that reason).
 
@@ -59,7 +59,7 @@ func TestRequireRoles_DisallowedRoleGets403(t *testing.T) {
 func TestRequireRoles_NoRoleSetGets403NotUnauthenticated(t *testing.T) {
 	// RequireRoles runs after RequireAuth in the real middleware chain, so an
 	// unset role local (zero value) must still be a 403 (authenticated but
-	// not authorized), never a panic or a 401 — RequireRoles itself never
+	// not authorized), never a panic or a 401: RequireRoles itself never
 	// decides authentication, only authorization.
 	app := fiber.New()
 	app.Get("/x", RequireRoles(models.RoleAdmin), func(c *fiber.Ctx) error {

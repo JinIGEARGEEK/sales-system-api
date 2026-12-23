@@ -1,4 +1,4 @@
-// webhooks.go — delivers queued outbound webhooks (internal/webhooks).
+// webhooks.go: delivers queued outbound webhooks (internal/webhooks).
 package notifier
 
 import (

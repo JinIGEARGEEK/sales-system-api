@@ -13,7 +13,7 @@ import (
 // reports.go, matching the existing Companies/Contacts/Deals/Products/
 // Projects "Export CSV" pattern in export.go. Report result sets are always
 // a bounded, already-filtered "problem list" (stalled deals, overdue
-// projects, etc.), never a raw table scan — so unlike ExportHandler's
+// projects, etc.), never a raw table scan, so unlike ExportHandler's
 // exportStream (which pages through a potentially six-figure-row table),
 // these just write the same in-memory slice reports.go's JSON handlers
 // already compute, via the same streamCSV writer, in one pass.

@@ -21,7 +21,7 @@ func NewTaskHandler(db *gorm.DB) *TaskHandler {
 	return &TaskHandler{DB: db}
 }
 
-// List — GET /tasks. Filters: see applyTaskFilters (related_type[+related_id],
+// List: GET /tasks. Filters: see applyTaskFilters (related_type[+related_id],
 // status, assigned_to, campaign_id, search, business_unit, due_from,
 // due_before). status=pending must work without related_type/related_id for
 // the dashboard widget. Sortable by created_at (default, newest first),
@@ -86,7 +86,7 @@ func cleanRichField(c *fiber.Ctx, field, raw, current string) (string, bool) {
 	return out, true
 }
 
-// Create — POST /tasks.
+// Create: POST /tasks.
 func (h *TaskHandler) Create(c *fiber.Ctx) error {
 	var form taskForm
 	if err := c.BodyParser(&form); err != nil {
@@ -137,7 +137,7 @@ type taskUpdateForm struct {
 // replace is the full-form Task edit behind PATCH /tasks/:id (Patch, in
 // patch.go, merges the body over the stored Task first, so an omitted key
 // keeps its value). Edits the fields a rep fills in on creation
-// (title/description/due date/priority/assigned_to) — related_type/related_id
+// (title/description/due date/priority/assigned_to): related_type/related_id
 // stay fixed after creation (same immutability as Contract.quote_id and
 // CustomerProduct.product_id), and status changes go through Toggle instead.
 func (h *TaskHandler) replace(c *fiber.Ctx) error {
@@ -197,7 +197,7 @@ func (h *TaskHandler) replace(c *fiber.Ctx) error {
 	return utils.OK(c, task)
 }
 
-// Toggle — PATCH /tasks/:id/toggle. Flips pending<->done.
+// Toggle: PATCH /tasks/:id/toggle. Flips pending<->done.
 func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 	var task models.Task
 	if err := utils.FindByID(c, h.DB, &task, "Task not found"); err != nil {
@@ -207,7 +207,7 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 		return utils.Forbidden(c, "Not authorized to update this task")
 	}
 
-	// Optional body {"outcome": "..."} — how the follow-up went, recorded
+	// Optional body {"outcome": "..."}; how the follow-up went, recorded
 	// when this call marks the task done. Older clients send no body.
 	var form taskToggleForm
 	if len(c.Body()) > 0 {
@@ -248,7 +248,7 @@ type taskBulkIDsForm struct {
 	IDs []uint `json:"ids"`
 }
 
-// BulkMarkDone — PATCH /tasks/bulk-mark-done. Marks every id done in one
+// BulkMarkDone: PATCH /tasks/bulk-mark-done. Marks every id done in one
 // transaction. Open to every role (a Sales Rep clearing their own backlog is
 // the main use), so ownership is checked per row with CanWrite, the rule
 // Toggle uses; one forbidden row rolls back the whole call. That per-row
@@ -287,7 +287,7 @@ type taskBulkReassignForm struct {
 	AssignedTo *uint  `json:"assigned_to"`
 }
 
-// BulkReassign — PATCH /tasks/bulk-reassign. Checks the new assignee once
+// BulkReassign: PATCH /tasks/bulk-reassign. Checks the new assignee once
 // up front (checkNewAssignee, as Create does), then CanWrite against each
 // task's current assignee inside the loop, as BulkMarkDone does.
 func (h *TaskHandler) BulkReassign(c *fiber.Ctx) error {
@@ -322,7 +322,7 @@ func (h *TaskHandler) BulkReassign(c *fiber.Ctx) error {
 	return utils.NoContent(c)
 }
 
-// Delete — DELETE /tasks/:id. A hard delete: models.Task embeds
+// Delete: DELETE /tasks/:id. A hard delete: models.Task embeds
 // HardDeleteModel, as Tasks are per-rep to-dos with no Trash/Restore, unlike
 // the soft-deleted Lead/Prospect/Deal/Company/Contact/User records.
 func (h *TaskHandler) Delete(c *fiber.Ctx) error {

@@ -101,7 +101,7 @@ func errField(body sessionErrBody, field string) bool {
 	return ok
 }
 
-// TestUserDeactivate_ReportsOpenRecords — without reassign_to the user is
+// TestUserDeactivate_ReportsOpenRecords, without reassign_to the user is
 // deactivated as before, and the response says what they still own (open
 // records only), so the UI can offer a reassign.
 func TestUserDeactivate_ReportsOpenRecords(t *testing.T) {
@@ -184,7 +184,7 @@ func TestUserDeactivate_ReassignTo(t *testing.T) {
 	assert.Empty(t, auditActions(t, db, "lead", r.openLead.ID), "leads have no per-record reassign audit")
 }
 
-// TestUserBulkDeactivate_ReassignAuditsEveryDeal — every moved Deal of every
+// TestUserBulkDeactivate_ReassignAuditsEveryDeal; every moved Deal of every
 // user gets its own "reassigned" row, written in one batch.
 func TestUserBulkDeactivate_ReassignAuditsEveryDeal(t *testing.T) {
 	app, db := testutil.App(t)
@@ -212,7 +212,7 @@ func TestUserBulkDeactivate_ReassignAuditsEveryDeal(t *testing.T) {
 	assert.EqualValues(t, repB.ID, entries[3].Before["assigned_to"])
 }
 
-// TestUserRoleChangeToProduction_ReassignTo — a move to a role that can't
+// TestUserRoleChangeToProduction_ReassignTo: a move to a role that can't
 // own pipeline records is treated like a deactivation for reassign_to.
 func TestUserRoleChangeToProduction_ReassignTo(t *testing.T) {
 	app, db := testutil.App(t)
@@ -234,7 +234,7 @@ func TestUserRoleChangeToProduction_ReassignTo(t *testing.T) {
 	assert.Equal(t, string(models.RoleOperation), entry.After["role"])
 }
 
-// TestUserReassignTo_Invalid — reassign_to must be an active sales-role user
+// TestUserReassignTo_Invalid: reassign_to must be an active sales-role user
 // other than the one losing the records; a bad one changes nothing.
 func TestUserReassignTo_Invalid(t *testing.T) {
 	app, db := testutil.App(t)
@@ -268,7 +268,7 @@ func TestUserReassignTo_Invalid(t *testing.T) {
 	assertMoved(t, db, r, rep.ID, rep.ID)
 }
 
-// TestUserDelete_ReassignTo — DELETE takes reassign_to as a query param or
+// TestUserDelete_ReassignTo: DELETE takes reassign_to as a query param or
 // JSON body and now answers 200 with the counts.
 func TestUserDelete_ReassignTo(t *testing.T) {
 	app, db := testutil.App(t)
@@ -316,7 +316,7 @@ func TestUserDelete_ReassignTo(t *testing.T) {
 	})
 }
 
-// TestUserBulkDeactivate_ReassignTo — every listed user's open records move
+// TestUserBulkDeactivate_ReassignTo; every listed user's open records move
 // to reassign_to; the response lists what moved and what's left per user.
 func TestUserBulkDeactivate_ReassignTo(t *testing.T) {
 	app, db := testutil.App(t)
@@ -360,7 +360,7 @@ func TestUserBulkDeactivate_ReassignTo(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, doJSON(t, app, req, nil).StatusCode)
 }
 
-// TestUserSelfGuard — an Admin can't change their own role or deactivate or
+// TestUserSelfGuard: an Admin can't change their own role or deactivate or
 // delete themselves (422); editing their own name still works.
 func TestUserSelfGuard(t *testing.T) {
 	app, db := testutil.App(t)
@@ -393,7 +393,7 @@ func TestUserSelfGuard(t *testing.T) {
 	assert.Equal(t, models.RoleAdmin, stored.Role)
 }
 
-// TestUserLastAdminGuard — nobody may demote, deactivate or delete the last
+// TestUserLastAdminGuard: nobody may demote, deactivate or delete the last
 // active Admin (409). Since the caller is itself an active Admin, this only
 // bites in a race: here the caller is deactivated by someone else after its
 // auth state was cached, the way two Admins removing each other would be.

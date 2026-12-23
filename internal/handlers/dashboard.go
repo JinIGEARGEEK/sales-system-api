@@ -85,10 +85,10 @@ func (c sqlCond) apply(query *gorm.DB) *gorm.DB {
 // dealWindows is the dashboard's date window read three ways, by the date
 // each kind of figure counts a Deal on:
 //   - created: when it entered the pipeline (open pipeline, forecast, deal
-//     counts — "deals created this period")
+//     counts: "deals created this period")
 //   - won: when it became Won (deals.won_at), so "won this period" means
 //     closed this period, not created this period then won any time
-//   - lost: when it became Lost — stage_entered_at, its entry into the Lost
+//   - lost: when it became Lost; stage_entered_at, its entry into the Lost
 //     lane (a Lost-flagged stage forces status lost; there's no separate
 //     lost_at). Win rate is won ÷ (won + lost) over the same closing window.
 type dealWindows struct {
@@ -123,8 +123,8 @@ func applyDateWindow(query *gorm.DB, column string, window utils.DateRange, peri
 }
 
 // dealFilter applies the shared business_unit, business_unit_item, channel,
-// assigned_to (Sales Rep), and company_tag query params — api-system-spec.md
-// §9, FR-CRM-055 — but no date window: each figure adds the window for the
+// assigned_to (Sales Rep), and company_tag query params: api-system-spec.md
+// §9, FR-CRM-055, but no date window: each figure adds the window for the
 // date it counts by (dealWindows).
 func (h *DashboardHandler) dealFilter(c *fiber.Ctx) *gorm.DB {
 	query := h.DB.Model(&models.Deal{})
@@ -187,15 +187,15 @@ type annualGoalTrendPoint struct {
 
 // annualRevenueTrend buckets cumulative Won Deal value (by won_at, the month
 // it was won) for the current calendar year, Jan through the current month, alongside a straight-line
-// "goal pace" for the same point (annualGoal × months-elapsed/12) — lets the
+// "goal pace" for the same point (annualGoal × months-elapsed/12): lets the
 // frontend chart whether the company is ahead of or behind pace over the
 // year, not just infer it from today's single ratio. A fixed company-wide
 // figure, deliberately ignoring Summary's base filter (business_unit/
 // channel/assigned_to/company_tag/date range) the same way revenueTrend
 // does, since the annual goal (FR-CRM-091) tracks the whole
 // company against one company-wide target, not a filtered slice. The last
-// point's Actual also doubles as annual_revenue_actual in Summary's response
-// — one grouped query instead of a duplicate SUM.
+// point's Actual also doubles as annual_revenue_actual in Summary's response:
+// one grouped query instead of a duplicate SUM.
 func (h *DashboardHandler) annualRevenueTrend(annualGoal int64) []annualGoalTrendPoint {
 	now := time.Now().In(time.Local)
 	yearStart := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.Local)
@@ -221,7 +221,7 @@ func (h *DashboardHandler) annualRevenueTrend(annualGoal int64) []annualGoalTren
 // monthBounds returns the server-local month starts of n consecutive months
 // from first (itself a month start), plus the start of the month after:
 // n+1 bounds, month i being [bounds[i], bounds[i+1]). Stepping from the 1st
-// is what keeps AddDate from rolling over — now.AddDate(0, -1, 0) on 31
+// is what keeps AddDate from rolling over: now.AddDate(0, -1, 0) on 31
 // March normalizes 31 February to 3 March, repeating March and skipping
 // February in a trend.
 func monthBounds(first time.Time, n int) []time.Time {
@@ -236,7 +236,7 @@ func monthBounds(first time.Time, n int) []time.Time {
 // monthly buckets by the timestamp column, in one grouped query. The month
 // edges are monthBounds' server-local midnights (TZ, Asia/Bangkok), matched
 // with width_bucket, rather than to_char(column, 'YYYY-MM'), which splits
-// months at the DB session's midnight (UTC) — putting a Deal won before
+// months at the DB session's midnight (UTC): putting a Deal won before
 // 07:00 Bangkok on the 1st in the previous month. column must be qualified
 // if query joins another table.
 func sumByLocalMonth(query *gorm.DB, column, valueExpr string, bounds []time.Time) []float64 {
@@ -263,7 +263,7 @@ func sumByLocalMonth(query *gorm.DB, column, valueExpr string, bounds []time.Tim
 }
 
 // winRate is the won/(won+lost) formula shared by Summary, industryBreakdown,
-// and teamPerformance — kept in one place so it stays consistent everywhere.
+// and teamPerformance: kept in one place so it stays consistent everywhere.
 func winRate(won, lost int64) float64 {
 	if won+lost == 0 {
 		return 0
@@ -283,7 +283,7 @@ type stageBreakdownItem struct {
 }
 
 // forecastByCategoryItem is the probability-weighted forecast for open Deals
-// falling under one ForecastCategory — Commit/Best Case/Pipeline breaking
+// falling under one ForecastCategory: Commit/Best Case/Pipeline breaking
 // down the single forecastedRevenue figure so it can be audited rather than
 // just trusted as one blended number.
 type forecastByCategoryItem struct {
@@ -310,7 +310,7 @@ type teamPerformanceItem struct {
 // summaryCacheTTL bounds how stale a cached Summary response can be. The
 // dashboard is read-heavy (every sales manager's landing page) and its ~10
 // underlying aggregate queries are expensive to repeat on every refresh, but
-// deal data doesn't need to be second-fresh here — a short TTL trades a small
+// deal data doesn't need to be second-fresh here: a short TTL trades a small
 // amount of staleness for a large cut in DB load under concurrent viewers.
 const summaryCacheTTL = 30 * time.Second
 
@@ -326,16 +326,16 @@ var (
 
 // InvalidateDashboardCache drops every cached Summary response. The cache is
 // keyed per exact querystring, so a targeted invalidation isn't possible
-// without re-deriving every filter combination a caller might have used —
+// without re-deriving every filter combination a caller might have used:
 // clearing the whole thing is the simple, correct option and this is already
 // a rare event (an Admin changing settings), not a hot path.
 //
 // Call this whenever something Summary's response depends on changes outside
-// of a normal Deal/Company write — currently just SettingsHandler.Update,
+// of a normal Deal/Company write: currently just SettingsHandler.Update,
 // since quarterly_sales_target/annual_revenue_goal both feed directly into
 // Summary's response (pipeline_coverage_ratio, annual_revenue_goal/
 // annual_revenue_progress_ratio) but a settings PATCH doesn't touch the deals
-// table at all, so nothing else would ever invalidate this cache for them —
+// table at all, so nothing else would ever invalidate this cache for them,
 // without this, an Admin changing the annual goal could see the old value
 // reflected back on their own dashboard for up to summaryCacheTTL.
 func InvalidateDashboardCache() {
@@ -345,7 +345,7 @@ func InvalidateDashboardCache() {
 }
 
 // ResetDashboardCacheForTests is InvalidateDashboardCache under a
-// test-specific name — the integration suite truncates and reseeds the
+// test-specific name: the integration suite truncates and reseeds the
 // shared test DB between tests but this cache is process-lifetime, keyed
 // only by querystring, so two tests both hitting GET /dashboard/summary with
 // no params would otherwise share a cache entry and one could serve the
@@ -403,17 +403,17 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	// Read every query param the concurrent goroutines below need up front,
 	// on this goroutine, before any of them start. c.Query(...) reads/lazily
 	// parses fasthttp's shared, unsynchronized query-args cache on first
-	// access per request — calling it from multiple goroutines at once (as an
+	// access per request: calling it from multiple goroutines at once (as an
 	// earlier version of this handler did, via each breakdown method calling
 	// h.baseFilter(c) for itself) is a data race. dims/base already resolve every
 	// filter into gorm clauses synchronously right here; companyTagSet is the
 	// one extra bit industryBreakdown needs to avoid double-joining companies.
 	companyTagSet := c.Query("company_tag") != ""
-	// Same up-front-synchronous-read rule as companyTagSet above — fetchSalesCycle
+	// Same up-front-synchronous-read rule as companyTagSet above: fetchSalesCycle
 	// (called from a goroutine below) only takes plain strings, not `c`, for
 	// exactly this reason.
 	assignedTo, period := c.Query("assigned_to"), c.Query("period")
-	// upsell_min_stale_days — the Upsell Opportunities widget's own staleness
+	// upsell_min_stale_days: the Upsell Opportunities widget's own staleness
 	// filter (FR-CRM-108/109), read up front for the same data-race reason as
 	// companyTagSet/assignedTo above. Defaults to 60; invalid/non-positive
 	// values fall back to it rather than 400ing, since this is a display
@@ -429,11 +429,11 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	settings := utils.GetAppSettings(h.DB)
 
 	// These 5 base aggregates plus the 7 breakdown/trend/target helpers below
-	// are all independent read-only queries — run them concurrently instead
+	// are all independent read-only queries: run them concurrently instead
 	// of serially so wall-clock time is roughly the slowest single query, not
 	// the sum of all ~12. None of them touch `c` (or anything else
 	// fiber-request-shaped), only `base`/`settings` and plain values already
-	// captured above — see the comment on that.
+	// captured above; see the comment on that.
 	var openPipelineValue, wonValue, avgDealSize, forecastedRevenue float64
 	var openDealsCount, wonCount, lostCount, dealsCount, totalDealsCount int64
 	var revenueTrend []revenueTrendPoint
@@ -448,10 +448,10 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 
 	var wg sync.WaitGroup
 	// degradedMu guards degraded below, appended to from whichever aggregate
-	// goroutine's recover() fires — see run's own comment.
+	// goroutine's recover() fires; see run's own comment.
 	var degradedMu sync.Mutex
 	degraded := []string{} // non-nil so it serializes as [] rather than null in the common case
-	// run fans each named aggregate out onto its own goroutine — see the
+	// run fans each named aggregate out onto its own goroutine; see the
 	// comment above for why this is safe to do concurrently. Built on
 	// utils.SafeGoNotify (rather than a hand-rolled recover() wrapper) so
 	// this shares its one panic-recovery/logging implementation with every
@@ -460,7 +460,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	// load-bearing, not defensive boilerplate: without it, a panic in any
 	// single one of the ~14 closures below (a nil dereference from an
 	// unexpected scan shape, a slice index, ...) would be an unrecovered
-	// panic in a goroutine, which crashes the entire process — every other
+	// panic in a goroutine, which crashes the entire process; every other
 	// in-flight request too, not just this one. name is recorded into the
 	// response's own `degraded_aggregates` field (rather than only the
 	// server log) if this aggregate's goroutine panics, so a caller/on-call
@@ -489,7 +489,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 			Select("COALESCE(SUM(deals.value), 0)").Scan(&wonValue)
 	})
 	// FR-CRM-057: the average size of a won Deal, over the same won-in-window
-	// Deals as won_value — not every Deal regardless of outcome.
+	// Deals as won_value, not every Deal regardless of outcome.
 	run("avg_deal_size", func() {
 		windows.won.apply(dims.Session(&gorm.Session{})).
 			Select("COALESCE(AVG(deals.value), 0)").Scan(&avgDealSize)
@@ -502,7 +502,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	run("open_deals_count", func() {
 		base.Session(&gorm.Session{}).Where("deals.status = ?", models.DealStatusOpen).Count(&openDealsCount)
 	})
-	// forecastedRevenue — sum of (open Deal value × probability/100). Probability
+	// forecastedRevenue: sum of (open Deal value × probability/100). Probability
 	// defaults per-stage at write time (see StageDefaultProbability) so every open
 	// Deal has one, but COALESCE guards any pre-existing row a migration missed.
 	run("forecasted_revenue", func() {
@@ -517,7 +517,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	})
 	run("revenue_trend", func() { revenueTrend = h.revenueTrend() })
 	// Both count open Deals by expected close day against today
-	// (server-local), over dims — see closeDatePipeline. They share one
+	// (server-local), over dims; see closeDatePipeline. They share one
 	// load of those Deals; whichever runs first does it.
 	now := time.Now()
 	var closeDays []openDealCloseDate
@@ -534,12 +534,12 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	run("team_performance", func() { teamPerformance = h.teamPerformance(dims, windows, window, period) })
 	run("annual_revenue_trend", func() { annualRevenueTrend = h.annualRevenueTrend(settings.AnnualRevenueGoal) })
 	// upsellOpportunities is Company-centric (not Deal-scoped), so it's
-	// deliberately independent of `dims`/dealFilter's Deal-side query params —
+	// deliberately independent of `dims`/dealFilter's Deal-side query params;
 	// see h.upsellOpportunities's own doc comment.
 	run("upsell_opportunities", func() { upsellOpportunities = h.upsellOpportunities(upsellMinStaleDays) })
 	var quarterlySalesTarget float64
 	run("quarterly_sales_target", func() { quarterlySalesTarget = h.currentQuarterTarget(settings.QuarterlySalesTarget) })
-	// FR-CRM-099's report computation, reused here rather than duplicated —
+	// FR-CRM-099's report computation, reused here rather than duplicated,
 	// only assigned_to/date_from/date_to are honored (business_unit/channel/
 	// company_tag are not, same as annual_revenue_actual's precedent of not
 	// applying every dashboard filter to every figure). A query error just
@@ -555,7 +555,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	wg.Wait()
 
 	// Coverage is this quarter's pipeline (open Deals expected to close in the
-	// current quarter) over this quarter's target — not all open pipeline,
+	// current quarter) over this quarter's target, not all open pipeline,
 	// which counted Deals already past their close date or due next year.
 	pipelineCoverageRatio := 0.0
 	if quarterlySalesTarget > 0 {
@@ -563,12 +563,12 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	}
 
 	// annualRevenueActual is the trend's last cumulative point (Jan through
-	// the current month) rather than a duplicate SUM query — annualRevenueTrend
+	// the current month) rather than a duplicate SUM query: annualRevenueTrend
 	// normally always has at least one point since now.Month() is never 0,
 	// but that guarantee only holds if h.annualRevenueTrend actually ran:
 	// if its own goroutine above panicked and got recovered, annualRevenueTrend
 	// is left at its zero value (nil), and indexing the last element of a nil
-	// slice would itself panic — in the request's own goroutine this time,
+	// slice would itself panic, in the request's own goroutine this time,
 	// which utils.SafeGoNotify's recover() can't reach. Guard it explicitly
 	// rather than relying on an invariant that no longer holds once one
 	// aggregate has already degraded.
@@ -614,17 +614,17 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 		"upsell_opportunities":          upsellOpportunities,
 		// degraded_aggregates names any of the fields above whose own
 		// goroutine (see run's own comment) panicked and got recovered
-		// rather than actually computing — always present, empty in the
+		// rather than actually computing, always present, empty in the
 		// normal case, so a caller can tell "this number is really zero"
 		// apart from "this number silently failed" instead of the two
 		// looking identical. Never cached stale: this dashboard IS cached
 		// (summaryCache below), but a degraded response is never written
-		// into it — see the skip-caching check just below.
+		// into it; see the skip-caching check just below.
 		"degraded_aggregates": degraded,
 	}
 
-	// A degraded response (one or more aggregates panicked) is never cached
-	// — caching a transient failure would keep serving it for the rest of
+	// A degraded response (one or more aggregates panicked) is never cached:
+	// caching a transient failure would keep serving it for the rest of
 	// summaryCacheTTL even after whatever caused the panic (bad data, a
 	// flaky query) has cleared up on its own.
 	if len(degraded) == 0 {
@@ -638,9 +638,9 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 
 // revenueTrend buckets the last 6 months (this month + 5 back) of Won revenue
 // by won_at month (when it was won, not created), in a single grouped query rather than one query per
-// month — the original shape issued 6 round-trips here on every dashboard
+// month: the original shape issued 6 round-trips here on every dashboard
 // load. Deliberately ignores Summary's base filter (business_unit/channel/
-// assigned_to/company_tag/date range) — it's a fixed trailing-6-month view
+// assigned_to/company_tag/date range); it's a fixed trailing-6-month view
 // independent of those (unlike forecastTrend below, which applies the
 // non-date filters).
 func (h *DashboardHandler) revenueTrend() []revenueTrendPoint {
@@ -677,7 +677,7 @@ type openDealCloseDate struct {
 // free-form text (no explicit gorm type on the nullable *string field),
 // holding either a plain "2006-01-02" date or a full ISO datetime (the
 // frontend submits Date objects, which JSON-serialize to e.g.
-// "2026-08-31T17:00:00.000Z" — 1 September in Bangkok), so each Deal's day
+// "2026-08-31T17:00:00.000Z"; 1 September in Bangkok), so each Deal's day
 // is read in Go (calendar.ParseLocalDay: a bare date as written, a timestamp
 // by its server-local date) rather than cast in SQL, where one malformed row
 // would abort the whole query. Overdue Deals have no lower date bound, so
@@ -706,7 +706,7 @@ func openDealCloseDates(dims *gorm.DB) []openDealCloseDate {
 // closeDatePipelineTotals splits open pipeline value (unweighted, like
 // open_pipeline_value) by expected close day, against today's server-local
 // date:
-//   - quarter: expected to close inside the current calendar quarter — the
+//   - quarter: expected to close inside the current calendar quarter; the
 //     numerator of pipeline_coverage_ratio. Includes Deals earlier in the
 //     quarter that are now overdue (they're still this quarter's pipeline).
 //   - overdue: expected close day before today, in any quarter.
@@ -762,17 +762,17 @@ type forecastTrendPoint struct {
 // forecastTrend is the forward-looking counterpart to revenueTrend: open
 // Deals' probability-weighted value by expected close month for the next 6
 // months (this month + 5 forward), over deals (openDealCloseDates: Summary's
-// non-date filters, as closeDatePipeline — the created_at window doesn't
+// non-date filters, as closeDatePipeline: the created_at window doesn't
 // apply to a by-close-date view).
 //
 // An open Deal whose expected close day has passed is still expected to
 // close, so it goes into the current month's point, and its weighted value
-// is also reported in that point's Overdue — including one expected
+// is also reported in that point's Overdue, including one expected
 // earlier this month, which was already in this month's bucket.
 //
 // Deals without a (readable) expected_close_date can't be placed in a month
 // and are left out of every point. They are NOT left out of the headline
-// forecasted_revenue stat card, which sums open Deals regardless of date —
+// forecasted_revenue stat card, which sums open Deals regardless of date,
 // so this trend's points may sum to less than that total (see
 // undated_pipeline_value for the unweighted amount).
 func forecastTrend(deals []openDealCloseDate, now time.Time) []forecastTrendPoint {
@@ -803,7 +803,7 @@ func forecastTrend(deals []openDealCloseDate, now time.Time) []forecastTrendPoin
 
 // stageBreakdown, industryBreakdown, and teamPerformance all take the already
 // -built filter query (from Summary's single synchronous h.dealFilter(c)
-// call) rather than *fiber.Ctx — Summary runs these concurrently, and
+// call) rather than *fiber.Ctx: Summary runs these concurrently, and
 // c.Query from several goroutines at once is a data race on fasthttp's
 // lazily-parsed query-args cache.
 //
@@ -861,7 +861,7 @@ func (h *DashboardHandler) forecastByCategory(base *gorm.DB) forecastByCategoryI
 }
 
 // companyTagSet mirrors whether Summary's base filter already joined
-// companies (only when ?company_tag= was supplied) — avoids joining it twice.
+// companies (only when ?company_tag= was supplied): avoids joining it twice.
 func (h *DashboardHandler) industryBreakdown(dims *gorm.DB, windows dealWindows, companyTagSet bool) []industryBreakdownItem {
 	var rows []struct {
 		Industry  string
@@ -911,7 +911,7 @@ func (h *DashboardHandler) teamPerformance(dims *gorm.DB, windows dealWindows, w
 	}
 
 	// Activity count per rep, over the same date window as the deal-count
-	// aggregates above (FR-CRM-053) — a separate query since Activity isn't
+	// aggregates above (FR-CRM-053): a separate query since Activity isn't
 	// joined to Deal, through the same applyDateWindow resolution.
 	activityCounts := make(map[uint]int64, len(userIDs))
 	if len(userIDs) > 0 {
@@ -950,15 +950,15 @@ type upsellCompany struct {
 	LastActivityAt *time.Time `json:"last_activity_at"`
 }
 
-// upsellOpportunities — the Dashboard's "Upsell Opportunities" widget
+// upsellOpportunities: the Dashboard's "Upsell Opportunities" widget
 // (FR-CRM-108): active Companies whose last_activity_at (company_activity.go's
-// withLastActivityAt — company-scoped Activities only, NOT rolled up from
+// withLastActivityAt: company-scoped Activities only, NOT rolled up from
 // Deals/Contacts) is NULL (never contacted) or at least minStaleDays old,
 // most-stale first, capped at upsellCap. minStaleDays is the widget's own
 // filter dropdown (?upsell_min_stale_days).
 //
 // Deliberately independent of Summary's dealFilter (business_unit/channel/
-// assigned_to/company_tag/date range) — this is Company-centric, not
+// assigned_to/company_tag/date range); this is Company-centric, not
 // Deal-scoped, same reasoning as annualRevenueTrend/revenueTrend ignoring
 // those filters.
 func (h *DashboardHandler) upsellOpportunities(minStaleDays int) []upsellCompany {
@@ -977,7 +977,7 @@ func (h *DashboardHandler) upsellOpportunities(minStaleDays int) []upsellCompany
 }
 
 // forecastAccuracyQuarter is one (Year, Quarter) row in the forecast-accuracy
-// history — the last snapshot taken during that quarter (its Weighted
+// history: the last snapshot taken during that quarter (its Weighted
 // Forecast/category split being the "final word" forecast before the quarter
 // closed) paired with that snapshot's own ActualWonToDate. For the current,
 // still-open quarter this is simply its most recent snapshot so far.
@@ -992,14 +992,14 @@ type forecastAccuracyQuarter struct {
 	SalesTarget      float64 `json:"sales_target"`
 	ActualWonToDate  float64 `json:"actual_won_to_date"`
 	// AccuracyRatio is ActualWonToDate / WeightedForecast, 0 when
-	// WeightedForecast is 0 (nothing to divide by — e.g. a very early
+	// WeightedForecast is 0 (nothing to divide by, e.g. a very early
 	// quarter with no snapshots yet).
 	AccuracyRatio float64 `json:"accuracy_ratio"`
 }
 
 // ForecastAccuracy godoc
 // @Summary Forecast accuracy history (Admin/Sales Manager/Sales Rep)
-// @Description Per-quarter forecast-vs-actual history built from the daily ForecastSnapshot job (internal/notifier/forecast_snapshots.go) — the last snapshot of each quarter plus the running snapshot for the current quarter, each with an accuracy_ratio (actual ÷ forecast).
+// @Description Per-quarter forecast-vs-actual history built from the daily ForecastSnapshot job (internal/notifier/forecast_snapshots.go): the last snapshot of each quarter plus the running snapshot for the current quarter, each with an accuracy_ratio (actual ÷ forecast).
 // @Tags dashboard
 // @Security BearerAuth
 // @Produce json
@@ -1012,7 +1012,7 @@ func (h *DashboardHandler) ForecastAccuracy(c *fiber.Ctx) error {
 		limitQuarters = v
 	}
 
-	// The last snapshot per (year, quarter) — a plain GROUP BY MAX(snapshot_date)
+	// The last snapshot per (year, quarter): a plain GROUP BY MAX(snapshot_date)
 	// then a second lookup, rather than a window function, to keep this
 	// portable/readable the same way the rest of this file avoids DB-specific SQL.
 	var latestDates []struct {

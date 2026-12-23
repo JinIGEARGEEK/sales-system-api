@@ -19,12 +19,12 @@ import (
 )
 
 // swaggerUIHTML renders swagger-ui-dist (CDN-hosted, not a Go dependency)
-// against the embedded /swagger/doc.json — see docs.JSON's doc for why this
+// against the embedded /swagger/doc.json; see docs.JSON's doc for why this
 // is a static page instead of the swaggo/fiber-swagger middleware.
 const swaggerUIHTML = `<!DOCTYPE html>
 <html>
 <head>
-  <title>Sales System API — Swagger UI</title>
+  <title>Sales System API · Swagger UI</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
 </head>
 <body>
@@ -36,8 +36,8 @@ const swaggerUIHTML = `<!DOCTYPE html>
 </body>
 </html>`
 
-// Setup registers every route under /api/v1 — api-system-spec.md. storage
-// backs Quote/Contract/Attachment uploads and the /uploads download route —
+// Setup registers every route under /api/v1: api-system-spec.md. storage
+// backs Quote/Contract/Attachment uploads and the /uploads download route;
 // see biz_spec/s3-migration-plan.md and utils.Storage. proxies keys the
 // login rate limiter (see internal/clientip).
 func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storage, proxies *clientip.Resolver) {
@@ -103,13 +103,13 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	externalRefH := handlers.NewExternalRefHandler(db)
 	webhookH := handlers.NewWebhookHandler(db, cfg.WebhookAllowPrivate)
 
-	// /swagger/index.html — browsable OpenAPI docs generated from handler
+	// /swagger/index.html: browsable OpenAPI docs generated from handler
 	// annotations (see docs.JSON's own doc for the regen command). Covers
 	// most routes and every /open one (tests/open_api_key_gate_test.go).
 	// Development-only: integrators get docs/OPEN_API_GUIDE.md rather than a
 	// live UI on the production host. Serves the embedded spec + a CDN-loaded Swagger UI directly
 	// (see swaggerUIHTML) rather than depending on swaggo/swag's runtime
-	// package — see docs.JSON's doc for why.
+	// package; see docs.JSON's doc for why.
 	if cfg.AppEnv == "development" {
 		app.Get("/swagger/doc.json", func(c *fiber.Ctx) error {
 			c.Set("Content-Type", "application/json")
@@ -123,18 +123,18 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	api := app.Group("/api/v1")
 
-	// Auth — POST /auth/login and /auth/google are the only unauthenticated
+	// Auth: POST /auth/login and /auth/google are the only unauthenticated
 	// sign-in routes, so they're what a brute-force credential-stuffing
 	// attempt could hit without a token at all. Rate-limit by IP: generous enough for a mistyped password
 	// but not for scripted guessing. Behind Railway's edge proxy the socket
-	// peer is the proxy, so the key comes from X-Forwarded-For — read only
+	// peer is the proxy, so the key comes from X-Forwarded-For: read only
 	// from TRUSTED_PROXIES peers, right to left (see internal/clientip).
 	loginLimiter := limiter.New(limiter.Config{
 		Max:          10,
 		Expiration:   1 * time.Minute,
 		KeyGenerator: proxies.ClientIP,
 		LimitReached: func(c *fiber.Ctx) error {
-			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many login attempts — try again shortly")
+			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many login attempts. Try again shortly.")
 		},
 	})
 	auth := api.Group("/auth")
@@ -144,27 +144,27 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	auth.Get("/google/config", authH.GoogleConfig)
 	auth.Post("/google", loginLimiter, authH.GoogleLogin)
 
-	// Uploaded files (Quote PDFs, signed Contracts, Attachments) — Storage.Save
+	// Uploaded files (Quote PDFs, signed Contracts, Attachments): Storage.Save
 	// returns a root-level "/uploads/<key>" URL (not under /api/v1), so this is
 	// registered on app directly rather than inside the authed group below.
 	// These are business documents, so require auth, and FileHandler then
 	// checks access to the record the file belongs to.
 	//
 	// Streams through storage.Open rather than fiber's Static/os-backed
-	// serving — the backend may be S3 (see utils.Storage), and this keeps the
+	// serving: the backend may be S3 (see utils.Storage), and this keeps the
 	// same auth gate in front of a download regardless of where the bytes
 	// actually live, matching the "proxy, not presigned URLs" design in
 	// biz_spec/s3-migration-plan.md.
 	//
-	// RequirePasswordChanged too, same as `authed` below — otherwise an
+	// RequirePasswordChanged too, same as `authed` below: otherwise an
 	// account still on an Admin-assigned password could download documents
 	// it can't reach through any /api/v1 route yet.
 	app.Use("/uploads", middleware.RequireAuth(cfg, db), middleware.RequirePasswordChanged(db, cfg.PasswordLoginEnabled))
 	// Access follows the record the file belongs to (handlers.FileHandler).
 	app.Get("/uploads/:key", handlers.NewFileHandler(db, storage).Download)
 
-	// Open API — external/integration access to Company, Contact, Project,
-	// Product, Prospect, and Lead, plus a read-only Deal payment schedule —
+	// Open API: external/integration access to Company, Contact, Project,
+	// Product, Prospect, and Lead, plus a read-only Deal payment schedule:
 	// the resources partner systems most commonly need to sync (CRM/marketing
 	// tool sources of truth, plus the pipeline entities feeding them). Authenticated by X-API-Key
 	// (RequireAPIKey) instead of the staff Bearer-JWT flow `authed` below,
@@ -174,25 +174,25 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// same created_by/updated_by attribution, same CanWrite ownership rules
 	// for Prospect/Lead) rather than duplicating that logic. Deliberately
 	// excludes Delete/Trash/Restore/bulk/Convert endpoints and every other
-	// resource — scope is create/update/read only (read only for Deal
+	// resource: scope is create/update/read only (read only for Deal
 	// payment schedules).
 	//
 	// Registered BEFORE `authed` below rather than alongside it: `authed :=
 	// api.Group("", middleware.RequireAuth(...), ...)` registers those
-	// middlewares as a fiber.Use("/api/v1", ...) catch-all — since fiber
+	// middlewares as a fiber.Use("/api/v1", ...) catch-all, since fiber
 	// matches middleware in registration order against every overlapping
 	// path, any route added under `api` AFTER that point (even one not built
 	// off the `authed` variable, like this group) would still be forced
 	// through RequireAuth's Bearer-JWT check first. Registering this group
 	// earlier in the stack keeps it on its own X-API-Key gate only.
 	//
-	// Rate-limited per key (not per IP, unlike loginLimiter — many
+	// Rate-limited per key (not per IP, unlike loginLimiter: many
 	// integration calls legitimately come from one shared egress IP) so one
 	// runaway/misconfigured integration can't exhaust capacity shared with
 	// every other key or the staff-facing API.
 	//
 	// Keyed on the validated API-key ID (CurrentAPIKeyID), not the raw
-	// X-API-Key header value — and RequireAPIKey now runs BEFORE this
+	// X-API-Key header value, and RequireAPIKey now runs BEFORE this
 	// limiter, not after: an unauthenticated caller spraying garbage/random
 	// key values would otherwise each mint their own distinct rate-limit
 	// bucket (the raw header string) before ever being rejected, an
@@ -212,7 +212,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 			return c.Get("X-API-Key")
 		},
 		LimitReached: func(c *fiber.Ctx) error {
-			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many requests — try again shortly")
+			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many requests. Try again shortly.")
 		},
 	})
 	// Bad keys: OPEN_API_KEY_FAILURE_LIMIT (default 20) refused keys per
@@ -229,18 +229,18 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	open.Get("/me", openOptionsH.Me)
 
 	// Idempotency-Key support (middleware.RequireIdempotency) is only wired
-	// onto Create — the endpoint where a client retrying a timed-out call
+	// onto Create: the endpoint where a client retrying a timed-out call
 	// risks a duplicate Company/Contact; List/Get/Update have no such risk
 	// (a re-sent Update just re-applies the same full-replace it always
 	// would).
 	idempotency := middleware.RequireIdempotency(db)
 
-	// Sales-pipeline roles — every role but Operation (Marketing has Sales
+	// Sales-pipeline roles; every role but Operation (Marketing has Sales
 	// Rep parity, feature-spec.md FR-CRM-123). Declared ahead of the Open API
 	// so an API key owned by an Operation user gets the same 403s on
 	// Companies/Contacts/Leads/Prospects/Deals as the staff routes.
 	salesPipelineRoles := middleware.RequireRoles(models.SalesPipelineRoles...)
-	// managerRoles (Admin/Sales Manager) — also declared here for the Open
+	// managerRoles (Admin/Sales Manager), also declared here for the Open
 	// API's /reports, which carry the staff reports' gate.
 	managerRoles := middleware.RequireRoles(models.RoleAdmin, models.RoleSalesManager)
 	// catalogRoles (Admin/Sales Manager/Marketing): catalog Product writes,
@@ -259,7 +259,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 			return "registry:" + strconv.FormatUint(uint64(middleware.CurrentUserID(c)), 10)
 		},
 		LimitReached: func(c *fiber.Ctx) error {
-			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many registry lookups — try again shortly")
+			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many registry lookups. Try again shortly.")
 		},
 	})
 
@@ -273,11 +273,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openCompanies.Get("/", scope(models.ScopeCompaniesRead), companyH.List)
 	openCompanies.Post("/", scope(models.ScopeCompaniesWrite), idempotency, companyH.Create)
 	// Official registry (DBD) lookup by tax ID, with the CRM's existing
-	// matches — before /:id.
+	// matches, before /:id.
 	openCompanies.Get("/registry-lookup", scope(models.ScopeCompaniesRead), registryLimiter, companyH.RegistryLookup)
 	openCompanies.Get("/:id", scope(models.ScopeCompaniesRead), companyH.Get)
 	openCompanies.Put("/:id", scope(models.ScopeCompaniesWrite), companyH.Update)
-	// The Company's products (CustomerProduct links) — what operations
+	// The Company's products (CustomerProduct links): what operations
 	// delivers and supports.
 	openCompanies.Get("/:companyId/products", scope(models.ScopeCustomerProductsRead), productH.ListForCompany)
 
@@ -288,7 +288,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openContacts.Put("/:id", scope(models.ScopeContactsWrite), contactH.Update)
 	openContacts.Put("/:id/consent", scope(models.ScopeContactsWrite), consentH.Contact)
 
-	// Projects — List/Update are the same handler methods the staff-facing
+	// Projects: List/Update are the same handler methods the staff-facing
 	// /projects routes use; Create is a dedicated CreateOpen (company_id in
 	// the body instead of a path segment, since there's no company-scoped
 	// nesting here). Update is PATCH, matching ProjectHandler.Update's own
@@ -299,7 +299,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openProjects.Get("/:id", scope(models.ScopeProjectsRead), projectH.Get)
 	openProjects.Patch("/:id", scope(models.ScopeProjectsWrite), projectH.Update)
 
-	// Products — List/Create/Update are already top-level (not
+	// Products: List/Create/Update are already top-level (not
 	// company-nested), so these reuse the exact same ProductHandler methods
 	// the staff-facing /products routes use, same as Company/Contact above.
 	openProducts := open.Group("/products")
@@ -310,11 +310,11 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openProducts.Get("/:id", scope(models.ScopeProductsRead), productH.Get)
 	openProducts.Patch("/:id", catalogRoles, scope(models.ScopeProductsWrite), productH.Update)
 
-	// Customer-Product link status (delivery/installation progress) — same
+	// Customer-Product link status (delivery/installation progress), same
 	// salesPipelineRoles gate as the staff route.
 	open.Patch("/customer-products/:id", salesPipelineRoles, scope(models.ScopeCustomerProductsWrite), productH.UpdateCustomerProduct)
 
-	// Prospects — full List/Create/Get/Update already exist top-level;
+	// Prospects: full List/Create/Get/Update already exist top-level;
 	// reused as-is (same CanWrite ownership rule the staff /prospects routes
 	// enforce, evaluated against the API key's owner_user_id/role).
 	openProspects := open.Group("/prospects", salesPipelineRoles)
@@ -328,7 +328,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openProspects.Post("/:id/convert", scope(models.ScopeProspectsWrite), scope(models.ScopeLeadsWrite), idempotency, prospectH.Convert)
 	openProspects.Put("/:id/consent", scope(models.ScopeProspectsWrite), consentH.Prospect)
 
-	// Leads — same treatment as Prospects above.
+	// Leads, same treatment as Prospects above.
 	openLeads := open.Group("/leads", salesPipelineRoles)
 	openLeads.Get("/", scope(models.ScopeLeadsRead), leadH.List)
 	openLeads.Post("/", scope(models.ScopeLeadsWrite), idempotency, leadH.Create)
@@ -343,7 +343,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// visits, demo requests, ...) for lead scoring.
 	openLeads.Post("/:id/events", scope(models.ScopeLeadsWrite), idempotency, leadEventH.CreateFromAPI)
 
-	// Deals — read-only, with their quotes, contracts, payments and payment
+	// Deals: read-only, with their quotes, contracts, payments and payment
 	// schedules: what the expense system books costs against and what
 	// operations kicks a project off from. Reuses the staff handlers as-is,
 	// so their access rules carry over: salesPipelineRoles (Operation keys
@@ -359,7 +359,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openDeals.Get("/:dealId/payment-installments", scope(models.ScopePaymentsRead, models.ScopePaymentSchedulesRead), paymentInstallmentH.List)
 	open.Get("/quotes/:id", salesPipelineRoles, scope(models.ScopeDealsRead), quoteH.Get)
 
-	// Campaigns, Tasks, Activities, Attachments — no role gate, like their
+	// Campaigns, Tasks, Activities, Attachments: no role gate, like their
 	// staff routes; ownership is checked per record inside the handlers.
 	openCampaigns := open.Group("/campaigns")
 	openCampaigns.Get("/", scope(models.ScopeCampaignsRead), campaignH.List)
@@ -382,7 +382,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Active staff (id, name, email, role) for mapping people across systems.
 	open.Get("/users", scope(models.ScopeUsersRead), userH.TeamMembers)
 
-	// Reports — the staff reports' own role gates (managerRoles, or
+	// Reports: the staff reports' own role gates (managerRoles, or
 	// salesPipelineRoles for Prospect-source conversion) plus reports:read.
 	openReports := open.Group("/reports", scope(models.ScopeReportsRead))
 	openReports.Get("/outstanding-balance", managerRoles, reportH.OutstandingBalance)
@@ -393,7 +393,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openReports.Get("/win-loss-reasons", managerRoles, reportH.WinLossReasons)
 	openReports.Get("/prospect-source-conversion", salesPipelineRoles, reportH.ProspectSourceConversion)
 
-	// External id mappings — each integration's own ids for CRM records.
+	// External id mappings; each integration's own ids for CRM records.
 	open.Get("/external-refs", scope(models.ScopeExternalRefsRead), externalRefH.List)
 	open.Put("/external-refs", scope(models.ScopeExternalRefsWrite), externalRefH.Upsert)
 	open.Delete("/external-refs/:id", scope(models.ScopeExternalRefsWrite), externalRefH.Delete)
@@ -412,7 +412,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// Deal reassign, tag writes and the /reports group. adminOnly guards
 	// users, settings and catalogue writes.
 
-	// Users — Admin only, except /team-members.
+	// Users: Admin only, except /team-members.
 	users := authed.Group("/users", adminOnly)
 	users.Get("/", userH.List)
 	users.Post("/", userH.Create)
@@ -426,7 +426,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	users.Post("/:id/restore", userH.Restore)
 	authed.Get("/team-members", userH.TeamMembers)
 
-	// Leads — salesPipelineRoles on every route except the single-record
+	// Leads: salesPipelineRoles on every route except the single-record
 	// reads, which stay open so Operation can follow a link to a Lead.
 	leads := authed.Group("/leads")
 	leads.Get("/", salesPipelineRoles, leadH.List)
@@ -439,7 +439,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leads.Patch("/bulk-tag", managerRoles, leadH.BulkTag)
 	leads.Patch("/bulk-archive", managerRoles, leadH.BulkArchive)
 	leads.Get("/:id", leadH.Get)
-	// Same gating as Get above (no extra role restriction beyond `authed`) —
+	// Same gating as Get above (no extra role restriction beyond `authed`);
 	// this is read-only detail about a Lead a caller can already view.
 	leads.Get("/:id/score-breakdown", leadH.ScoreBreakdown)
 	// Possible duplicates (same email/phone) among Leads, Contacts and
@@ -459,17 +459,17 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leads.Put("/:id", salesPipelineRoles, leadH.Update)
 	leads.Patch("/:id", salesPipelineRoles, leadH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
-	// only) — see leadH.UpdateStatus's doc comment for why this exists
+	// only); see leadH.UpdateStatus's doc comment for why this exists
 	// alongside the full-record PUT above.
 	leads.Patch("/:id/status", salesPipelineRoles, leadH.UpdateStatus)
-	// Marketing consent (PDPA) — the same handler as the Open API route; no
+	// Marketing consent (PDPA): the same handler as the Open API route; no
 	// ownership rule, so whoever hears "stop messaging me" can record it.
 	leads.Put("/:id/consent", salesPipelineRoles, consentH.Lead)
 	leads.Delete("/:id", salesPipelineRoles, leadH.Delete)
 	leads.Post("/:id/convert", salesPipelineRoles, leadH.Convert)
 	leads.Post("/:id/restore", managerRoles, leadH.Restore)
 
-	// Prospects — the pre-Lead marketing funnel, owned day-to-day by
+	// Prospects: the pre-Lead marketing funnel, owned day-to-day by
 	// Marketing; every salesPipelineRoles role reads and writes it.
 	prospects := authed.Group("/prospects", salesPipelineRoles)
 	prospects.Get("/", prospectH.List)
@@ -485,7 +485,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospects.Put("/:id", prospectH.Update)
 	prospects.Patch("/:id", prospectH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
-	// only) — see prospectH.UpdateStatus's doc comment for why this exists
+	// only); see prospectH.UpdateStatus's doc comment for why this exists
 	// alongside the full-record PUT above.
 	prospects.Patch("/:id/status", prospectH.UpdateStatus)
 	prospects.Put("/:id/consent", consentH.Prospect)
@@ -493,7 +493,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospects.Post("/:id/convert", prospectH.Convert)
 	prospects.Post("/:id/restore", managerRoles, prospectH.Restore)
 
-	// Companies — salesPipelineRoles (Operation has no access, spec §1.7;
+	// Companies: salesPipelineRoles (Operation has no access, spec §1.7;
 	// its Projects page reads company_name off GET /projects instead).
 	companies := authed.Group("/companies", salesPipelineRoles)
 	companies.Get("/", companyH.List)
@@ -503,7 +503,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	companies.Post("/import/rows", importH.ImportMappedRows)
 	// Static routes before "/:id" so e.g. "trash" isn't captured as an id.
 	companies.Get("/trash", managerRoles, companyH.Trash)
-	// Official registry (DBD) lookup for prefilling the form — before /:id.
+	// Official registry (DBD) lookup for prefilling the form, before /:id.
 	companies.Get("/registry-lookup", registryLimiter, companyH.RegistryLookup)
 	companies.Get("/export", managerRoles, exportH.Companies)
 	companies.Get("/:id", companyH.Get)
@@ -518,7 +518,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	companies.Get("/:companyId/projects", projectH.ListForCompany)
 	companies.Post("/:companyId/projects", projectH.Create)
 
-	// Contacts — same gates as Companies.
+	// Contacts, same gates as Companies.
 	contacts := authed.Group("/contacts", salesPipelineRoles)
 	contacts.Get("/", contactH.List)
 	contacts.Post("/", contactH.Create)
@@ -536,7 +536,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	contacts.Post("/:id/restore", managerRoles, contactH.Restore)
 	contacts.Post("/:id/merge", managerRoles, contactH.Merge)
 
-	// Deals — salesPipelineRoles, including every Quote/Payment/Contract
+	// Deals: salesPipelineRoles, including every Quote/Payment/Contract
 	// sub-resource nested under a Deal (Operation has no access, spec §1.7).
 	deals := authed.Group("/deals", salesPipelineRoles)
 	deals.Get("/", dealH.List)
@@ -577,7 +577,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	activities.Put("/:id", activityH.Update)
 	activities.Delete("/:id", activityH.Delete)
 
-	// Attachments — Sales/Admin can upload (not Operation). List requires a
+	// Attachments: Sales/Admin can upload (not Operation). List requires a
 	// related_type+related_id and checks the caller can read that record, and
 	// Create that they can write it (attachmentParentAccess); Delete's
 	// own-uploader-or-manager check is field-level inside the handler
@@ -588,9 +588,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	attachments.Post("/", middleware.RequireRoles(models.AttachmentUploadRoles...), attachmentH.Create)
 	attachments.Delete("/:id", attachmentH.Delete)
 
-	// Tags — shared taxonomy used across Companies/Deals/Contacts; List stays
+	// Tags: shared taxonomy used across Companies/Deals/Contacts; List stays
 	// open to every authenticated role (tag pickers need it), but writes are
-	// Admin/Sales-Manager only (managerRoles) — a Sales Rep renaming or
+	// Admin/Sales-Manager only (managerRoles): a Sales Rep renaming or
 	// deactivating a shared tag would silently break filtering/reporting for
 	// everyone else, the same reasoning PipelineStage/LeadSource are gated on.
 	tags := authed.Group("/tags")
@@ -599,14 +599,14 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	tags.Put("/:id", managerRoles, tagH.Update)
 	tags.Delete("/:id", managerRoles, tagH.Delete)
 
-	// Quote Templates — same salesPipelineRoles access as the deals group
+	// Quote Templates, same salesPipelineRoles access as the deals group
 	// above (self-serve for any Sales role, not an Admin-curated library).
 	quoteTemplates := authed.Group("/quote-templates", salesPipelineRoles)
 	quoteTemplates.Get("/", quoteTemplateH.List)
 	quoteTemplates.Post("/", quoteTemplateH.Create)
 	quoteTemplates.Delete("/:id", quoteTemplateH.Delete)
 
-	// Quotes / Payments / Contracts (top-level, non-nested routes) — the same
+	// Quotes / Payments / Contracts (top-level, non-nested routes): the same
 	// salesPipelineRoles gate as the /deals sub-resources they belong to
 	// (Operation has no Deal access). Search before "/:id".
 	authed.Get("/quotes", salesPipelineRoles, quoteH.Search)
@@ -615,7 +615,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Delete("/quotes/:id", salesPipelineRoles, quoteH.Delete)
 	authed.Get("/quotes/:id/export-pdf", salesPipelineRoles, quoteH.ExportPDF)
 	authed.Post("/quotes/:id/duplicate", salesPipelineRoles, quoteH.Duplicate)
-	// Payments CSV — Admin/Sales Manager, like the other exports. Before
+	// Payments CSV: Admin/Sales Manager, like the other exports. Before
 	// "/payments/:id".
 	authed.Get("/payments/export", managerRoles, exportH.Payments)
 	authed.Put("/payments/:id", salesPipelineRoles, paymentH.Update)
@@ -635,7 +635,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	tasks := authed.Group("/tasks")
 	tasks.Get("/", taskH.List)
 	tasks.Post("/", taskH.Create)
-	// Not managerRoles-gated like Deals'/Leads' bulk endpoints — ownership is
+	// Not managerRoles-gated like Deals'/Leads' bulk endpoints: ownership is
 	// enforced per row inside the handlers instead (CanWrite), same as
 	// Toggle/Delete below, since a Sales Rep bulk-acting on their own tasks
 	// is the primary use case for a personal task list.
@@ -645,7 +645,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	tasks.Patch("/:id", taskH.Patch)
 	tasks.Delete("/:id", taskH.Delete)
 
-	// Team Board — standalone team Kanban, open to every authenticated role
+	// Team Board: standalone team Kanban, open to every authenticated role
 	// (delete is creator/manager, checked in the handler).
 	authed.Get("/team-board/lanes", teamBoardLaneH.ListActive)
 	authed.Get("/team-board/labels", teamBoardH.Labels)
@@ -665,7 +665,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	teamBoard.Patch("/:id", teamBoardH.Patch)
 	teamBoard.Delete("/:id", teamBoardH.Delete)
 
-	// Campaigns — named, typed batches of outreach (e.g. dormant-company
+	// Campaigns: named, typed batches of outreach (e.g. dormant-company
 	// win-back) that group Tasks via Task.campaign_id. Deliberately not
 	// role-gated, same as the /tasks group above and for the same reason:
 	// BulkCreateTasks enforces ownership per assignee via CanWrite rather
@@ -704,21 +704,21 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	products.Patch("/:id", catalogRoles, productH.Update)
 	products.Patch("/:id/deactivate", catalogRoles, productH.Deactivate)
 
-	// Customer-Product link — salesPipelineRoles, same as AddForCompany.
+	// Customer-Product link: salesPipelineRoles, same as AddForCompany.
 	authed.Patch("/customer-products/:id", salesPipelineRoles, productH.UpdateCustomerProduct)
 
-	// Projects — field-level RBAC enforced inside the handler.
+	// Projects: field-level RBAC enforced inside the handler.
 	authed.Get("/projects", projectH.List)
 	authed.Get("/projects/export", managerRoles, exportH.Projects)
 	authed.Patch("/projects/:id", projectH.Update)
 	// Closing a job (note + evidence): Sales roles and Operation.
 	authed.Post("/projects/:id/complete", middleware.RequireRoles(models.ProjectCloseRoles...), projectH.Complete)
 
-	// Ad performance — Admin/Sales Manager/Marketing. Registered before the
+	// Ad performance: Admin/Sales Manager/Marketing. Registered before the
 	// managerRoles /reports group: that group's gate is prefix middleware
 	// and would 403 Marketing otherwise.
 	adReportRoles := middleware.RequireRoles(models.AdReportRoles...)
-	// Marketing's own funnel report — deliberately NOT under the `reports`
+	// Marketing's own funnel report: deliberately NOT under the `reports`
 	// group below (Sales Manager/Admin only): Marketing has no access to any
 	// Deal/Lead-derived report, but does need visibility into its own
 	// Prospect-source conversion, the one funnel it actually owns. Sales Rep
@@ -730,7 +730,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/reports/ad-performance", adReportRoles, reportH.AdPerformance)
 	authed.Get("/reports/ad-performance/export", adReportRoles, reportH.AdPerformanceExport)
 
-	// Reports — Sales Manager/Admin only.
+	// Reports: Sales Manager/Admin only.
 	reports := authed.Group("/reports", managerRoles)
 	reports.Get("/lead-source-conversion", reportH.LeadSourceConversion)
 	reports.Get("/lead-source-conversion/export", reportH.LeadSourceConversionExport)
@@ -756,15 +756,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	reports.Get("/projects-at-risk/export", reportH.ProjectsAtRiskExport)
 	reports.Get("/sales-cycle", reportH.SalesCycle)
 
-	// Audit log — read-only (NFR-007). Full/unrestricted browsing (any
+	// Audit log: read-only (NFR-007). Full/unrestricted browsing (any
 	// entity_type, actor_id, date range) stays Admin-only; List itself
 	// further restricts non-Admin callers to a fixed slice of Deal history
-	// (entity_type=deal) — see its own comment — so Sales Rep/Sales Manager
+	// (entity_type=deal) (see its own comment) so Sales Rep/Sales Manager
 	// can pull that in as read-only context on the Activities/Deal-detail
 	// pages without gaining the Admin audit viewer's full reach. Sales
 	// Manager's slice is wider than Sales Rep's (also includes
 	// reassigned/bulk_reassigned, for the Deal detail page's Owner History
-	// card — FR-CRM-025/M-8).
+	// card: FR-CRM-025/M-8).
 	authed.Get("/audit-log", salesPipelineRoles, auditLogH.List)
 
 	// Admin config option lists (pipeline stages, lead/prospect sources,
@@ -784,7 +784,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadSources.Patch("/:id", leadSourceH.Update)
 	leadSources.Delete("/:id", leadSourceH.Delete)
 
-	// Prospect stages — Marketing's working stages ("Converted" isn't in
+	// Prospect stages: Marketing's working stages ("Converted" isn't in
 	// this table; see ProspectStage's doc).
 	authed.Get("/admin/prospect-stages", prospectStageH.List)
 	prospectStages := authed.Group("/admin/prospect-stages", adminOnly)
@@ -792,7 +792,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	prospectStages.Patch("/:id", prospectStageH.Update)
 	prospectStages.Delete("/:id", prospectStageH.Delete)
 
-	// Lead statuses — Admin-configurable (see LeadStage's doc); the list is
+	// Lead statuses: Admin-configurable (see LeadStage's doc); the list is
 	// open to every role since Lead forms and boards need it.
 	authed.Get("/admin/lead-stages", leadStageH.List)
 	leadStages := authed.Group("/admin/lead-stages", adminOnly)
@@ -800,7 +800,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leadStages.Patch("/:id", leadStageH.Update)
 	leadStages.Delete("/:id", leadStageH.Delete)
 
-	// Team Board lanes — Admin-configurable like the Lead statuses; GET
+	// Team Board lanes: Admin-configurable like the Lead statuses; GET
 	// /team-board/lanes (every role) is the board's own list.
 	authed.Get("/admin/team-board-lanes", teamBoardLaneH.List)
 	teamBoardLanes := authed.Group("/admin/team-board-lanes", adminOnly)
@@ -851,7 +851,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	customFields.Patch("/:id", customFieldH.Update)
 	customFields.Delete("/:id", customFieldH.Delete)
 
-	// Lead scoring criteria — Admin-only config, FR-CRM-006.
+	// Lead scoring criteria: Admin-only config, FR-CRM-006.
 	leadScoringCriteria := authed.Group("/admin/lead-scoring-criteria", adminOnly)
 	leadScoringCriteria.Get("/", leadScoringCriteriaH.List)
 	leadScoringCriteria.Post("/", leadScoringCriteriaH.Create)
@@ -860,19 +860,19 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	// The score's caps, Recency window and MQL threshold as one full PUT.
 	authed.Put("/admin/lead-scoring-model", adminOnly, leadScoringModelH.Update)
 
-	// Workflow notification rules — Admin-only config, FR-CRM-100/101/102.
+	// Workflow notification rules: Admin-only config, FR-CRM-100/101/102.
 	notificationRules := authed.Group("/admin/notification-rules", adminOnly)
 	notificationRules.Get("/", notificationRuleH.List)
 	notificationRules.Post("/", notificationRuleH.Create)
 	notificationRules.Patch("/:id", notificationRuleH.Update)
 	notificationRules.Delete("/:id", notificationRuleH.Delete)
 
-	// Recent rule firings, in-app — any authenticated role; per-row CanWrite
+	// Recent rule firings, in-app: any authenticated role; per-row CanWrite
 	// scoping happens inside the handler, not via adminOnly/RequireRoles.
 	authed.Get("/notification-log", notificationLogH.List)
 
 	// The caller's own in-app notifications (top-bar bell): task due/overdue
-	// reminders and @mentions — any authenticated role, every route acts on
+	// reminders and @mentions: any authenticated role, every route acts on
 	// the caller's rows only. read-all before /:id/read so it isn't an id.
 	notifications := authed.Group("/notifications")
 	notifications.Get("/", notificationH.List)
@@ -880,10 +880,10 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	notifications.Patch("/read-all", notificationH.MarkAllRead)
 	notifications.Patch("/:id/read", notificationH.MarkRead)
 
-	// App settings (e.g. quarterly sales quota) — Admin-only to configure,
+	// App settings (e.g. quarterly sales quota): Admin-only to configure,
 	// FR-CRM-058. Get is opened to salesPipelineRoles (not adminOnly) so a
 	// Sales Rep's Deal page can read require_signed_contract_before_won and
-	// warn before they hit the 422 blocking Won — same "reads open, writes
+	// warn before they hit the 422 blocking Won, same "reads open, writes
 	// gated" split Tags/PipelineStage already use.
 	settings := authed.Group("/admin/settings")
 	settings.Get("/", salesPipelineRoles, settingsH.Get)
@@ -893,7 +893,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/admin/weekly-digest/preview", adminOnly, settingsH.WeeklyDigestPreview)
 	authed.Post("/admin/weekly-digest/test", adminOnly, settingsH.SendWeeklyDigestTest)
 
-	// Per-quarter/per-year sales targets — Admin-only config, FR-CRM-092.
+	// Per-quarter/per-year sales targets: Admin-only config, FR-CRM-092.
 	// Overrides AppSettings.QuarterlySalesTarget/4 for a specific period.
 	salesTargets := authed.Group("/admin/sales-targets", adminOnly)
 	salesTargets.Get("/", salesTargetH.List)
@@ -901,7 +901,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	salesTargets.Patch("/:id", salesTargetH.Update)
 	salesTargets.Delete("/:id", salesTargetH.Delete)
 
-	// API keys — Admin-only, credentials for the /open/* integration group
+	// API keys: Admin-only, credentials for the /open/* integration group
 	// below (middleware.RequireAPIKey). Revoke rather than Delete: keeping the
 	// row (IsActive=false) preserves who created/revoked it, matching the
 	// soft-delete convention elsewhere instead of losing that audit trail.
@@ -914,7 +914,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	apiKeys.Put("/:id/scopes", apiKeyH.UpdateScopes)
 	apiKeys.Get("/:id/logs", apiKeyH.Logs)
 
-	// Outbound webhooks — Admin-only, like API keys: tell the expense,
+	// Outbound webhooks: Admin-only, like API keys: tell the expense,
 	// marketing and operations systems about CRM changes as they happen.
 	webhookAdmin := authed.Group("/admin/webhooks", adminOnly)
 	webhookAdmin.Get("/", webhookH.List)
@@ -929,19 +929,19 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 
 	// Dashboard
 	authed.Get("/dashboard/summary", dashboardH.Summary)
-	// Marketing's own dashboard tab (FR-CRM-107) — not role-gated at the
+	// Marketing's own dashboard tab (FR-CRM-107), not role-gated at the
 	// route, same as the Deal-centric summary above; the frontend decides
 	// which role sees which tab.
 	authed.Get("/dashboard/prospect-summary", dashboardH.ProspectSummary)
-	// Lead stats for the Sales tab — same "not role-gated, frontend decides"
+	// Lead stats for the Sales tab, same "not role-gated, frontend decides"
 	// convention as the two dashboard routes above.
 	authed.Get("/dashboard/lead-summary", dashboardH.LeadSummary)
 
-	// Overview Pipeline (FR-CRM-123) — Prospect/Lead/Deal lanes plus the
+	// Overview Pipeline (FR-CRM-123): Prospect/Lead/Deal lanes plus the
 	// period summary strip in one payload. Same salesPipelineRoles gate as
 	// the Lead/Deal routes it reads from (Operation has no access).
 	authed.Get("/pipeline/overview", salesPipelineRoles, pipelineOverviewH.Overview)
-	// Forecast accuracy history (Commit/Best Case/Pipeline forecast rigor) —
+	// Forecast accuracy history (Commit/Best Case/Pipeline forecast rigor),
 	// same "not role-gated, frontend decides" convention as the routes above.
 	authed.Get("/dashboard/forecast-accuracy", dashboardH.ForecastAccuracy)
 }

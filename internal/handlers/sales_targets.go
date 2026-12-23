@@ -11,7 +11,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// SalesTargetHandler — Admin CRUD for per-quarter/per-year sales targets
+// SalesTargetHandler: Admin CRUD for per-quarter/per-year sales targets
 // (FR-CRM-092). A row here overrides AppSettings.QuarterlySalesTarget/4 for
 // its specific (year, quarter) in dashboard.go's pipeline_coverage_ratio
 // calc; deleting a row simply reverts that period back to the flat fallback.
@@ -54,7 +54,7 @@ type salesTargetForm struct {
 }
 
 // validate checks the shared shape of a create/update body, writing the 422
-// response itself and returning false on failure — same convention as
+// response itself and returning false on failure, same convention as
 // settings.go's requireNonNegative.
 func (f salesTargetForm) validate(c *fiber.Ctx) bool {
 	fields := map[string][]string{}
@@ -78,7 +78,7 @@ func (f salesTargetForm) validate(c *fiber.Ctx) bool {
 
 // Create godoc
 // @Summary Create a sales target
-// @Description Admin-only. One row per (year, quarter); creating a second row for the same period is rejected — PATCH the existing one instead. quarter must be 1-4, year must be a valid year, and target_value must be non-negative.
+// @Description Admin-only. One row per (year, quarter); creating a second row for the same period is rejected: PATCH the existing one instead. quarter must be 1-4, year must be a valid year, and target_value must be non-negative.
 // @Tags admin/sales-targets
 // @Security BearerAuth
 // @Accept json
@@ -99,7 +99,7 @@ func (h *SalesTargetHandler) Create(c *fiber.Ctx) error {
 	var existing models.SalesTarget
 	if err := h.DB.Where("year = ? AND quarter = ?", form.Year, form.Quarter).First(&existing).Error; err == nil {
 		return utils.ValidationError(c, "A target already exists for this year/quarter", map[string][]string{
-			"quarter": {"A target for this year and quarter already exists — edit it instead"},
+			"quarter": {"A target for this year and quarter already exists. Edit it instead."},
 		})
 	}
 
@@ -112,7 +112,7 @@ func (h *SalesTargetHandler) Create(c *fiber.Ctx) error {
 
 	// Not SaveWithAudit here deliberately: that helper takes entityID as a
 	// plain uint argument, evaluated at the call site before its save closure
-	// runs — fine for every other caller in this codebase (Update/Reassign on
+	// runs: fine for every other caller in this codebase (Update/Reassign on
 	// a row that already has an ID), but target.ID is still its zero value at
 	// that point for a brand-new row, so entity_id would be wrong (always 0)
 	// in the written audit-log entry. Run the transaction directly instead so
@@ -187,7 +187,7 @@ func (h *SalesTargetHandler) Update(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a sales target
-// @Description Admin-only. A hard delete (unlike PipelineStage's soft-delete) — nothing else references a SalesTarget row by ID, and removing one just reverts that period to the flat AppSettings.QuarterlySalesTarget/4 fallback.
+// @Description Admin-only. A hard delete (unlike PipelineStage's soft-delete); nothing else references a SalesTarget row by ID, and removing one just reverts that period to the flat AppSettings.QuarterlySalesTarget/4 fallback.
 // @Tags admin/sales-targets
 // @Security BearerAuth
 // @Param id path int true "Sales target ID"

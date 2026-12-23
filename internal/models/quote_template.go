@@ -3,17 +3,17 @@ package models
 import "time"
 
 // QuoteTemplate is a reusable, deal-independent starting point for a new
-// Quote — a named snapshot of the fields a rep tends to repeat across
+// Quote: a named snapshot of the fields a rep tends to repeat across
 // similar deals (line items, scope of work, pricing/tax settings). Any Sales
 // role can save/use/delete one (see routes.go's salesPipelineRoles group).
 //
 // Deliberately excludes every deal-specific Quote field (validity_date,
-// reference_number, status, issue_date, credit_days, internal_notes) — a
+// reference_number, status, issue_date, credit_days, internal_notes): a
 // template is meant to be applied to a brand-new Quote, not carry forward
 // state that only makes sense for the Quote it was saved from.
 //
 // Plain hard-deleted (no AuditedModel/soft-delete), mirroring Quote's own
-// "hard-deleted server-side" convention — a disposable reusable starting
+// "hard-deleted server-side" convention: a disposable reusable starting
 // point doesn't need trash/restore. No Update endpoint by design (v1 scope):
 // delete-and-resave covers the rare case a saved template needs changing.
 type QuoteTemplate struct {

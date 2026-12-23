@@ -14,7 +14,7 @@ import (
 const APIKeyPrefix = "sk_live_"
 
 // GenerateAPIKey returns a new random raw key (shown to the caller exactly
-// once) and its sha256 hash (what's actually persisted — see
+// once) and its sha256 hash (what's actually persisted; see
 // models.APIKey.KeyHash). 32 random bytes hex-encoded gives 64 hex chars of
 // entropy after the prefix, comfortably unguessable.
 func GenerateAPIKey() (raw string, hash string, err error) {
@@ -29,7 +29,7 @@ func GenerateAPIKey() (raw string, hash string, err error) {
 
 // HashAPIKey is a plain sha256 (not bcrypt): unlike a user password, an API
 // key is already high-entropy random data rather than something a human
-// picked, so it isn't at risk from a fast dictionary/brute-force attack —
+// picked, so it isn't at risk from a fast dictionary/brute-force attack:
 // sha256 keeps the per-request lookup (middleware.RequireAPIKey) a cheap
 // indexed equality match instead of bcrypt's deliberately-slow compare.
 func HashAPIKey(raw string) string {
@@ -38,6 +38,6 @@ func HashAPIKey(raw string) string {
 }
 
 // APIKeyPrefixLen is how much of the raw key is retained as models.APIKey.KeyPrefix
-// for display — long enough to include the full "sk_live_" marker plus a few
+// for display: long enough to include the full "sk_live_" marker plus a few
 // bytes of the secret so an Admin can tell same-named keys apart.
 const APIKeyPrefixLen = len(APIKeyPrefix) + 6

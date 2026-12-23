@@ -154,7 +154,7 @@ func TestOverview_MoveDirectionAndSlipped(t *testing.T) {
 }
 
 // TestOverview_CohortConversion: of the records created in the period, how
-// many reached the next step — never above 100%.
+// many reached the next step; never above 100%.
 func TestOverview_CohortConversion(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -165,7 +165,7 @@ func TestOverview_CohortConversion(t *testing.T) {
 	require.NoError(t, db.Create(lead).Error)
 	require.NoError(t, db.Model(converted).UpdateColumn("converted_lead_id", lead.ID).Error)
 	require.NoError(t, db.Create(&models.Prospect{Name: "Still P", Source: "Social Media", Status: models.ProspectStatusNew}).Error)
-	// Lots of Leads created directly — this used to push "conversion" past 100%.
+	// Lots of Leads created directly; this used to push "conversion" past 100%.
 	for i := 0; i < 4; i++ {
 		require.NoError(t, db.Create(&models.Lead{Name: "Direct", Source: models.LeadSourceWebsite, Status: models.LeadStatusNew}).Error)
 	}

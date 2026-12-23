@@ -17,7 +17,7 @@ func FindByID(c *fiber.Ctx, db *gorm.DB, dest interface{}, notFoundMsg string) e
 	if err := db.First(dest, c.Params("id")).Error; err != nil {
 		// NotFound writes the response and returns whatever c.JSON(...)
 		// returns, which is nil on a successful write (see ErrHandled's
-		// doc in errors.go) — not the non-nil error our caller checks for.
+		// doc in errors.go), not the non-nil error our caller checks for.
 		// Write it, then return a distinct non-nil error so the caller's
 		// `if err != nil { return err }` actually stops the handler.
 		_ = NotFound(c, notFoundMsg)

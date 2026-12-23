@@ -1,6 +1,6 @@
 // External test package (not `package utils`): internal/testutil imports
 // internal/utils, so a same-package test file here can't import testutil
-// without a cycle — same reason internal/middleware's DB-backed tests live
+// without a cycle, same reason internal/middleware's DB-backed tests live
 // in `middleware_test` instead of `middleware`.
 package utils_test
 

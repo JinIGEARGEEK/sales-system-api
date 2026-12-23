@@ -11,7 +11,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// reports_outcomes.go — the Deal Outcome Factors reports (GET
+// reports_outcomes.go: the Deal Outcome Factors reports (GET
 // /reports/outcomes, GET /reports/outcome-competitors). Same gate, filters
 // and closed-in-window rule as fetchWinLossReasons. Each closed Deal counts
 // once, through its newest review whose result equals the Deal's status; a
@@ -345,7 +345,7 @@ func buildOutcomeCompetitors(rows []outcomeDealRow) []outcomeCompetitorRow {
 
 // OutcomeCompetitors godoc
 // @Summary Competitor win/loss report (Admin/Sales Manager only)
-// @Description Reviewed closed Deals (newest review matching the Deal's status, same window/filters as /reports/outcomes) grouped by competitor_name — trimmed, case-insensitive, shown in the newest spelling; blank names excluded. wins/losses = won/lost Deals naming it, lost_value = their lost value, top_loss_reasons = top 3 primary reasons of those losses (count DESC). Sorted by losses DESC, wins DESC, name.
+// @Description Reviewed closed Deals (newest review matching the Deal's status, same window/filters as /reports/outcomes) grouped by competitor_name: trimmed, case-insensitive, shown in the newest spelling; blank names excluded. wins/losses = won/lost Deals naming it, lost_value = their lost value, top_loss_reasons = top 3 primary reasons of those losses (count DESC). Sorted by losses DESC, wins DESC, name.
 // @Tags reports
 // @Security BearerAuth
 // @Produce json

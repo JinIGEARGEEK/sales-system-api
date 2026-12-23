@@ -108,7 +108,7 @@ func TestCheckPaymentInstallmentDueRule_DueSoonThenOverdue(t *testing.T) {
 	require.Contains(t, tasks[1].Title, "Overdue payment")
 }
 
-// seedDealForNotifier is a minimal Deal seed local to this package's tests —
+// seedDealForNotifier is a minimal Deal seed local to this package's tests:
 // mirrors tests/common_test.go's seedDeal shape (Company+Contact+Deal), which
 // this package can't import directly (it's an internal package, not the
 // tests/apitests one).

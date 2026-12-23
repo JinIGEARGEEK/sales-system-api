@@ -166,7 +166,7 @@ func TestQuoteSearch(t *testing.T) {
 	})
 }
 
-// TestQuoteGet covers GET /quotes/:id — the full-page Quote editor's fetch,
+// TestQuoteGet covers GET /quotes/:id; the full-page Quote editor's fetch,
 // which the frontend called but the API never registered (404 for every id).
 func TestQuoteGet(t *testing.T) {
 	app, db := testutil.App(t)

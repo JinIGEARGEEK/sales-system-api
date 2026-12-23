@@ -13,17 +13,17 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// apiKeyCacheTTL mirrors authCacheTTL's tradeoff (authcache.go) — a revoked
+// apiKeyCacheTTL mirrors authCacheTTL's tradeoff (authcache.go): a revoked
 // key or deactivated owner keeps working for up to this long on instances
 // that already cached it, in exchange for not hitting Postgres on every
 // external call. This cache is per-process (sync.Map below), and revoke
-// (InvalidateAPIKeyCache) only clears the calling process's own copy — in a
+// (InvalidateAPIKeyCache) only clears the calling process's own copy, in a
 // horizontally-scaled deployment (more than one API instance behind a load
 // balancer), a revoked key can keep authenticating successfully against any
 // *other* instance for up to this long, not just the one that served the
 // revoke request. A single-instance deployment (this app's only deployment
 // target today) never sees this gap at
-// all — flagged here for whoever scales this out later, not as a live bug.
+// all: flagged here for whoever scales this out later, not as a live bug.
 const apiKeyCacheTTL = 30 * time.Second
 
 // apiKeyState is the per-key data RequireAPIKey needs, keyed by KeyHash so a
@@ -56,14 +56,14 @@ func apiKeyCacheSet(hash string, state apiKeyState) {
 	apiKeyCache.Store(hash, state)
 }
 
-// InvalidateAPIKeyCache drops any cached state for a key — call wherever a
+// InvalidateAPIKeyCache drops any cached state for a key: call wherever a
 // key is revoked/deleted so the next call re-reads the DB instead of a stale
 // "still valid" cached entry (same reasoning as InvalidateAuthCache).
 func InvalidateAPIKeyCache(hash string) {
 	apiKeyCache.Delete(hash)
 }
 
-// resetAPIKeyCacheForTests mirrors resetAuthCacheForTests — see ResetForTests
+// resetAPIKeyCacheForTests mirrors resetAuthCacheForTests; see ResetForTests
 // (pwcache.go) for why the integration suite needs this between tests.
 func resetAPIKeyCacheForTests() {
 	apiKeyCache.Range(func(key, _ interface{}) bool {
@@ -76,7 +76,7 @@ const apiKeyHeader = "X-API-Key"
 
 // LocalAPIKeyID is the c.Locals key RequireAPIKey stamps with the
 // authenticated APIKey's own ID (distinct from LocalUserID, which is the
-// key's owner — several keys can share one owner). Used by
+// key's owner: several keys can share one owner). Used by
 // RequireIdempotency to scope idempotency keys per API key, and by
 // openLimiter (routes.go) to rate-limit by the validated key rather than the
 // raw header value.
@@ -91,7 +91,7 @@ func CurrentAPIKeyID(c *fiber.Ctx) (uint, bool) {
 
 // RequireAPIKey authenticates the /open/* integration routes (routes.Setup)
 // against models.APIKey instead of the staff Bearer-JWT flow RequireAuth
-// enforces — a server-to-server caller has no user session to log in as.
+// enforces: a server-to-server caller has no user session to log in as.
 //
 // A valid key sets the same c.Locals RequireAuth would (LocalUserID,
 // LocalRole), pinned to the key's OwnerUserID/that user's current Role, so
@@ -134,7 +134,7 @@ func RequireAPIKey(db *gorm.DB) fiber.Handler {
 			apiKeyCacheSet(hash, state)
 
 			// Stamp last_used_at only on the DB round trip we're already
-			// making (a cache miss) rather than on every request — an
+			// making (a cache miss) rather than on every request: an
 			// integration can easily call this hundreds of times a minute, so
 			// writing on every single one would be a write for every read
 			// with no real benefit: last_used_at is an operational "is this

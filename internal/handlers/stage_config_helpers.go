@@ -78,7 +78,7 @@ func stageDescriptionFromBody(c *fiber.Ctx) (value *string, present bool, fields
 // previous_stage, inside the rename's own transaction. Records store their
 // stage as the name, so without this a rename would drop them out of every
 // board lane and fail the active-stage check the next time they're saved.
-// UpdateColumn so no record's updated_at moves — a rename isn't an edit to
+// UpdateColumn so no record's updated_at moves: a rename isn't an edit to
 // the record. No-op when the name didn't change.
 func renameStageReferences(tx *gorm.DB, model interface{}, column, oldName, newName string) error {
 	if oldName == newName {
@@ -112,7 +112,7 @@ func stageNameFields(name string, maxLen int) (map[string][]string, string) {
 }
 
 // stageNameTaken reports whether a stage other than excludeID (0 on create)
-// already has name — checked up front so a clash is a 422, not the unique
+// already has name: checked up front so a clash is a 422, not the unique
 // index's 500. Unscoped: the index covers soft-deleted rows too.
 func stageNameTaken(db *gorm.DB, model interface{}, name string, excludeID uint) (bool, error) {
 	var count int64

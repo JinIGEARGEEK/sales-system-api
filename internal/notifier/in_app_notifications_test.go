@@ -24,7 +24,7 @@ func notificationsFor(t *testing.T, db *gorm.DB, userID uint) []models.Notificat
 }
 
 // Racing passes write exactly one task_due notification per task, the same
-// at-most-once the email has — the notification shares the claim's
+// at-most-once the email has: the notification shares the claim's
 // transaction.
 func TestCheckDueTasks_OneInAppNotificationPerTask(t *testing.T) {
 	_, db := testutil.App(t)
@@ -107,8 +107,8 @@ func TestCheckOverdueTasks_OncePerTask(t *testing.T) {
 	assert.Nil(t, reloaded.NotifiedAt, "the overdue claim is separate from the due one")
 }
 
-// A task snoozed to a later date after the pass selected it loses the claim
-// — no stale reminder for a task that is no longer due.
+// A task snoozed to a later date after the pass selected it loses the claim:
+// no stale reminder for a task that is no longer due.
 func TestClaimTaskColumn_SkipsSnoozedTask(t *testing.T) {
 	_, db := testutil.App(t)
 	owner := testutil.CreateUser(t, db, models.RoleSalesRep)
@@ -120,7 +120,7 @@ func TestClaimTaskColumn_SkipsSnoozedTask(t *testing.T) {
 	assert.False(t, claimed)
 }
 
-// A workflow rule's alert Task reaches its owner's bell at once — the Task
+// A workflow rule's alert Task reaches its owner's bell at once: the Task
 // is pre-stamped NotifiedAt, so the due pass won't add a second one.
 func TestFireRule_TaskAlsoNotifiesOwnerInApp(t *testing.T) {
 	_, db := testutil.App(t)

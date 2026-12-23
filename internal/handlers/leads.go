@@ -85,7 +85,7 @@ func (h *LeadHandler) List(c *fiber.Ctx) error {
 
 // StatusCounts godoc
 // @Summary Count leads per status (Sales pipeline roles)
-// @Description Lead counts keyed by status under the same filters as GET /leads, minus status itself — the Leads list's status-pill counts. A status with no Leads is omitted. Admin/Sales Rep/Sales Manager/Marketing only.
+// @Description Lead counts keyed by status under the same filters as GET /leads, minus status itself: the Leads list's status-pill counts. A status with no Leads is omitted. Admin/Sales Rep/Sales Manager/Marketing only.
 // @Tags leads
 // @Security BearerAuth
 // @Produce json
@@ -121,13 +121,13 @@ type leadForm struct {
 	LineID *string           `json:"line_id"`
 	Source models.LeadSource `json:"source"`
 	Status models.LeadStatus `json:"status"`
-	// DisqualifiedReason — see resolveLeadDisqualifiedReason: kept while
+	// DisqualifiedReason; see resolveLeadDisqualifiedReason: kept while
 	// the Lead stays disqualified and the key is omitted, cleared when it
 	// leaves the disqualified stage.
 	DisqualifiedReason *string `json:"disqualified_reason"`
 	Notes              string  `json:"notes"`
 	AssignedTo         *uint   `json:"assigned_to"`
-	// Classification — FR-CRM-007. Only "sql" is honored as an explicit
+	// Classification: FR-CRM-007. Only "sql" is honored as an explicit
 	// manual override (a rep marking a Lead "sales-ready"); any other value
 	// (including empty) falls back to the auto-computed mql/none result from
 	// computeAndClassify, so a client can't accidentally set "mql" directly.
@@ -136,7 +136,7 @@ type leadForm struct {
 	BusinessUnitItem *string                     `json:"business_unit_item"`
 	ReferredByType   *models.ActivityRelatedType `json:"referred_by_type"`
 	ReferredByID     *uint                       `json:"referred_by_id"`
-	// Lead-scoring Fit inputs and the manual Sales Ready mark — pointers so
+	// Lead-scoring Fit inputs and the manual Sales Ready mark: pointers so
 	// an omitted field keeps the stored value on PUT (older clients don't
 	// send them). sales_ready: false clears a mark; classification "sql"
 	// still sets one.
@@ -171,11 +171,11 @@ func (f *leadForm) applyScoringInputs(lead *models.Lead) {
 	}
 }
 
-// validateReferredBy enforces both-or-neither on ReferredByType/ReferredByID
-// — a Lead's referrer is always an existing Company or Contact, never a
+// validateReferredBy enforces both-or-neither on ReferredByType/ReferredByID:
+// a Lead's referrer is always an existing Company or Contact, never a
 // Deal/Prospect, per models.IsValidReferrerType (activity.go, next to
-// ActivityRelatedType's own definition — the broader enum this borrows from)
-// — and, once type is known, that the referenced row actually exists.
+// ActivityRelatedType's own definition: the broader enum this borrows from),
+// and, once type is known, that the referenced row actually exists.
 func validateReferredBy(c *fiber.Ctx, db *gorm.DB, referredByType *models.ActivityRelatedType, referredByID *uint) error {
 	if referredByType == nil && referredByID == nil {
 		return nil
@@ -236,7 +236,7 @@ func validateLeadStatus(c *fiber.Ctx, db *gorm.DB, status models.LeadStatus) err
 // null or "" clears it, and an omitted key (sent == false) keeps stored.
 // Never required: the Kanban drag and bulk tools don't send it.
 //
-// Returns utils.ErrHandled once a 422 is written — the caller should
+// Returns utils.ErrHandled once a 422 is written: the caller should
 // `return nil`, like the validateX helpers.
 func resolveLeadDisqualifiedReason(c *fiber.Ctx, db *gorm.DB, value *string, sent bool, status models.LeadStatus, stored *string) (*string, error) {
 	var reason *string
@@ -357,7 +357,7 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 }
 
 // score recomputes the Lead's score (internal/scoring) in memory and sets
-// its band and classification — FR-CRM-006/007.
+// its band and classification: FR-CRM-006/007.
 func (h *LeadHandler) score(lead *models.Lead) error {
 	_, err := scoring.Score(h.DB, lead, time.Now())
 	return err
@@ -383,7 +383,7 @@ func (h *LeadHandler) rescoreCompanies(leadID uint, companyIDs ...*uint) {
 // least-open-load strategy: among active Sales Reps, pick whoever currently
 // owns the fewest open (non-closed) Leads+Deals. This is equivalent in
 // steady-state to strict round robin (every assignment goes to whoever is
-// "next up" by load) but needs no new cursor/counter table — it's derived
+// "next up" by load) but needs no new cursor/counter table; it's derived
 // live from existing assignment data, which also makes it self-healing if
 // leads are reassigned/deleted/bulk-reassigned outside the rotation.
 // Returns (nil, nil) if there are no active Sales Reps to assign to.
@@ -448,7 +448,7 @@ func (h *LeadHandler) pickAutoAssignee() (*uint, error) {
 
 // Get godoc
 // @Summary Get a lead
-// @Description Any authenticated role (deliberately open — e.g. reachable from Prospect conversion).
+// @Description Any authenticated role (deliberately open, e.g. reachable from Prospect conversion).
 // @Tags leads
 // @Security BearerAuth
 // @Produce json
@@ -466,7 +466,7 @@ func (h *LeadHandler) Get(c *fiber.Ctx) error {
 
 // ScoreBreakdown godoc
 // @Summary Explain a Lead's score (Sales pipeline roles)
-// @Description FR-CRM-007 — the Lead's score recomputed live (internal/scoring): score (rounded) and score_exact, band and band_style, classification and sales_ready, parts (fit, behavior, intent, recency — each with its raw points, full points, 0–100 score, weight, weighted contribution and the matched criteria, count = matching occurrences), marketing_score, sales_score, last_engaged_at and days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.
+// @Description FR-CRM-007: the Lead's score recomputed live (internal/scoring): score (rounded) and score_exact, band and band_style, classification and sales_ready, parts (fit, behavior, intent, recency; each with its raw points, full points, 0–100 score, weight, weighted contribution and the matched criteria, count = matching occurrences), marketing_score, sales_score, last_engaged_at and days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.
 // @Tags leads
 // @Security BearerAuth
 // @Produce json
@@ -603,7 +603,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	lead.ReferredByType, lead.ReferredByID = form.ReferredByType, form.ReferredByID
 	if oldStatus != lead.Status {
 		lead.MarkStageEntered(string(oldStatus))
-		// No drag geometry on the edit form — append to the new lane's end.
+		// No drag geometry on the edit form: append to the new lane's end.
 		lead.Position = leadLanes.next(h.DB, lead.Status)
 	}
 
@@ -615,7 +615,7 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 	}
 
 	// Logs a company-scoped Activity when status actually changed, so
-	// Company.last_activity_at reflects that the customer was contacted —
+	// Company.last_activity_at reflects that the customer was contacted:
 	// mirrors ProspectHandler.Update/DealHandler.Update's same treatment.
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&lead).Error; err != nil {
@@ -640,10 +640,10 @@ type leadStatusForm struct {
 	Status models.LeadStatus `json:"status"`
 	// Position is the Kanban drag-drop's computed insertion point within the
 	// destination Status lane (a pointer so an omitted field, e.g. the mobile
-	// dropdown-move, is distinguishable from an explicit 0) — see
+	// dropdown-move, is distinguishable from an explicit 0); see
 	// Lead.Position's doc comment (models/lead.go).
 	Position *float64 `json:"position"`
-	// DisqualifiedReason (optional) — see resolveLeadDisqualifiedReason:
+	// DisqualifiedReason (optional); see resolveLeadDisqualifiedReason:
 	// stored when moving into the disqualified stage, kept there when
 	// omitted, cleared on any move out of it.
 	DisqualifiedReason *string `json:"disqualified_reason"`
@@ -657,7 +657,7 @@ type leadStatusForm struct {
 
 // UpdateStatus godoc
 // @Summary Move a lead to a new status (Kanban drag-and-drop) (Sales pipeline roles)
-// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or "" clears it, omitted keeps it); a move to any other status clears it. Optional outcome_review (a review's editable fields, no result): on a move INTO the Qualified- or Disqualified-flagged stage it is validated (422, field keys prefixed "outcome_review.") and created in the same transaction with result qualified/disqualified, plus an outcome_reviewed audit row; into Disqualified without disqualified_reason, the review's primary_reason becomes it. Ignored on any other move.
+// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move: unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or "" clears it, omitted keeps it); a move to any other status clears it. Optional outcome_review (a review's editable fields, no result): on a move INTO the Qualified- or Disqualified-flagged stage it is validated (422, field keys prefixed "outcome_review.") and created in the same transaction with result qualified/disqualified, plus an outcome_reviewed audit row; into Disqualified without disqualified_reason, the review's primary_reason becomes it. Ignored on any other move.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -665,7 +665,7 @@ type leadStatusForm struct {
 // @Param id path int true "Lead ID"
 // @Param body body leadStatusForm true "New status/position, optional disqualified_reason"
 // @Success 200 {object} models.Lead
-// @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
+// @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n: refetch the lane, its other cards' positions changed"
 // @Failure 400 {object} map[string]interface{} "status is required"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this lead"
 // @Failure 404 {object} map[string]interface{} "Lead not found"
@@ -720,7 +720,7 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 	if oldStatus != lead.Status {
 		lead.MarkStageEntered(string(oldStatus))
 	}
-	// Status is an Intent signal — rescore before saving.
+	// Status is an Intent signal: rescore before saving.
 	if err := h.score(&lead); err != nil {
 		return utils.Internal(c, "Failed to score lead")
 	}
@@ -754,7 +754,7 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a lead (Sales pipeline roles)
-// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Soft-delete — recoverable via Restore/Trash.
+// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Soft-delete: recoverable via Restore/Trash.
 // @Tags leads
 // @Security BearerAuth
 // @Param id path int true "Lead ID"
@@ -839,7 +839,7 @@ func (h *LeadHandler) BulkTag(c *fiber.Ctx) error {
 		func(l *models.Lead, tags []string) { l.Tags = tags }); err != nil {
 		return err
 	}
-	// Tags can be Intent signals ("has_tag" criteria) — rescore what changed.
+	// Tags can be Intent signals ("has_tag" criteria): rescore what changed.
 	// The tags are already saved, so a scoring failure is logged, not a 500;
 	// the daily refresh catches it up.
 	if c.Response().StatusCode() == fiber.StatusNoContent {
@@ -871,7 +871,7 @@ func (h *LeadHandler) BulkArchive(c *fiber.Ctx) error {
 type convertRequest struct {
 	CompanyID *uint `json:"company_id"`
 	// CompanyName names the Company when Convert has to create one (no
-	// company_id, and the Lead has no live Company) — see
+	// company_id, and the Lead has no live Company); see
 	// resolveOrCreateCompany.
 	CompanyName string     `json:"company_name"`
 	ContactID   *uint      `json:"contact_id"`
@@ -880,7 +880,7 @@ type convertRequest struct {
 
 // Convert godoc
 // @Summary Convert a lead to a deal (Sales pipeline roles)
-// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, the Lead's own linked Contact (contact_id) is reused when it is live and in the resolved company, else a Contact in the company with the same email (case-insensitive). A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.
+// @Description Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed: FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value >= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, the Lead's own linked Contact (contact_id) is reused when it is live and in the resolved company, else a Contact in the company with the same email (case-insensitive). A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.
 // @Tags leads
 // @Security BearerAuth
 // @Accept json
@@ -902,7 +902,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 	if !CanWrite(c, lead.AssignedTo) {
 		return utils.Forbidden(c, "Not authorized to convert this lead")
 	}
-	// Fast path only — the authoritative check is the locked re-read inside
+	// Fast path only: the authoritative check is the locked re-read inside
 	// the transaction below.
 	if lead.ConvertedDealID != nil {
 		return utils.Conflict(c, "Lead has already been converted")
@@ -954,7 +954,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 		}
 
 		// An explicit req.CompanyID wins over the Lead's own company (the
-		// usual case) — see resolveOrCreateCompany.
+		// usual case); see resolveOrCreateCompany.
 		var err error
 		company, err = resolveOrCreateCompany(tx, req.CompanyID, lead.CompanyID, newCompanyNames{explicit: req.CompanyName, contact: lead.Name})
 		if err != nil {

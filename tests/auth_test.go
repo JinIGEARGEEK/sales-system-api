@@ -133,7 +133,7 @@ func TestChangePassword_ConfirmMismatch(t *testing.T) {
 
 // TestRequirePasswordChanged_BlocksOtherRoutes proves the forced-change gate is
 // enforced server-side: an account still on an Admin-assigned password can
-// reach only /auth/me, /auth/logout, and /auth/change-password — every other
+// reach only /auth/me, /auth/logout, and /auth/change-password; every other
 // authenticated route (here, /team-members) is blocked until it changes.
 func TestRequirePasswordChanged_BlocksOtherRoutes(t *testing.T) {
 	app, db := testutil.App(t)
@@ -152,7 +152,7 @@ func TestRequirePasswordChanged_BlocksOtherRoutes(t *testing.T) {
 // TestLogout_InvalidatesExistingToken proves POST /auth/logout does more than
 // a client-side localStorage clear: the exact token just used to log out (and
 // any other still-valid token issued to this user before now) must fail
-// RequireAuth immediately afterward — see models.User.TokenVersion.
+// RequireAuth immediately afterward; see models.User.TokenVersion.
 func TestLogout_InvalidatesExistingToken(t *testing.T) {
 	app, db := testutil.App(t)
 	user := testutil.CreateUser(t, db, models.RoleSalesRep)
@@ -172,7 +172,7 @@ func TestLogout_InvalidatesExistingToken(t *testing.T) {
 
 // TestDeactivatedUser_TokenRejectedImmediately proves an Admin deactivating a
 // user (PUT /users/:id with status=inactive) invalidates that user's
-// already-issued tokens right away, not just at their next login attempt —
+// already-issued tokens right away, not just at their next login attempt:
 // otherwise a deactivated/offboarded account's token stays fully valid for
 // its whole remaining lifetime (JWT_EXPIRY_HOURS, 24 hours by default).
 func TestDeactivatedUser_TokenRejectedImmediately(t *testing.T) {

@@ -7,11 +7,11 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// IndustryOptionHandler — Admin CRUD for the configurable Company industry
+// IndustryOptionHandler: Admin CRUD for the configurable Company industry
 // list (replaces the previously frontend-only hardcoded INDUSTRY_OPTIONS
 // constant). Mirrors LeadSourceHandler's shape: List/Create/Update/Delete,
 // Delete being a soft "is_active: false" flip rather than a hard row delete.
-// CRUD logic itself is OptionHandler (option_crud.go) — this just supplies
+// CRUD logic itself is OptionHandler (option_crud.go); this just supplies
 // the model type, messages, and Swagger docs.
 type IndustryOptionHandler struct {
 	inner *OptionHandler[models.IndustryOption, *models.IndustryOption]

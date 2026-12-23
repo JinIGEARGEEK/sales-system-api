@@ -16,8 +16,8 @@ import (
 )
 
 // FileHandler serves stored uploads (GET /uploads/:key). A file is served
-// only through the record that points to it — an Attachment, an uploaded
-// Quote or a signed Contract — and only to someone who may see that record:
+// only through the record that points to it: an Attachment, an uploaded
+// Quote or a signed Contract, and only to someone who may see that record:
 // the attachment rule (attachmentParentAccess) for the attachment's parent,
 // the quote, or the contract's deal. A key no record points to
 // (an orphan, or a guess) is a 404.
@@ -46,7 +46,7 @@ type fileOwner struct {
 
 var errNoFileOwner = errors.New("no record points to this file")
 
-// Download streams a stored upload (GET /uploads/:key — root-level, not
+// Download streams a stored upload (GET /uploads/:key, root-level, not
 // under /api/v1, so it isn't in the swagger docs; api-system-spec.md
 // "Downloads" is its contract). Needs access to the record the file belongs
 // to (else 403); a key no record points to is 404. Sent under the record's

@@ -83,7 +83,7 @@ func TestUploadedFile_IsServedAndAuthGated(t *testing.T) {
 	})
 }
 
-// TestUpload_RejectsUnsupportedFileType guards the new extension allow-list —
+// TestUpload_RejectsUnsupportedFileType guards the new extension allow-list:
 // previously any extension (.html, .svg, .exe) was accepted and, once served,
 // an .html/.svg upload would be a stored-XSS vector from this app's own origin.
 func TestUpload_RejectsUnsupportedFileType(t *testing.T) {
@@ -99,7 +99,7 @@ func TestUpload_RejectsUnsupportedFileType(t *testing.T) {
 
 // TestUploadedFile_ServedFromDisk serves a real file (LocalStorage), not
 // MemoryStorage's NopCloser. The route used to `defer f.Close()` around
-// c.SendStream — but fasthttp reads a body stream only after the handler
+// c.SendStream, but fasthttp reads a body stream only after the handler
 // returns, so the file was already closed, the read failed and the
 // connection dropped mid-response (Railway answered 502 "Application failed
 // to respond" for every download). It must also say what the file is, so a

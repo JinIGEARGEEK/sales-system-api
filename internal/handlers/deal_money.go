@@ -41,7 +41,7 @@ func dealHasMoney(db *gorm.DB, dealID uint) (bool, error) {
 	return has, err
 }
 
-// isProtectedWonDeal reports whether deal is Won with money attached — the
+// isProtectedWonDeal reports whether deal is Won with money attached: the
 // Deals that can't be deleted, archived or moved out of Won casually.
 func isProtectedWonDeal(db *gorm.DB, deal *models.Deal) (bool, error) {
 	if deal.Status != models.DealStatusWon {

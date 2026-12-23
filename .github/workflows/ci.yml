@@ -39,7 +39,7 @@ jobs:
           TEST_DB_USER: postgres
           TEST_DB_PASSWORD: postgres
 
-  # Builds the production image (what Railway deploys — railway.toml's
+  # Builds the production image (what Railway deploys: railway.toml's
   # DOCKERFILE builder) so a Dockerfile break fails here, not on deploy;
   # then boots it against a throwaway Postgres and checks /health (which
   # pings the DB) and that SIGTERM shuts it down cleanly. Nothing is pushed.
@@ -121,7 +121,7 @@ jobs:
       # Catches both stdlib CVEs the resolved Go toolchain patch is behind on,
       # and known-vulnerable dependency versions actually reachable from our
       # code (e.g. the fasthttp double-encoded-path auth bypass fixed by
-      # bumping to v1.70.0+ in go.mod) — go vet/golangci-lint don't cover this.
+      # bumping to v1.70.0+ in go.mod): go vet/golangci-lint don't cover this.
       # Pinned (not @latest) so a govulncheck release that requires a newer Go
       # than the go-version above can't break CI unannounced.
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...

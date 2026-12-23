@@ -14,7 +14,7 @@ import (
 
 // TestContracts_SignedPastEndDateReportsExpired guards the read-derived
 // effective_status: a Signed contract whose end_date has passed reads
-// "expired", while status stays the stored "signed" — so the FR-CRM-045
+// "expired", while status stays the stored "signed", so the FR-CRM-045
 // Won gate still counts it, and a client saving status back can't turn it
 // into a stored "expired" by accident.
 func TestContracts_SignedPastEndDateReportsExpired(t *testing.T) {

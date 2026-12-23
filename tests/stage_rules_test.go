@@ -15,7 +15,7 @@ import (
 )
 
 // TestStageName_Rules: a stage name is trimmed, must fit the column its
-// records store it in, and can't take another stage's name — each a 422,
+// records store it in, and can't take another stage's name; each a 422,
 // never the database's 500.
 func TestStageName_Rules(t *testing.T) {
 	app, db := testutil.App(t)

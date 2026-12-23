@@ -31,7 +31,7 @@ func TestDealCreate_RejectsNegativeValue(t *testing.T) {
 }
 
 // TestDealCreate_RejectsMalformedExpectedCloseDate guards the new date-format
-// validation — previously any string persisted untouched and would silently
+// validation: previously any string persisted untouched and would silently
 // never land in a forecastTrend month bucket instead of erroring at write time.
 func TestDealCreate_RejectsMalformedExpectedCloseDate(t *testing.T) {
 	app, db := testutil.App(t)

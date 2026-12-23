@@ -27,7 +27,7 @@ type adPerformanceCounts struct {
 	ROAS           *float64 `json:"roas"`
 }
 
-// adPerformanceRow — one ad campaign: spend → leads → won deals → revenue.
+// adPerformanceRow: one ad campaign: spend → leads → won deals → revenue.
 type adPerformanceRow struct {
 	AdCampaignID uint                    `json:"ad_campaign_id"`
 	Name         string                  `json:"name"`
@@ -71,7 +71,7 @@ func spendMonthBounds(window utils.DateRange) (from, to string) {
 	return from, to
 }
 
-// fetchAdPerformance — shared by AdPerformance and its CSV export.
+// fetchAdPerformance: shared by AdPerformance and its CSV export.
 //
 // leads = Prospects created in the window with the campaign, plus Leads
 // created in the window with it that didn't come from a Prospect conversion

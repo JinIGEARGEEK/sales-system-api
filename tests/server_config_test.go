@@ -27,7 +27,7 @@ import (
 // shares with production), not any one handler.
 
 // largePDF is a well-formed PDF of at least minSize bytes: one page holding
-// a random-noise image, which no compression shrinks — so it passes the
+// a random-noise image, which no compression shrinks, so it passes the
 // upload's content sniff (and its PDF extraction) while being big enough to
 // exercise the body limit.
 func largePDF(t *testing.T, minSize int) []byte {
@@ -77,7 +77,7 @@ func TestBodyLimit_LeavesHeadroomAboveMaxUploadSize(t *testing.T) {
 	assert.Greater(t, app.Config().BodyLimit, utils.MaxUploadSize)
 }
 
-// A panicking handler is recovered and answered with the generic JSON 500 —
+// A panicking handler is recovered and answered with the generic JSON 500:
 // the panic value (which could be anything, including internal detail)
 // never reaches the client.
 func TestPanic_ReturnsJSON500(t *testing.T) {

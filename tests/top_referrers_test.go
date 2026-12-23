@@ -101,7 +101,7 @@ func TestTopReferrers_CountsConvertedAndWonDeals(t *testing.T) {
 	assert.Equal(t, 5000.0, out.Data[0].WonRevenue)
 }
 
-// TestTopReferrers_ExcludesLeadsWithNoReferrer guards the WHERE clause — a
+// TestTopReferrers_ExcludesLeadsWithNoReferrer guards the WHERE clause: a
 // Lead with no referred_by_id at all must never appear as a row.
 func TestTopReferrers_ExcludesLeadsWithNoReferrer(t *testing.T) {
 	app, db := testutil.App(t)

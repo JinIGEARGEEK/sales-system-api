@@ -1,7 +1,7 @@
 // Package testutil wires up an isolated Postgres test database and an
 // in-process Fiber app (via app.Test, no real network listener) for the
 // integration test suite under /tests. It deliberately never touches the
-// shared dev "sales_system" database — everything here targets
+// shared dev "sales_system" database; everything here targets
 // "sales_system_test", created on first use if it doesn't already exist.
 package testutil
 
@@ -36,7 +36,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// defaultTestDBName is the test database unless TEST_DB_NAME overrides it —
+// defaultTestDBName is the test database unless TEST_DB_NAME overrides it,
 // e.g. to run two checkouts' suites side by side without sharing tables.
 const defaultTestDBName = "sales_system_test"
 
@@ -53,7 +53,7 @@ var tables = []string{
 	// Reseeded by TruncateAll, so a test's lane edits never leak.
 	"team_board_lanes",
 	"api_keys",
-	// Scoped by api_key_id, whose identity restarts with api_keys — a
+	// Scoped by api_key_id, whose identity restarts with api_keys: a
 	// leftover row would collide with a later test's reused key ID.
 	"idempotency_keys",
 	"open_api_request_logs",
@@ -63,7 +63,7 @@ var tables = []string{
 	"attachments",
 	"audit_log_entries",
 	// Per-user alerts point at tasks/activities by id, which restart with
-	// those tables — a leftover row would attach to a later test's record.
+	// those tables: a leftover row would attach to a later test's record.
 	"notifications",
 	// notification_rules.name is uniqueIndex'd, so a test's rule would
 	// collide with the next run's.
@@ -77,7 +77,7 @@ var tables = []string{
 	"customer_products",
 	"products",
 	// Uniquely named and, unlike the seedPipelineConfig tables, not seeded
-	// once — so a test's rows (e.g. an auto-registered industry) must go.
+	// once, so a test's rows (e.g. an auto-registered industry) must go.
 	"industry_options",
 	"company_size_options",
 	"revenue_size_options",
@@ -89,7 +89,7 @@ var tables = []string{
 	"payments",
 	"payment_installments",
 	"quotes",
-	// No seed and nothing else clears it — a test's saved templates would
+	// No seed and nothing else clears it: a test's saved templates would
 	// otherwise show up in the next test's (and run's) List.
 	"quote_templates",
 	"tags",
@@ -101,7 +101,7 @@ var tables = []string{
 	"prospects",
 	"users",
 	"data_migrations",
-	// uniqueIndex'd on snapshot_date — one test's snapshot for today would
+	// uniqueIndex'd on snapshot_date: one test's snapshot for today would
 	// otherwise make every later test's pass skip the day.
 	"forecast_snapshots",
 	// (entity, key) is uniqueIndex'd, and a test's required definition
@@ -109,7 +109,7 @@ var tables = []string{
 	"custom_field_definitions",
 	"ad_spends",
 	"ad_campaigns",
-	// Pairs of record ids, which restart with leads/contacts/prospects — a
+	// Pairs of record ids, which restart with leads/contacts/prospects: a
 	// leftover row would hide a later test's duplicate.
 	"duplicate_dismissals",
 	// Point at deals/leads by id, which restart with those tables.
@@ -189,7 +189,7 @@ func ensureDatabase(cfg *config.Config) error {
 
 // setup runs once per test binary (per sync.Once), but `go test ./...` runs
 // each package's test binary as its own OS process against the same shared
-// database — so multiple packages' setup() calls can run concurrently with
+// database, so multiple packages' setup() calls can run concurrently with
 // each other and with other processes' tests. Two locks guard it, because
 // Postgres scopes advisory locks per database:
 //
@@ -242,12 +242,12 @@ func setup() {
 	testDB = db
 }
 
-// seedAppSettings mirrors cmd/api/main.go's seedAppSettings — the test DB
+// seedAppSettings mirrors cmd/api/main.go's seedAppSettings: the test DB
 // needs the same singleton AppSettings row (id: 1) production gets on first
 // run, since SettingsHandler.get()/Update() both 500 if it's missing rather
 // than falling back silently (unlike dashboard.go's own read path, which
 // tolerates a missing row). Same "only if empty, once per test binary" idiom
-// as seedPipelineConfig above — app_settings is deliberately NOT part of
+// as seedPipelineConfig above: app_settings is deliberately NOT part of
 // TruncateAll's `tables` list either, for the same reason.
 func seedAppSettings(db *gorm.DB) {
 	var count int64
@@ -259,7 +259,7 @@ func seedAppSettings(db *gorm.DB) {
 	}
 }
 
-// seedPipelineConfig mirrors cmd/api/main.go's seedPipelineConfig — the test
+// seedPipelineConfig mirrors cmd/api/main.go's seedPipelineConfig: the test
 // DB needs the same default PipelineStage/LeadSourceOption rows production
 // gets on first run, since DealHandler/LeadHandler now validate stage/channel/
 // source against these tables instead of a hardcoded Go enum. Deliberately
@@ -311,11 +311,11 @@ func TruncateAll(db *gorm.DB) error {
 		return err
 	}
 	// RESTART IDENTITY means the next test's users can be assigned the exact
-	// same primary keys as this test's — without clearing it, middleware's
+	// same primary keys as this test's, without clearing it, middleware's
 	// process-lifetime must_change_password cache would leak a value cached
 	// for e.g. userID 1 here into an unrelated later test's own userID 1.
 	middleware.ResetForTests()
-	// Same class of leak for the dashboard summary cache — two tests hitting
+	// Same class of leak for the dashboard summary cache: two tests hitting
 	// GET /dashboard/summary with identical (often empty) query params would
 	// otherwise share a cache entry across the truncate.
 	handlers.ResetDashboardCacheForTests()
@@ -330,12 +330,12 @@ func TruncateAll(db *gorm.DB) error {
 // test (t.Cleanup), so a second process's App() blocks until it finishes.
 const testDBLockKey = 725310
 
-// App returns a fresh Fiber app built by server.New — the same constructor
+// App returns a fresh Fiber app built by server.New: the same constructor
 // cmd/api/main.go uses, so tests see production's error handler, panic
-// recovery, body limit and middleware (minus the access log) — against the
+// recovery, body limit and middleware (minus the access log): against the
 // shared test DB connection, with all tables truncated first so each test
 // starts from a clean slate. Safe to call once per test (or subtest) from
-// any package — acquireDBLock below serializes concurrent callers across
+// any package: acquireDBLock below serializes concurrent callers across
 // processes, not just within one.
 func App(t *testing.T) (*fiber.App, *gorm.DB) {
 	t.Helper()
@@ -343,14 +343,14 @@ func App(t *testing.T) (*fiber.App, *gorm.DB) {
 }
 
 // AppWithConfig is App with a per-test tweak to (a copy of) the test
-// config — e.g. TrustedProxies for the login rate-limit tests. modify may
+// config, e.g. TrustedProxies for the login rate-limit tests. modify may
 // be nil.
 func AppWithConfig(t *testing.T, modify func(*config.Config)) (*fiber.App, *gorm.DB) {
 	t.Helper()
 	return appWith(t, modify, utils.NewMemoryStorage())
 }
 
-// AppWithStorage is App backed by the given Storage — e.g. a LocalStorage
+// AppWithStorage is App backed by the given Storage, e.g. a LocalStorage
 // in t.TempDir(), whose files (unlike MemoryStorage's) fail to read once
 // closed, the way a real disk or S3 body does.
 func AppWithStorage(t *testing.T, storage utils.Storage) (*fiber.App, *gorm.DB) {
@@ -370,7 +370,7 @@ func appWith(t *testing.T, modify func(*config.Config), storage utils.Storage) (
 		modify(&copied)
 		cfg = &copied
 	}
-	// MemoryStorage by default — no real disk or bucket needed for the
+	// MemoryStorage by default: no real disk or bucket needed for the
 	// suite to pass; see utils.Storage's doc.
 	proxies, err := clientip.New(cfg.TrustedProxies)
 	require.NoError(t, err, "parse TrustedProxies")
@@ -405,7 +405,7 @@ var (
 )
 
 // testPasswordHash computes the bcrypt hash for TestPassword exactly once per
-// test binary run — CreateUser is called dozens of times across the suite,
+// test binary run: CreateUser is called dozens of times across the suite,
 // and bcrypt is deliberately slow, so hashing the same constant repeatedly
 // would add unnecessary wall-clock time for no behavioral benefit.
 func hashedTestPassword(t *testing.T) string {
@@ -446,7 +446,7 @@ func CreateUser(t *testing.T, db *gorm.DB, role models.Role) *models.User {
 func Token(t *testing.T, userID uint, role models.Role) string {
 	t.Helper()
 	cfg := Config()
-	// tokenVersion 0 matches models.User's default — every test user is
+	// tokenVersion 0 matches models.User's default; every test user is
 	// freshly created and never logged out/deactivated before this runs.
 	tok, err := utils.GenerateToken(cfg.JWTSecret, cfg.JWTExpiryHr, userID, role, 0)
 	require.NoError(t, err)

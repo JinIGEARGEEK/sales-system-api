@@ -20,7 +20,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// AdCampaignHandler — paid ad campaigns (Facebook/Google/...) and their
+// AdCampaignHandler: paid ad campaigns (Facebook/Google/...) and their
 // monthly spend, for ad attribution and GET /reports/ad-performance. The CRM
 // never calls the ad platforms: campaigns are entered by hand and spend is
 // typed in or imported from the platform's export.
@@ -490,8 +490,8 @@ func rawString(raw json.RawMessage) string {
 	return ""
 }
 
-// importSpendMonth reads an import row's date — 'YYYY-MM', 'YYYY-MM-DD' or an
-// ISO datetime (its own offset's date) — as 'YYYY-MM'.
+// importSpendMonth reads an import row's date: 'YYYY-MM', 'YYYY-MM-DD' or an
+// ISO datetime (its own offset's date), as 'YYYY-MM'.
 func importSpendMonth(s string) (string, bool) {
 	if adSpendMonthRe.MatchString(s) {
 		return s, true

@@ -33,7 +33,7 @@ const (
 )
 
 // IsValidBusinessUnit reports whether bu is nil (BusinessUnit is optional) or
-// one of the two fixed values above — this is a small, structural
+// one of the two fixed values above; this is a small, structural
 // classification tied into business_unit_item's own behavior, not an
 // open-ended categorization list, so it gets simple const-set validation
 // like LostReason rather than an Admin-configurable option table.
@@ -71,7 +71,7 @@ func IsValidLostReason(r LostReason) bool {
 }
 
 // StageDefaultProbability returns the sensible default win-probability (0-100)
-// for a given DealStage — used to prefill Deal.Probability when a caller
+// for a given DealStage: used to prefill Deal.Probability when a caller
 // doesn't supply one explicitly. Callers may always override it.
 func StageDefaultProbability(stage DealStage) int {
 	switch stage {
@@ -93,7 +93,7 @@ func StageDefaultProbability(stage DealStage) int {
 }
 
 // ForecastCategory buckets an open Deal into how confidently its value should
-// be counted toward the sales forecast — Commit (near-certain), Best Case
+// be counted toward the sales forecast: Commit (near-certain), Best Case
 // (likely but not certain), or Pipeline (early/speculative). Distinct from
 // Probability (a 0-100 number): the category is the coarse, exec-facing
 // grouping used to break the single blended weighted-forecast figure into
@@ -121,7 +121,7 @@ func IsValidForecastCategory(fc ForecastCategory) bool {
 }
 
 // StageDefaultForecastCategory returns the sensible default ForecastCategory
-// for a given DealStage — used to prefill Deal.ForecastCategory the same way
+// for a given DealStage: used to prefill Deal.ForecastCategory the same way
 // StageDefaultProbability prefills Deal.Probability. Callers may always
 // override it; Won/Lost deals don't need a category (forecast only covers
 // open deals) so those fall through to Pipeline harmlessly rather than nil.
@@ -136,7 +136,7 @@ func StageDefaultForecastCategory(stage DealStage) ForecastCategory {
 	}
 }
 
-// Deal — api-system-spec.md §7.1. Embeds AuditedModel (not HardDeleteModel) so
+// Deal: api-system-spec.md §7.1. Embeds AuditedModel (not HardDeleteModel) so
 // Delete/bulk-archive is recoverable via trash/restore instead of permanent.
 type Deal struct {
 	AuditedModel
@@ -166,7 +166,7 @@ type Deal struct {
 	// defaulted per-stage (StageDefaultForecastCategory) but always manually
 	// overridable, mirroring Probability's own default/override pattern.
 	ForecastCategory *ForecastCategory `gorm:"type:varchar(16)" json:"forecast_category"`
-	// Position orders this Deal's Kanban card within its own Stage lane only —
+	// Position orders this Deal's Kanban card within its own Stage lane only;
 	// never compared across stages. Set to MAX(position)+1 in its lane on
 	// Create (including Lead conversion) and on any lane change that carries
 	// no position (the edit form, a dropdown-move), and to the client's
@@ -181,7 +181,7 @@ type Deal struct {
 	// The lane this record was in before its last move (see
 	// MarkStageEntered); nil if it has never moved.
 	PreviousStage *string `gorm:"type:varchar(64)" json:"previous_stage"`
-	// WonAt is when the Deal became Won (status won), nil while it isn't —
+	// WonAt is when the Deal became Won (status won), nil while it isn't:
 	// what the dashboard and reports count "won this period" by, rather than
 	// created_at. Kept in step with Status by the BeforeSave hook (won_at.go)
 	// on every struct write; see database.BackfillDealWonAt for older rows.

@@ -16,14 +16,14 @@ const (
 	LocalRole   = "role"
 )
 
-// RequireAuth enforces the Bearer JWT convention in api-system-spec.md §1.2 —
+// RequireAuth enforces the Bearer JWT convention in api-system-spec.md §1.2:
 // exactly a 401 on missing/expired/invalid token, matching the frontend's
 // axios interceptor redirect-to-/login behavior.
 //
 // Beyond the signature/expiry check, it also rejects a structurally-valid
 // token whose holder has since been deactivated or logged out: it compares
 // the token's embedded TokenVersion against the DB's current value (bumped by
-// Logout, deactivation, role change and password change/reset — see
+// Logout, deactivation, role change and password change/reset; see
 // models.User.TokenVersion) and checks IsActive. The caller's role is also
 // read from the DB rather than trusted from the token's claim.
 // Without this, a JWT stays fully valid for its whole lifetime (default 24
@@ -64,7 +64,7 @@ func RequireAuth(cfg *config.Config, db *gorm.DB) fiber.Handler {
 		c.Locals(LocalUserID, claims.UserID)
 		// The DB's role, not claims.Role: the claim is only a snapshot from
 		// login time. Role changes also bump token_version (UserHandler.Update),
-		// so this is belt-and-braces — it keeps RequireRoles correct even if
+		// so this is belt-and-braces; it keeps RequireRoles correct even if
 		// some future write path changes role without bumping the version.
 		c.Locals(LocalRole, state.role)
 		return c.Next()
@@ -72,7 +72,7 @@ func RequireAuth(cfg *config.Config, db *gorm.DB) fiber.Handler {
 }
 
 // passwordChangeExemptPaths lists the only routes a MustChangePassword account
-// may reach — enough to view its own profile, change its password, and log out.
+// may reach: enough to view its own profile, change its password, and log out.
 var passwordChangeExemptPaths = map[string]bool{
 	"/api/v1/auth/logout":          true,
 	"/api/v1/auth/me":              true,
@@ -137,7 +137,7 @@ func CurrentRole(c *fiber.Ctx) models.Role {
 }
 
 // IsManager reports whether the current caller can read/manage every rep's
-// records — Admin and Sales Manager per §1.7.
+// records: Admin and Sales Manager per §1.7.
 func IsManager(c *fiber.Ctx) bool {
 	role := CurrentRole(c)
 	return role == models.RoleAdmin || role == models.RoleSalesManager

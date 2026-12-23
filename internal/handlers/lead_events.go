@@ -15,7 +15,7 @@ import (
 )
 
 // LeadEventHandler records marketing/buying signals against a Lead
-// (models.LeadEvent) — the input for event-based scoring criteria. Logged by
+// (models.LeadEvent): the input for event-based scoring criteria. Logged by
 // hand from the Lead page, or sent by a website/marketing tool through the
 // Open API.
 type LeadEventHandler struct {

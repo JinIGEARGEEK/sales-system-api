@@ -10,7 +10,7 @@ import (
 // tagged `default:true` that is explicitly false stays false.
 //
 // GORM leaves a zero-value field with a default out of the INSERT and reads
-// the column default back into the struct, even with Select("*") — so a
+// the column default back into the struct, even with Select("*"), so a
 // NOT NULL DEFAULT true flag (Quote.VatEnabled, NotificationRule.IsActive/
 // CreateTask) can't be created false. This writes those columns back as
 // false in the same transaction as the insert, so a failure leaves no row

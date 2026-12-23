@@ -55,7 +55,7 @@ func TestDealReassign_WritesAuditLog(t *testing.T) {
 
 // TestDealUpdate_WritesStageChangedAuditLog guards against a gap where only
 // the Kanban board's dedicated PATCH /deals/:id/stage wrote a stage_changed
-// audit row — a Stage change made via the full PUT /deals/:id (the Overview
+// audit row: a Stage change made via the full PUT /deals/:id (the Overview
 // tab's edit form) was silently invisible to both the Admin audit viewer and
 // the Activities pages' Deal "Pipeline History" section, which reads this
 // same audit trail.

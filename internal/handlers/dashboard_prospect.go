@@ -8,9 +8,9 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// dashboard_prospect.go — Marketing's own dashboard tab (FR-CRM-107), added
+// dashboard_prospect.go: Marketing's own dashboard tab (FR-CRM-107), added
 // 2026-09-03. Deliberately a separate handler/file from dashboard.go's
-// Deal-centric Summary — it has its own caching/period-preset machinery this
+// Deal-centric Summary; it has its own caching/period-preset machinery this
 // doesn't need (Prospect volume doesn't warrant it), and mixing an unrelated
 // entity into that already-large method would just make it harder to read.
 
@@ -28,9 +28,9 @@ type ProspectDashboardSummary struct {
 	SourceBreakdown []prospectSourceConversion `json:"source_breakdown"`
 }
 
-// prospectSummaryFilter — same date_from/date_to/assigned_to params as
+// prospectSummaryFilter, same date_from/date_to/assigned_to params as
 // GET /reports/prospect-source-conversion (fetchProspectSourceConversion,
-// reused directly below for SourceBreakdown — same cross-handler-reuse
+// reused directly below for SourceBreakdown, same cross-handler-reuse
 // pattern dashboard.go's own Summary already uses for
 // ReportHandler.fetchSalesCycle). Returns a fresh query each call rather
 // than a query cloned/reused across calls, so each aggregate below applies
@@ -44,8 +44,8 @@ func (h *DashboardHandler) prospectSummaryFilter(c *fiber.Ctx, window utils.Date
 	return window.Apply(query, "created_at")
 }
 
-// ProspectSummary — GET /dashboard/prospect-summary?assigned_to=&date_from=&date_to=
-// Not RequireRoles-gated at the route — any authenticated role, same
+// ProspectSummary: GET /dashboard/prospect-summary?assigned_to=&date_from=&date_to=
+// Not RequireRoles-gated at the route: any authenticated role, same
 // openness as GET /dashboard/summary itself; the frontend decides which
 // role sees which dashboard tab.
 func (h *DashboardHandler) ProspectSummary(c *fiber.Ctx) error {

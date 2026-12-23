@@ -15,13 +15,13 @@ import (
 
 // TestBulkOps_DefenseInDepth_RejectsOtherRepsRecords guards bulk_ops.go's
 // own per-row CanWrite check inside bulkReassignEntity/bulkTagEntity/
-// bulkArchiveEntity — independent of routes.go's Admin/Sales-Manager-only
+// bulkArchiveEntity: independent of routes.go's Admin/Sales-Manager-only
 // managerRoles gate, which is what actually protects these endpoints in
 // production today (CanWrite is always true for those two roles, per
 // middleware.IsManager). Routes.go's own gate makes this unreachable via the
 // real HTTP routes with a plain Sales Rep (RequireRoles 403s first), so this
 // mounts the handler directly with faked auth locals to prove the generic
-// helpers themselves still fail closed — in case a future route ever wires
+// helpers themselves still fail closed, in case a future route ever wires
 // one of these into a role that isn't Admin/Sales-Manager-gated, the way
 // Task's own hand-written bulk endpoints already are (tasks.go).
 func TestBulkOps_DefenseInDepth_RejectsOtherRepsRecords(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// merge_fill.go — the field half of a Company/Contact merge (merge.go). The
+// merge_fill.go: the field half of a Company/Contact merge (merge.go). The
 // target keeps every non-empty field; an empty one takes the first non-empty
 // value among the sources, in source_ids order. Tags are the union, through
 // normalizeTags (lowercased, trimmed, deduped). Fields that identify the

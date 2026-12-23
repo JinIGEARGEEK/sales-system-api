@@ -33,7 +33,7 @@ func DefaultProspectStage(db *gorm.DB) models.ProspectStatus {
 }
 
 // DisqualifiedProspectStage is the name of the stage flagged
-// is_disqualified_stage, else the seeded "Disqualified" — so a renamed
+// is_disqualified_stage, else the seeded "Disqualified", so a renamed
 // Disqualified stage still counts as closed.
 func DisqualifiedProspectStage(db *gorm.DB) models.ProspectStatus {
 	var stage models.ProspectStage
@@ -45,7 +45,7 @@ func DisqualifiedProspectStage(db *gorm.DB) models.ProspectStatus {
 
 // DefaultLeadStage is a new Lead's status: the first active status with no
 // meaning (not qualified/disqualified/parked) by sort order, else the first
-// active status, else the seeded "New" — the same rule as the frontend's
+// active status, else the seeded "New": the same rule as the frontend's
 // useLeadStagesStore().defaultStatus.
 func DefaultLeadStage(db *gorm.DB) models.LeadStatus {
 	var stage models.LeadStage
@@ -72,7 +72,7 @@ func QualifiedLeadStage(db *gorm.DB) models.LeadStatus {
 }
 
 // DisqualifiedLeadStage is the stage flagged is_disqualified_stage, else the
-// seeded "Disqualified" — so a renamed Disqualified stage still counts as closed.
+// seeded "Disqualified", so a renamed Disqualified stage still counts as closed.
 func DisqualifiedLeadStage(db *gorm.DB) models.LeadStatus {
 	var stage models.LeadStage
 	if err := db.Where("is_disqualified_stage = ?", true).Order("id").First(&stage).Error; err != nil {
@@ -145,7 +145,7 @@ func IsActiveProspectStage(db *gorm.DB, name string) bool {
 // Runs on Company Create/Update now that the frontend Industry field is a
 // free-typed combobox: any value a user types becomes a real, reusable
 // industry option rather than being bounced with a validation error. Empty
-// name is a no-op — Industry has no NOT NULL constraint at the DB level.
+// name is a no-op: Industry has no NOT NULL constraint at the DB level.
 func EnsureActiveIndustry(db *gorm.DB, name string) error {
 	if name == "" {
 		return nil
@@ -162,7 +162,7 @@ func EnsureActiveIndustry(db *gorm.DB, name string) error {
 		return nil
 	}
 	// name.uniqueIndex means two concurrent Creates of a brand-new industry
-	// can both miss the lookup above and race here — the loser's Create
+	// can both miss the lookup above and race here: the loser's Create
 	// fails on the unique constraint, not because anything is actually
 	// wrong. Re-resolve by name rather than surfacing that as a 500: the
 	// winner's row is exactly the one this call wanted to ensure exists.
@@ -177,7 +177,7 @@ func EnsureActiveIndustry(db *gorm.DB, name string) error {
 
 // findIndustryOption matches case/whitespace-insensitively (LOWER(TRIM(...)))
 // so "Tech", "tech", and " Tech " all resolve to the same option rather than
-// each silently registering its own near-duplicate row — the same
+// each silently registering its own near-duplicate row: the same
 // normalization already used by the Lead.CompanyID backfill in database.go.
 //
 // This is deliberately NOT the same rule IsActiveCompanySize/
@@ -185,7 +185,7 @@ func EnsureActiveIndustry(db *gorm.DB, name string) error {
 // `name = ?`): industry is free text that self-registers whatever's typed
 // (EnsureActiveIndustry), so case-insensitivity here just stops that from
 // silently forking near-duplicate options. Size/revenue_size/role_title are
-// closed, admin-curated enums instead — a value either matches one of the
+// closed, admin-curated enums instead: a value either matches one of the
 // options exactly or it's rejected, so there's no equivalent "typed it
 // slightly differently" case for those to guard against.
 func findIndustryOption(db *gorm.DB, name string) (*models.IndustryOption, error) {
@@ -201,8 +201,8 @@ func findIndustryOption(db *gorm.DB, name string) (*models.IndustryOption, error
 }
 
 // IsActiveCompanySize reports whether name matches an active
-// CompanySizeOption row. Empty name is allowed through — Size is optional.
-// Case-sensitive exact match, unlike findIndustryOption above — see its doc
+// CompanySizeOption row. Empty name is allowed through: Size is optional.
+// Case-sensitive exact match, unlike findIndustryOption above; see its doc
 // for why the two option-lookup styles intentionally differ.
 func IsActiveCompanySize(db *gorm.DB, name string) bool {
 	if name == "" {
@@ -214,7 +214,7 @@ func IsActiveCompanySize(db *gorm.DB, name string) bool {
 }
 
 // IsActiveRevenueSize reports whether name matches an active
-// RevenueSizeOption row. Empty name is allowed through — RevenueSize is optional.
+// RevenueSizeOption row. Empty name is allowed through: RevenueSize is optional.
 func IsActiveRevenueSize(db *gorm.DB, name string) bool {
 	if name == "" {
 		return true
@@ -225,7 +225,7 @@ func IsActiveRevenueSize(db *gorm.DB, name string) bool {
 }
 
 // IsActiveJobTitle reports whether name matches an active JobTitleOption
-// row. Empty name is allowed through — Contact.RoleTitle is optional.
+// row. Empty name is allowed through: Contact.RoleTitle is optional.
 func IsActiveJobTitle(db *gorm.DB, name string) bool {
 	if name == "" {
 		return true
@@ -236,7 +236,7 @@ func IsActiveJobTitle(db *gorm.DB, name string) bool {
 }
 
 // IsActiveProductCategory reports whether name matches an active
-// ProductCategoryOption row. Empty name is allowed through — Category is
+// ProductCategoryOption row. Empty name is allowed through: Category is
 // optional.
 func IsActiveProductCategory(db *gorm.DB, name string) bool {
 	if name == "" {
@@ -275,8 +275,8 @@ func LookupStageFlags(db *gorm.DB, stage models.DealStage) StageFlags {
 // StageDefaultProbability resolves the win-probability default (0-100) for a
 // stage the same way LookupStageFlags resolves its flags: prefer the
 // configured PipelineStage row over the hardcoded stage name, so a custom
-// Admin-added stage — or a hardcoded stage the Admin renamed away from
-// "Won"/"Lost" while keeping its flag — still gets a sensible value instead
+// Admin-added stage, or a hardcoded stage the Admin renamed away from
+// "Won"/"Lost" while keeping its flag, still gets a sensible value instead
 // of models.StageDefaultProbability's flat 10 for anything it doesn't
 // recognize. No row for this name at all (e.g. pre-seed) falls back to that
 // hardcoded switch, same fallback LookupStageFlags uses; a row resolves
@@ -289,7 +289,7 @@ func StageDefaultProbability(db *gorm.DB, stage models.DealStage) int {
 	return DefaultProbabilityFor(row, openFunnel(db))
 }
 
-// openFunnel is the active non-Won/non-Lost stages in board order — the
+// openFunnel is the active non-Won/non-Lost stages in board order: the
 // positions DefaultProbabilityFor interpolates across.
 func openFunnel(db *gorm.DB) []models.PipelineStage {
 	var funnel []models.PipelineStage
@@ -300,7 +300,7 @@ func openFunnel(db *gorm.DB) []models.PipelineStage {
 
 // DefaultProbabilityFor is the one rule for a PipelineStage row's default
 // win probability, given funnel (openFunnel's ordered open stages):
-//  1. Flagged Won/Lost — 100/0, regardless of the row's name.
+//  1. Flagged Won/Lost: 100/0, regardless of the row's name.
 //  2. Otherwise interpolate 10-90 across the row's position in funnel,
 //     earliest stage getting 10 and the latest 90; a single-stage funnel
 //     lands at 10.

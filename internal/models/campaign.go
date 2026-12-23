@@ -41,7 +41,7 @@ func IsValidCampaignType(t CampaignType) bool {
 	return false
 }
 
-// Campaign — a named, typed batch of outreach (e.g. a dormant-company
+// Campaign: a named, typed batch of outreach (e.g. a dormant-company
 // win-back push) that Tasks can be tagged against via Task.CampaignID, so
 // progress on the batch can be tracked as a whole (see CampaignHandler.Progress).
 type Campaign struct {

@@ -229,8 +229,8 @@ func TestQuoteDuplicate_CopiesAsNewDraft(t *testing.T) {
 }
 
 // POST /deals/:id/quotes with vat_enabled:false used to be stored as true
-// (GORM drops a false defaulted column from the INSERT), so the quote — and
-// now the receivable derived from it — silently gained 7% VAT.
+// (GORM drops a false defaulted column from the INSERT), so the quote, and
+// now the receivable derived from it: silently gained 7% VAT.
 func TestQuoteCreate_VatDisabledIsStored(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -266,7 +266,7 @@ func TestSourcePerformance_FollowsLeadsToWonDeals(t *testing.T) {
 	}
 
 	// Website: 3 leads, 2 qualified, 1 converted into a Won deal whose channel
-	// was later edited to "Ads" — must still count for Website.
+	// was later edited to "Ads": must still count for Website.
 	mkLead(models.LeadSourceWebsite, models.LeadStatusNew)
 	mkLead(models.LeadSourceWebsite, models.LeadStatusQualified)
 	won := mkLead(models.LeadSourceWebsite, models.LeadStatusQualified)

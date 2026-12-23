@@ -55,7 +55,7 @@ func TestQuoteCreate_GeneratesSequentialNumbers(t *testing.T) {
 }
 
 // TestQuoteCreate_DefaultsPriceTypeAndVat guards the new fields' documented
-// defaults when a caller omits them entirely (every pre-existing client) —
+// defaults when a caller omits them entirely (every pre-existing client):
 // excl_tax pricing, VAT on by default (Thai VAT is normally charged unless a
 // quote opts out), WHT off.
 func TestQuoteCreate_DefaultsPriceTypeAndVat(t *testing.T) {

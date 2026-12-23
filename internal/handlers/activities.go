@@ -24,14 +24,14 @@ func NewActivityHandler(db *gorm.DB) *ActivityHandler {
 	return &ActivityHandler{DB: db}
 }
 
-// List — GET /activities. Filters:
+// List: GET /activities. Filters:
 //   - related_type+related_id together (a record's own timeline), or
 //     related_type alone (every activity on that kind of record);
 //   - type;
 //   - search: subject/notes, or the linked record's display name.
 //
 // include_stage_changes=true additionally interleaves Deal stage-change
-// history into the same paged, filtered, sorted list — see listFeed
+// history into the same paged, filtered, sorted list; see listFeed
 // (activity_feed.go). Without the flag the response is the plain Activity
 // list.
 func (h *ActivityHandler) List(c *fiber.Ctx) error {
@@ -109,12 +109,12 @@ type activityForm struct {
 	// "mark as contacted on <past date>" from the Company page). Left nil,
 	// GORM's default CreatedAt convention stamps the current time as usual.
 	CreatedAt *time.Time `json:"created_at"`
-	// MentionedUserIDs — teammates the note @mentions (FR-CRM-034); see
+	// MentionedUserIDs: teammates the note @mentions (FR-CRM-034); see
 	// mentions.go for the format and which ids count.
 	MentionedUserIDs []uint `json:"mentioned_user_ids"`
 }
 
-// Create — POST /activities. Sets CreatedByID from the caller — FR-CRM-031.
+// Create: POST /activities. Sets CreatedByID from the caller: FR-CRM-031.
 // mentioned_user_ids @mention teammates in the notes, each notified in-app
 // (FR-CRM-034, mentions.go).
 func (h *ActivityHandler) Create(c *fiber.Ctx) error {
@@ -177,15 +177,15 @@ func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 }
 
 type activityUpdateForm struct {
-	// Type — omitted/"" keeps the current type.
+	// Type: omitted/"" keeps the current type.
 	Type             models.ActivityType `json:"type"`
 	Subject          string              `json:"subject"`
 	Notes            string              `json:"notes"`
 	MentionedUserIDs []uint              `json:"mentioned_user_ids"`
 }
 
-// Update — PUT /activities/:id. Only the author may edit (not a manager:
-// it's their note, in their name), and only what they wrote — type,
+// Update: PUT /activities/:id. Only the author may edit (not a manager:
+// it's their note, in their name), and only what they wrote: type,
 // subject, notes and @mentions; the record it's on and its date stay.
 // Mentions are re-resolved against the new notes (mentions.go); only a
 // teammate the note didn't already mention is notified. Stamps edited_at.
@@ -251,7 +251,7 @@ func (h *ActivityHandler) Update(c *fiber.Ctx) error {
 	return utils.OK(c, out[0])
 }
 
-// Delete — DELETE /activities/:id (hard delete).
+// Delete: DELETE /activities/:id (hard delete).
 func (h *ActivityHandler) Delete(c *fiber.Ctx) error {
 	var activity models.Activity
 	if err := utils.FindByID(c, h.DB, &activity, "Activity not found"); err != nil {

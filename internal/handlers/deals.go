@@ -92,7 +92,7 @@ type dealForm struct {
 // downstream) and BusinessUnit against its enum. to is form.Stage's flags.
 //
 // Returns utils.ErrHandled rather than ValidationError's own (nil) result so
-// callers' `if err != nil` guard fires — see ErrHandled's doc.
+// callers' `if err != nil` guard fires; see ErrHandled's doc.
 //
 // checkChannel is false on an Update that leaves the channel unchanged, so a
 // Deal carrying a Prospect-only or since-deactivated source stays editable.
@@ -119,7 +119,7 @@ func validateStageAndChannel(c *fiber.Ctx, db *gorm.DB, form dealForm, to utils.
 }
 
 // isLosingForm reports whether the form sets the Deal to Lost, by stage
-// (to is form.Stage's flags) or by status — the trigger for requiring
+// (to is form.Stage's flags) or by status: the trigger for requiring
 // lost_reason.
 func isLosingForm(form dealForm, to utils.StageFlags) bool {
 	return to.Lost || form.Status == models.DealStatusLost
@@ -159,7 +159,7 @@ func validateProbabilityAndLostReason(c *fiber.Ctx, form dealForm, to utils.Stag
 }
 
 // isWinningForm reports whether the form sets the Deal to Won, by stage or
-// by status — the trigger for FR-CRM-045's signed-contract precondition.
+// by status: the trigger for FR-CRM-045's signed-contract precondition.
 func isWinningForm(form dealForm, to utils.StageFlags) bool {
 	return to.Won || form.Status == models.DealStatusWon
 }
@@ -263,7 +263,7 @@ func (h *DealHandler) defaultProbabilityFor(stage models.DealStage) int {
 }
 
 // defaultForecastCategoryFor resolves the Commit/Best Case/Pipeline default
-// for a stage. Unlike probability it isn't configurable per PipelineStage —
+// for a stage. Unlike probability it isn't configurable per PipelineStage:
 // the fixed three-way grouping is enough.
 func (h *DealHandler) defaultForecastCategoryFor(stage models.DealStage) models.ForecastCategory {
 	return models.StageDefaultForecastCategory(stage)
@@ -274,7 +274,7 @@ func (h *DealHandler) defaultForecastCategoryFor(stage models.DealStage) models.
 // stage with status "open" can't be miscounted in forecasts); leaving a
 // Won/Lost stage for an open one reopens the deal; otherwise the requested
 // status stands, so "lost at an open stage" is honored. clearLostReason is
-// true whenever the result isn't lost — the reason belongs to a Lost stint.
+// true whenever the result isn't lost: the reason belongs to a Lost stint.
 func resolveDealStatus(from, to utils.StageFlags, stageChanged bool, requested models.DealStatus) (status models.DealStatus, clearLostReason bool) {
 	switch {
 	case to.Won:
@@ -360,7 +360,7 @@ func (h *DealHandler) Create(c *fiber.Ctx) error {
 
 // Get godoc
 // @Summary Get a deal (Admin/Sales Rep/Sales Manager)
-// @Description Returns a single Deal by ID, plus the read-only value_quote_number (number of the Accepted quote its value is synced from — value_quote_id — else null).
+// @Description Returns a single Deal by ID, plus the read-only value_quote_number (number of the Accepted quote its value is synced from: value_quote_id, else null).
 // @Tags deals
 // @Security BearerAuth
 // @Produce json
@@ -378,7 +378,7 @@ func (h *DealHandler) Get(c *fiber.Ctx) error {
 
 // Update godoc
 // @Summary Update a deal (Admin/Sales Rep/Sales Manager)
-// @Description Full update of a Deal — same validation as Create. An omitted stage/status keeps the stored value; moving from a Won/Lost stage to an open one sets status open. Moving a Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) out of Won is 409 (WON_DEAL_PROTECTED) for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Writes a stage_changed audit log entry when the submitted stage differs from the deal's current one. Only the assigned Sales Rep (or Admin/Sales Manager) may update; a Sales Rep may keep or claim the deal but not reassign it to another rep or unassign it (403). A changed assigned_to must be an active sales-role user (422); likewise a changed channel must be an active Lead source, while an unchanged one (e.g. a Prospect source carried over by conversion) is not re-checked. value/company_id changes write an updated audit entry and an assigned_to change a reassigned one. While value_quote_id is set (value synced from an Accepted quote), a value different from the stored one is 422 fields.value ["synced_from_quote"]; resending the same value is fine. The response adds value_quote_number. api-system-spec.md §7.1.
+// @Description Full update of a Deal, same validation as Create. An omitted stage/status keeps the stored value; moving from a Won/Lost stage to an open one sets status open. Moving a Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) out of Won is 409 (WON_DEAL_PROTECTED) for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Writes a stage_changed audit log entry when the submitted stage differs from the deal's current one. Only the assigned Sales Rep (or Admin/Sales Manager) may update; a Sales Rep may keep or claim the deal but not reassign it to another rep or unassign it (403). A changed assigned_to must be an active sales-role user (422); likewise a changed channel must be an active Lead source, while an unchanged one (e.g. a Prospect source carried over by conversion) is not re-checked. value/company_id changes write an updated audit entry and an assigned_to change a reassigned one. While value_quote_id is set (value synced from an Accepted quote), a value different from the stored one is 422 fields.value ["synced_from_quote"]; resending the same value is fine. The response adds value_quote_number. api-system-spec.md §7.1.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json
@@ -424,7 +424,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	}
 	status, clearLostReason := resolveDealStatus(from, to, stageChanged, form.Status)
 	// The form resubmits the current status on every save, so a reopen
-	// (leaving Won/Lost for an open stage) must be what validation sees —
+	// (leaving Won/Lost for an open stage) must be what validation sees:
 	// otherwise a Lost deal moved back would still demand a lost_reason.
 	// A Won/Lost destination is checked through its flags instead.
 	if !to.Terminal() {
@@ -517,7 +517,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	}
 	if stageChanged {
 		deal.MarkStageEntered(string(oldStage))
-		// No drag geometry on the edit form — append to the new lane's end.
+		// No drag geometry on the edit form: append to the new lane's end.
 		deal.Position = dealLanes.next(h.DB, deal.Stage)
 	}
 
@@ -576,7 +576,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a deal (Admin/Sales Rep/Sales Manager)
-// @Description Soft-delete (AuditedModel) — recoverable via Restore/Trash below, and written to the audit log (action deleted). Only the assigned Sales Rep (or Admin/Sales Manager) may delete. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), stored in the audit entry.
+// @Description Soft-delete (AuditedModel): recoverable via Restore/Trash below, and written to the audit log (action deleted). Only the assigned Sales Rep (or Admin/Sales Manager) may delete. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), stored in the audit entry.
 // @Tags deals
 // @Security BearerAuth
 // @Param id path int true "Deal ID"
@@ -712,7 +712,7 @@ func (h *DealHandler) BulkTag(c *fiber.Ctx) error {
 
 // BulkArchive godoc
 // @Summary Bulk archive deals (Admin/Sales Manager)
-// @Description Soft-deletes every listed Deal (same as Delete), in one transaction, writing a bulk_archived audit entry per row. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is skipped and reported, not archived — delete it singly with a reason. Returns 200 { archived: id[], skipped: [{ id, reason: "won_deal_with_money" }] }.
+// @Description Soft-deletes every listed Deal (same as Delete), in one transaction, writing a bulk_archived audit entry per row. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is skipped and reported, not archived: delete it singly with a reason. Returns 200 { archived: id[], skipped: [{ id, reason: "won_deal_with_money" }] }.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json
@@ -745,11 +745,11 @@ type dealStageForm struct {
 	Stage models.DealStage `json:"stage"`
 	// Position is the Kanban drag-drop's computed insertion point within the
 	// destination Stage lane (a pointer so an omitted field, e.g. the mobile
-	// dropdown-move, is distinguishable from an explicit 0) — see
+	// dropdown-move, is distinguishable from an explicit 0); see
 	// Deal.Position's doc comment (models/deal.go).
 	Position *float64 `json:"position"`
 	// LostReason is required on a move into a Lost stage, as on PUT (a
-	// Deal already Lost with a stored reason may omit it to reposition) —
+	// Deal already Lost with a stored reason may omit it to reposition):
 	// the Kanban drag and the Overview Pipeline's side panel (FR-CRM-123)
 	// both ask for it. Ignored on a move into any other stage.
 	LostReason *models.LostReason `json:"lost_reason"`
@@ -763,7 +763,7 @@ type dealStageForm struct {
 
 // UpdateStage godoc
 // @Summary Move a deal to a new pipeline stage (Admin/Sales Rep/Sales Manager)
-// @Description Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets status to won/lost alongside stage — or open (clearing lost_reason) on a move into any other stage — and re-derives probability in the same transaction; writes a stage_changed audit log entry per §8.5's explicit minimum scope. Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon is enabled and the deal has no Contract with status Signed. A move into a Lost stage requires lost_reason (422), unless the Deal is already Lost with one stored, or outcome_review is sent. Optional outcome_review (a review's editable fields, no result): on a move INTO Won/Lost (status not already won/lost) it is validated (422, field keys prefixed "outcome_review.") and created in the same transaction with result won/lost, plus an outcome_reviewed audit row; a move into Lost without lost_reason derives it from the review's primary_reason. Ignored on any other move. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or Admin/Sales Manager) may move it.
+// @Description Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets status to won/lost alongside stage, or open (clearing lost_reason) on a move into any other stage, and re-derives probability in the same transaction; writes a stage_changed audit log entry per §8.5's explicit minimum scope. Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon is enabled and the deal has no Contract with status Signed. A move into a Lost stage requires lost_reason (422), unless the Deal is already Lost with one stored, or outcome_review is sent. Optional outcome_review (a review's editable fields, no result): on a move INTO Won/Lost (status not already won/lost) it is validated (422, field keys prefixed "outcome_review.") and created in the same transaction with result won/lost, plus an outcome_reviewed audit row; a move into Lost without lost_reason derives it from the review's primary_reason. Ignored on any other move. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or Admin/Sales Manager) may move it.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json
@@ -772,7 +772,7 @@ type dealStageForm struct {
 // @Param body body dealStageForm true "New stage"
 // @Param reason query string false "Required from a manager moving a Won Deal with money out of Won (max 500 chars)"
 // @Success 200 {object} handlers.dealDetail
-// @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
+// @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n: refetch the lane, its other cards' positions changed"
 // @Failure 400 {object} map[string]interface{} "Invalid request body"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this deal"
 // @Failure 404 {object} map[string]interface{} "Deal not found"
@@ -862,13 +862,13 @@ func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 	case to.Won:
 		// A move into Won leaves lost_reason as it was; only a reopen drops it.
 		// Hook point: FR-CRM-064 auto-creates/updates a CustomerProduct(status: Active)
-		// per Product on this Deal's accepted Quote — deferred until Quotes have a
+		// per Product on this Deal's accepted Quote: deferred until Quotes have a
 		// real "accepted" flow to hang the side effect off.
 	case clearLostReason:
 		deal.LostReason = nil
 	}
 	// Re-derive probability for the new stage on every drag/quick-move (Kanban
-	// has no probability input of its own) — the Deal's Overview tab can still
+	// has no probability input of its own): the Deal's Overview tab can still
 	// override it manually afterwards.
 	if oldStage != deal.Stage {
 		def := h.defaultProbabilityFor(deal.Stage)
@@ -925,7 +925,7 @@ type dealReassignForm struct {
 
 // Reassign godoc
 // @Summary Reassign a deal (Admin/Sales Manager)
-// @Description Sets the Deal's assigned_to, writing a reassigned audit log entry. Stricter than the deals group's default access — Sales Rep cannot call this.
+// @Description Sets the Deal's assigned_to, writing a reassigned audit log entry. Stricter than the deals group's default access: Sales Rep cannot call this.
 // @Tags deals
 // @Security BearerAuth
 // @Accept json

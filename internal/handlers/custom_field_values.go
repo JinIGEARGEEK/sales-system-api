@@ -17,7 +17,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// custom_field_values.go — a Deal/Company/Contact's custom_fields on its
+// custom_field_values.go: a Deal/Company/Contact's custom_fields on its
 // Create and Update (FR-CRM-081).
 //
 // PUT semantics (the records' PUTs are otherwise full replacements):
@@ -277,7 +277,7 @@ func fillCustomFields(target *models.CustomFieldValues, sources []models.CustomF
 }
 
 // activeCustomFieldColumns returns entity's active definitions in display
-// order, for CSV export columns. A failure only logs into an empty list —
+// order, for CSV export columns. A failure only logs into an empty list:
 // the export still has every built-in column.
 func activeCustomFieldColumns(db *gorm.DB, entity models.CustomFieldEntity) []models.CustomFieldDefinition {
 	_, active, err := customFieldDefs(db, entity)

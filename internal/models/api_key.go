@@ -8,7 +8,7 @@ import (
 )
 
 // APIKey authenticates external/integration callers on the /open/* group
-// (see routes.Setup and middleware.RequireAPIKey) — a separate credential
+// (see routes.Setup and middleware.RequireAPIKey): a separate credential
 // from the staff Bearer-JWT login flow, since a server-to-server integration
 // has no user to log in as. Every key acts AS an existing staff User
 // (OwnerUserID): that user's ID/Role populate the same c.Locals RequireAuth
@@ -18,12 +18,12 @@ import (
 type APIKey struct {
 	SimpleModel
 	Name string `gorm:"not null" json:"name"`
-	// KeyHash is sha256(raw key), hex-encoded — the raw key is shown to the
+	// KeyHash is sha256(raw key), hex-encoded: the raw key is shown to the
 	// caller exactly once, at creation (utils.GenerateAPIKey), and never
 	// stored or logged in recoverable form, same principle as PasswordHash.
 	KeyHash string `gorm:"uniqueIndex;not null" json:"-"`
 	// KeyPrefix is the raw key's first utils.APIKeyPrefixLen chars (the
-	// "sk_live_" marker plus a few bytes of the secret) — stored only so an
+	// "sk_live_" marker plus a few bytes of the secret): stored only so an
 	// Admin can tell keys apart in the list UI without the full secret ever
 	// touching the DB.
 	KeyPrefix   string     `gorm:"not null" json:"key_prefix"`
@@ -31,7 +31,7 @@ type APIKey struct {
 	IsActive    bool       `gorm:"default:true;not null" json:"is_active"`
 	LastUsedAt  *time.Time `json:"last_used_at"`
 	CreatedBy   *uint      `json:"created_by,omitempty"`
-	// RevokedAt/RevokedBy record a soft revoke (IsActive=false) — kept
+	// RevokedAt/RevokedBy record a soft revoke (IsActive=false): kept
 	// instead of deleting the row so a revoked key's audit trail (who made
 	// it, when, who killed it) survives for the Admin API-key list.
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
@@ -143,7 +143,7 @@ func (k APIKey) EffectiveScopes() []string {
 	return k.Scopes
 }
 
-// SortedUnique returns in de-duplicated and sorted, as a new slice — the
+// SortedUnique returns in de-duplicated and sorted, as a new slice: the
 // stored form of scope and webhook event lists.
 func SortedUnique(in []string) []string {
 	seen := make(map[string]bool, len(in))

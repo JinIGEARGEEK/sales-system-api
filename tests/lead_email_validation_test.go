@@ -10,7 +10,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/testutil"
 )
 
-// TestLeadCreate_RejectsInvalidEmail guards the new email-format check —
+// TestLeadCreate_RejectsInvalidEmail guards the new email-format check:
 // previously Lead.Email had no validation at all, and ImportContacts relies
 // on Contact.Email as an exact-match dedupe key, so a garbage address would
 // silently persist and then produce a silently-wrong import dedupe.
@@ -27,7 +27,7 @@ func TestLeadCreate_RejectsInvalidEmail(t *testing.T) {
 }
 
 // TestLeadCreate_AllowsEmptyEmail confirms the new check doesn't make email
-// required — Lead.Email stays optional per api-system-spec.md §3.
+// required: Lead.Email stays optional per api-system-spec.md §3.
 func TestLeadCreate_AllowsEmptyEmail(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

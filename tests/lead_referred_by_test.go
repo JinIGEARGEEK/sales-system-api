@@ -56,7 +56,7 @@ func TestLeadCreate_LinksReferredByContact(t *testing.T) {
 }
 
 // TestLeadCreate_RejectsInvalidReferredByType guards the company/contact-only
-// restriction — Deal/Prospect aren't valid referrers even though they're
+// restriction: Deal/Prospect aren't valid referrers even though they're
 // otherwise-valid ActivityRelatedType values elsewhere in the app.
 func TestLeadCreate_RejectsInvalidReferredByType(t *testing.T) {
 	app, db := testutil.App(t)
@@ -71,7 +71,7 @@ func TestLeadCreate_RejectsInvalidReferredByType(t *testing.T) {
 }
 
 // TestLeadCreate_RejectsReferredByTypeWithoutID and its sibling below guard
-// the both-or-neither rule — one set without the other is always invalid.
+// the both-or-neither rule: one set without the other is always invalid.
 func TestLeadCreate_RejectsReferredByTypeWithoutID(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -98,7 +98,7 @@ func TestLeadCreate_RejectsReferredByIDWithoutType(t *testing.T) {
 }
 
 // TestLeadCreate_RejectsNonexistentReferredByID guards the new existence
-// check — a well-formed type with an id that doesn't exist in that table at
+// check: a well-formed type with an id that doesn't exist in that table at
 // all was previously accepted unchecked.
 func TestLeadCreate_RejectsNonexistentReferredByID(t *testing.T) {
 	app, db := testutil.App(t)
@@ -112,8 +112,8 @@ func TestLeadCreate_RejectsNonexistentReferredByID(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 }
 
-// TestLeadCreate_AllowsNoReferrer confirms the new fields stay fully optional
-// — most Leads (any non-Referral source) will never set them.
+// TestLeadCreate_AllowsNoReferrer confirms the new fields stay fully optional:
+// most Leads (any non-Referral source) will never set them.
 func TestLeadCreate_AllowsNoReferrer(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -126,7 +126,7 @@ func TestLeadCreate_AllowsNoReferrer(t *testing.T) {
 }
 
 // TestLeadUpdate_ChangesReferredBy guards Update accepting referred_by_type/
-// referred_by_id the same way Create does — mirrors TestLeadUpdate_ChangesCompanyID.
+// referred_by_id the same way Create does: mirrors TestLeadUpdate_ChangesCompanyID.
 func TestLeadUpdate_ChangesReferredBy(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

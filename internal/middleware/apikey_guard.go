@@ -14,7 +14,7 @@ import (
 // It goes in front of RequireAPIKey: every unknown key costs RequireAPIKey a
 // database lookup (an unknown key can't be cached without letting an attacker
 // fill the cache with random keys), so a client that keeps sending bad keys
-// is turned away with 429 before reaching it — no lookup at all — until its
+// is turned away with 429 before reaching it (no lookup at all) until its
 // window ends.
 //
 // Only 401s from what follows count, so an integration with a valid key is
@@ -30,7 +30,7 @@ func APIKeyFailureGuard(keyFn func(*fiber.Ctx) string, maxFailures int, window t
 		ip := keyFn(c)
 		if wait, blocked := g.blocked(ip); blocked {
 			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(wait.Seconds())+1))
-			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many requests with an invalid API key — try again later")
+			return utils.ErrorResponse(c, fiber.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many requests with an invalid API key. Try again later.")
 		}
 		err := c.Next()
 		// A missing header costs RequireAPIKey no lookup, so only a key that

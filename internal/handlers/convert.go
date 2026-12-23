@@ -13,7 +13,7 @@ import (
 )
 
 // errAlreadyConverted is returned from inside a Convert transaction when the
-// locked source row turns out to be converted already — a concurrent request
+// locked source row turns out to be converted already: a concurrent request
 // won the race after this one's pre-check. Both Converts map it to 409.
 var errAlreadyConverted = errors.New("already converted")
 
@@ -163,7 +163,7 @@ func resolveOrCreateContact(tx *gorm.DB, explicitID *uint, companyID uint, name,
 }
 
 // fillContactLineID gives an existing Contact the converted record's LINE ID
-// when it has none — never overwrites one the Contact already holds.
+// when it has none; never overwrites one the Contact already holds.
 func fillContactLineID(tx *gorm.DB, contact *models.Contact, lineID *string) error {
 	if lineID == nil || *lineID == "" || (contact.LineID != nil && *contact.LineID != "") {
 		return nil

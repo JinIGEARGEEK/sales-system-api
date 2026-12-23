@@ -49,7 +49,7 @@ type wonMetricsSummary struct {
 // created months ago and won inside the window counts, one created inside
 // the window but won before it doesn't. Lost Deals count by when they
 // entered the Lost lane, and avg_deal_size averages won Deals only
-// (FR-CRM-057) — a large open Deal must not drag it.
+// (FR-CRM-057): a large open Deal must not drag it.
 func TestDashboardSummary_WonMetricsCountByWonAt(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

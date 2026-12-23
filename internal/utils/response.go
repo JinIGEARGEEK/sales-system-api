@@ -8,7 +8,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// ListMeta mirrors the frontend's ApiResponse<T> list envelope — api-system-spec.md §1.3.
+// ListMeta mirrors the frontend's ApiResponse<T> list envelope: api-system-spec.md §1.3.
 type ListMeta struct {
 	Page      int   `json:"page"`
 	PerPage   int   `json:"per_page"`
@@ -80,7 +80,7 @@ func ApplySort(db *gorm.DB, sortParam string, allowed map[string]bool, defaultSo
 }
 
 // ApplyTableSort is ApplySort with the column (and the id tie-breaker)
-// qualified by table — for queries that join another table sharing column
+// qualified by table, for queries that join another table sharing column
 // names such as created_at/name, which bare ApplySort would make ambiguous.
 // An empty table leaves the columns bare.
 func ApplyTableSort(db *gorm.DB, table, sortParam string, allowed map[string]bool, defaultSort string) *gorm.DB {
@@ -130,24 +130,24 @@ func orDefault(v, def string) string {
 
 // ApplyCompanyNameSort handles the "company_name" sort special case shared by
 // every resource that belongs to a Company but has no such column of its own
-// (Deal, Contact) — the real column lives on the joined companies table, so
+// (Deal, Contact): the real column lives on the joined companies table, so
 // it can't go through ApplySort's plain allow-list. table is the caller's own
 // table name (e.g. "deals"), used both to build the FK join condition
 // (table.company_id) and to re-narrow the SELECT list back to the caller's
-// own columns afterward — without that, SELECT * would also pull the joined
+// own columns afterward, without that, SELECT * would also pull the joined
 // companies.* columns, which Find can't scan into the caller's model.
 //
 // Returns the query unchanged, and false, when sortParam doesn't request
-// "company_name" — callers fall back to their own ApplySort call in that
+// "company_name": callers fall back to their own ApplySort call in that
 // case. Note this always uses an INNER JOIN: it's only reachable for
 // resources where the FK is NOT NULL (Deal.CompanyID, Contact.CompanyID), so
 // a row can never disappear from the join. Lead's sort-by-company_name case
-// is intentionally NOT unified here — Lead.CompanyID is nullable and the join
+// is intentionally NOT unified here: Lead.CompanyID is nullable and the join
 // is also needed for its "search" filter, so leads.go keeps its own LEFT JOIN
 // handling rather than forcing this INNER-JOIN-only helper to cover both.
 //
 // The caller's own filters must qualify their columns (deals.status, not
-// status) — companies shares status/name/email/tags/created_at with them,
+// status): companies shares status/name/email/tags/created_at with them,
 // and a bare one becomes ambiguous once this join is added. table.id breaks
 // ties between rows of the same Company, so paging stays stable.
 func ApplyCompanyNameSort(query *gorm.DB, table, sortParam string) (*gorm.DB, bool) {
@@ -168,15 +168,15 @@ func ApplyCompanyNameSort(query *gorm.DB, table, sortParam string) (*gorm.DB, bo
 
 // ApplyNullableCompanySearch is ApplyCompanyNameSort's counterpart for
 // resources with a NULLABLE company_id FK that also search/sort by the
-// related Company's name — Lead, and now Prospect. It must LEFT JOIN rather
+// related Company's name: Lead, and now Prospect. It must LEFT JOIN rather
 // than ApplyCompanyNameSort's INNER JOIN (only safe for Deal/Contact's NOT
 // NULL company_id), or a row with no company at all would vanish from an
 // otherwise-unfiltered list/search. It also folds in the search predicate
-// itself (ApplyCompanyNameSort doesn't — Deal/Contact's own "search" was
+// itself (ApplyCompanyNameSort doesn't: Deal/Contact's own "search" was
 // never company-name-aware), since both call sites need the join for
 // exactly the same two reasons at once.
 //
-// Call this BEFORE Count() — narrowing the SELECT list (done by
+// Call this BEFORE Count(): narrowing the SELECT list (done by
 // ApplyNullableCompanySort below, after Count()) would break a plain
 // COUNT(*) against Postgres ("column table.* does not exist"). Returns the
 // query and whether a join was actually added (sortField == "company_name"
@@ -195,9 +195,9 @@ func ApplyNullableCompanySearch(query *gorm.DB, table, sortField, search string)
 }
 
 // ApplyNullableCompanySort narrows the SELECT list back to the caller's own
-// columns — required after ApplyNullableCompanySearch's LEFT JOIN so Find
+// columns: required after ApplyNullableCompanySearch's LEFT JOIN so Find
 // can scan into the caller's model, since SELECT * would otherwise also pull
-// every joined companies.* column — and, if sortField is "company_name",
+// every joined companies.* column, and, if sortField is "company_name",
 // orders by the joined Company's name. Only call this when
 // ApplyNullableCompanySearch returned true.
 func ApplyNullableCompanySort(query *gorm.DB, table, sortParam, sortField string) *gorm.DB {

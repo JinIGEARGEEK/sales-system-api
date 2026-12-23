@@ -15,7 +15,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/testutil"
 )
 
-// Custom fields on Deals/Companies/Contacts — FR-CRM-081.
+// Custom fields on Deals/Companies/Contacts: FR-CRM-081.
 
 type cfErrOut struct {
 	Error struct {
@@ -239,7 +239,7 @@ func TestCustomFields_DealCreateValidatesValues(t *testing.T) {
 	assert.Equal(t, "Gold", list.Data[0].CustomFields["tier"])
 }
 
-// The full-record PUT must never wipe custom values a client didn't send —
+// The full-record PUT must never wipe custom values a client didn't send:
 // the Kanban-drag bug class (design-system.md §8).
 func TestCustomFields_PutOmittedKeepsPresentMerges(t *testing.T) {
 	app, db := testutil.App(t)
@@ -263,7 +263,7 @@ func TestCustomFields_PutOmittedKeepsPresentMerges(t *testing.T) {
 	require.Equal(t, http.StatusOK, doJSON(t, app, req, nil).StatusCode)
 	assert.Equal(t, "BC-1", storedDealCustomFields(t, db, deal.ID)["budget_code"])
 
-	// 3. Present: merge by key — sent keys replace, null clears, the rest stay.
+	// 3. Present: merge by key; sent keys replace, null clears, the rest stay.
 	body = cfDealPutBody(deal)
 	body["stage"] = "Qualified"
 	body["custom_fields"] = map[string]interface{}{"seats": 7, "tier": nil}

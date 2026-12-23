@@ -40,7 +40,7 @@ func TestConsent_StaffRecordsAndAudits(t *testing.T) {
 	require.Equal(t, fiber.StatusUnprocessableEntity, doJSON(t, app, missing, nil).StatusCode)
 }
 
-// TestConsentFilter_NotDeclined guards ?marketing_consent=not_declined —
+// TestConsentFilter_NotDeclined guards ?marketing_consent=not_declined:
 // agreed and never-asked people, without the ones who opted out.
 func TestConsentFilter_NotDeclined(t *testing.T) {
 	app, db := testutil.App(t)

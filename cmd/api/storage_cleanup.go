@@ -62,7 +62,7 @@ func runStorageCleanup(args []string) int {
 	fmt.Printf("orphaned: %d files, %.1f MB\n", len(rep.Orphans), float64(rep.OrphanBytes)/(1<<20))
 	if !*apply {
 		if len(rep.Orphans) > 0 {
-			fmt.Println("dry run — nothing deleted. Run again with -apply to delete them.")
+			fmt.Println("dry run: nothing deleted. Run again with -apply to delete them.")
 		}
 		return 0
 	}

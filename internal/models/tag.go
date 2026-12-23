@@ -15,7 +15,7 @@ const (
 	TagStatusInactive TagStatus = "inactive"
 )
 
-// Tag — api-system-spec.md §7.3.
+// Tag: api-system-spec.md §7.3.
 type Tag struct {
 	AuditedModel
 	Name        string      `gorm:"not null;uniqueIndex" json:"name"`

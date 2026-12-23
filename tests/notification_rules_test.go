@@ -12,7 +12,7 @@ import (
 )
 
 // TestNotificationRule_CreateUpdateDelete guards the Admin CRUD for the
-// configurable workflow notification rule list (FR-CRM-100/101/102) —
+// configurable workflow notification rule list (FR-CRM-100/101/102):
 // List/Create/Update/Delete, Delete being a soft "is_active: false" flip.
 func TestNotificationRule_CreateUpdateDelete(t *testing.T) {
 	app, db := testutil.App(t)

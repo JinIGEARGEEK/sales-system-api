@@ -12,7 +12,7 @@ import (
 )
 
 // TestTrashSearch_CompaniesFilterByName guards utils.GenericTrash's optional
-// `search` query param (ILIKE against the caller-provided searchColumns) —
+// `search` query param (ILIKE against the caller-provided searchColumns):
 // Company's Trash passes "name".
 func TestTrashSearch_CompaniesFilterByName(t *testing.T) {
 	app, db := testutil.App(t)

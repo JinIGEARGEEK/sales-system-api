@@ -34,7 +34,7 @@ func TestExport_CompaniesSanitizesFormulaInjection(t *testing.T) {
 	for _, name := range dangerous {
 		require.NoError(t, db.Create(&models.Company{Name: name, Status: models.StatusActive}).Error)
 	}
-	// A normal name must NOT be prefixed — only the dangerous ones should be.
+	// A normal name must NOT be prefixed, only the dangerous ones should be.
 	require.NoError(t, db.Create(&models.Company{Name: "Acme Corp", Status: models.StatusActive}).Error)
 
 	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/companies/export", nil, admin.ID, models.RoleAdmin)
@@ -66,7 +66,7 @@ func TestExport_CompaniesSanitizesFormulaInjection(t *testing.T) {
 
 // TestExport_CSVFieldsAreQuotedSafely is a lighter-weight companion check
 // that a field merely containing (not starting with) a formula-trigger
-// character is left untouched — sanitization only needs to act on the
+// character is left untouched: sanitization only needs to act on the
 // leading character, not scrub the whole field.
 func TestExport_CSVFieldsAreQuotedSafely(t *testing.T) {
 	app, db := testutil.App(t)
@@ -93,11 +93,11 @@ func TestExport_CSVFieldsAreQuotedSafely(t *testing.T) {
 // TestExport_NegativeNumbersNotSanitized guards the fix for a false positive
 // in the formula-injection guard: a genuinely negative number (this
 // package's own strconv.FormatFloat output for a negative Deal Value,
-// OutstandingAmount, etc.) must NOT be prefixed with a `'` — that would
+// OutstandingAmount, etc.) must NOT be prefixed with a `'`; that would
 // silently turn a numeric column into text and break spreadsheet SUM/
 // arithmetic on it for every row with a negative value. Only a leading +/-
 // that ISN'T a plain number (a DDE-style "-2+3+cmd|...' " payload) should
-// still be guarded — see TestExport_CompaniesSanitizesFormulaInjection's
+// still be guarded; see TestExport_CompaniesSanitizesFormulaInjection's
 // `+1+1`/`-1+1` cases, which cover that side.
 func TestExport_NegativeNumbersNotSanitized(t *testing.T) {
 	app, db := testutil.App(t)
@@ -167,7 +167,7 @@ func TestExport_CompaniesIncludesBranchAndPostalCode(t *testing.T) {
 // TestExport_PagesNeitherSkipNorRepeatRows guards exportStream's paging: an
 // export longer than one page (exportBatchSize = 500) must contain every
 // matching row exactly once. Newer rows get higher ids, so created_at DESC
-// runs against id order — the case the old FindInBatches paging (which pages
+// runs against id order: the case the old FindInBatches paging (which pages
 // by id) got wrong. Every 10 rows share a created_at to exercise the id
 // tie-breaker.
 func TestExport_PagesNeitherSkipNorRepeatRows(t *testing.T) {

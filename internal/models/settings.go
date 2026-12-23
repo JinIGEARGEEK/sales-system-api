@@ -3,7 +3,7 @@ package models
 import "time"
 
 // AppSettings is a singleton row (always ID=1) holding Admin-configurable,
-// app-wide settings that don't warrant their own table — starting with the
+// app-wide settings that don't warrant their own table: starting with the
 // quarterly sales quota used by dashboard.go's pipeline_coverage_ratio
 // (previously the hardcoded `quarterlySalesTarget` const, FR-CRM-058), and
 // now also the annual revenue goal used by dashboard.go's
@@ -13,17 +13,17 @@ import "time"
 // seedInitialAdmin/seedPipelineConfig seed their tables in main.go.
 //
 // UpdatedAt is GORM's usual auto-managed-by-field-name column (no tag
-// needed) — surfaced in the API response so the Admin config UI can show
+// needed): surfaced in the API response so the Admin config UI can show
 // "last updated" next to the quota/goal fields. Since neither figure resets
 // itself automatically (the annual goal in particular has no per-year
-// value — see FR-CRM-091's note on manual year rollover), a visible
+// value; see FR-CRM-091's note on manual year rollover), a visible
 // staleness hint is the cheapest guard against a stale number quietly
 // surviving into a new year unnoticed.
 type AppSettings struct {
 	ID                   uint  `gorm:"primaryKey" json:"id"`
 	QuarterlySalesTarget int64 `gorm:"not null;default:3000000" json:"quarterly_sales_target"`
 	AnnualRevenueGoal    int64 `gorm:"not null;default:12000000" json:"annual_revenue_goal"`
-	// LeadScoringMqlThreshold — FR-CRM-007: the MQL band's lower bound (see
+	// LeadScoringMqlThreshold: FR-CRM-007: the MQL band's lower bound (see
 	// the lead score model below). Lives here rather than a new
 	// singleton table since it's one more Admin-tunable number, same shape as
 	// the two fields above.
@@ -52,33 +52,33 @@ type AppSettings struct {
 	LeadScoreGradeCThreshold    int          `gorm:"not null;default:40" json:"lead_score_grade_c_threshold"`
 	LeadScoreGradeBThreshold    int          `gorm:"not null;default:60" json:"lead_score_grade_b_threshold"`
 	LeadScoreGradeAThreshold    int          `gorm:"not null;default:80" json:"lead_score_grade_a_threshold"`
-	// RequireSignedContractBeforeWon — FR-CRM-045: "configurable, not
+	// RequireSignedContractBeforeWon: FR-CRM-045: "configurable, not
 	// hard-enforced by default," so it defaults false. When true,
 	// DealHandler blocks a Deal from moving into Won (via Create, Update, or
 	// UpdateStage) unless it already has at least one Contract with
 	// status Signed.
 	RequireSignedContractBeforeWon bool `gorm:"not null;default:false" json:"require_signed_contract_before_won"`
-	// WeeklyDigestEnabled — the Monday-morning Overview Pipeline email to
+	// WeeklyDigestEnabled: the Monday-morning Overview Pipeline email to
 	// Admins and Sales Managers (internal/notifier/weekly_digest.go). On by
 	// default; it only ever sends when SMTP is configured.
 	WeeklyDigestEnabled bool `gorm:"not null;default:true" json:"weekly_digest_enabled"`
-	// CampaignMaxTargets — the most people one campaign run may create tasks
+	// CampaignMaxTargets: the most people one campaign run may create tasks
 	// for (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to
 	// MaxCampaignTargetsLimit; 200 by default (2026-12-05; was fixed at 200).
 	CampaignMaxTargets int `gorm:"not null;default:200" json:"campaign_max_targets"`
-	// LastWeeklyDigestAt — when the digest last went out; server-set only,
+	// LastWeeklyDigestAt, when the digest last went out; server-set only,
 	// so a restart mid-Monday can't send the same week twice.
 	LastWeeklyDigestAt *time.Time `json:"last_weekly_digest_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
-	// SMTPConfigured — read-only, derived from config.Config.SMTPHost at
+	// SMTPConfigured: read-only, derived from config.Config.SMTPHost at
 	// request time (SettingsHandler.Get/Update set it), never persisted
 	// (gorm:"-"). Task due-date email reminders (internal/notifier,
 	// internal/utils/mailer.go) silently no-op with only a server-side log
-	// line when SMTP_HOST is unset — this is the only place an Admin can see
+	// line when SMTP_HOST is unset; this is the only place an Admin can see
 	// that from the app itself, closing a "why aren't reminder emails
 	// arriving" gap with zero visibility before this.
 	SMTPConfigured bool `gorm:"-" json:"smtp_configured"`
-	// CompanyProfile — our own company's letterhead details, printed on the
+	// CompanyProfile: our own company's letterhead details, printed on the
 	// Quote PDF (FR-CRM-042). Embedded so its columns and JSON keys sit flat
 	// on this row/response (company_name, company_tax_id, …).
 	CompanyProfile `gorm:"embedded"`
@@ -120,7 +120,7 @@ const (
 )
 
 // DefaultAppSettings is the seed row inserted on first run if app_settings is
-// empty — mirrors DefaultPipelineStages/DefaultLeadSourceOptions.
+// empty: mirrors DefaultPipelineStages/DefaultLeadSourceOptions.
 var DefaultAppSettings = AppSettings{
 	ID:                             1,
 	QuarterlySalesTarget:           3000000,

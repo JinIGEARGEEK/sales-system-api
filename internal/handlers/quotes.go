@@ -17,7 +17,7 @@ import (
 )
 
 // dealForSubResource loads the parent Deal for a quote/id param and enforces the same
-// CanWrite ownership check DealHandler applies directly to the deal itself —
+// CanWrite ownership check DealHandler applies directly to the deal itself:
 // otherwise a rep blocked from editing a colleague's deal could still edit its quotes.
 func dealForSubResource(c *fiber.Ctx, db *gorm.DB, dealIDParam string) (*models.Deal, error) {
 	var deal models.Deal
@@ -141,8 +141,8 @@ func (h *QuoteHandler) quotesWithLiveDeal() *gorm.DB {
 }
 
 // withEffectiveStatuses overrides each Quote's Status field with its
-// EffectiveStatus() before serialization — so a Sent quote past its
-// ValidityDate reports "expired" to callers — without mutating anything in
+// EffectiveStatus() before serialization, so a Sent quote past its
+// ValidityDate reports "expired" to callers, without mutating anything in
 // the database. Operates on a copy of the slice/values so the caller's
 // original in-memory quotes (e.g. ones about to be reused) are unaffected.
 func withEffectiveStatuses(quotes []models.Quote) []models.Quote {
@@ -166,7 +166,7 @@ type quoteForm struct {
 	ScopeOfWork  string             `json:"scope_of_work"`
 	ValidityDate *string            `json:"validity_date"`
 	Status       models.QuoteStatus `json:"status"`
-	// The rest are all optional/additive (quotation-builder rebuild) — a
+	// The rest are all optional/additive (quotation-builder rebuild): a
 	// caller that omits them entirely (any pre-existing client) behaves
 	// exactly as before: zero-value CreditDays/WhtRate/DiscountTotal, empty
 	// PriceType (defaulted below), VatEnabled/WhtEnabled left at whatever
@@ -185,7 +185,7 @@ type quoteForm struct {
 }
 
 // validateQuoteForm runs the checks shared by Create and Update: status enum,
-// price_type enum (only when explicitly provided — both are optional-on-PUT
+// price_type enum (only when explicitly provided, both are optional-on-PUT
 // the same way settingsForm's lead_scoring_mql_threshold is, see settings.go),
 // non-negative CreditDays/DiscountTotal, WhtRate 0–100 (the spec names no
 // fixed list of Thai WHT rates, so any percentage is accepted), then the
@@ -222,7 +222,7 @@ func validateQuoteForm(c *fiber.Ctx, form quoteForm) bool {
 }
 
 // snapshotQuoteItems fills Description/Price from the referenced Product for
-// any line item that carries a ProductID — a one-time snapshot taken at
+// any line item that carries a ProductID: a one-time snapshot taken at
 // save time, not a live reference. Later edits to the Product's price/name
 // never retroactively change a quote that already saved a snapshot. The
 // ProductID itself is kept on the item for traceability/reporting. Items
@@ -366,7 +366,7 @@ func createQuoteNumbered(tx *gorm.DB, quote *models.Quote, now time.Time) error 
 
 // Upload godoc
 // @Summary Upload a PDF quote (Admin/Sales Rep/Sales Manager)
-// @Description Uploads a PDF quote in place of line items — sets file_name/file_url/file_size/uploaded_at. If the PDF looks like a FlowAccount quotation export, best-effort extraction also pre-fills items/scope_of_work/reference_number/issue_date/vat/wht/notes (see extraction_status/extraction_warnings on the response); extraction is never fatal — a PDF that isn't a FlowAccount export still uploads with extraction_status "failed". Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §7.4.
+// @Description Uploads a PDF quote in place of line items: sets file_name/file_url/file_size/uploaded_at. If the PDF looks like a FlowAccount quotation export, best-effort extraction also pre-fills items/scope_of_work/reference_number/issue_date/vat/wht/notes (see extraction_status/extraction_warnings on the response); extraction is never fatal: a PDF that isn't a FlowAccount export still uploads with extraction_status "failed". Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §7.4.
 // @Tags quotes
 // @Security BearerAuth
 // @Accept multipart/form-data
@@ -391,7 +391,7 @@ func (h *QuoteHandler) Upload(c *fiber.Ctx) error {
 	}
 
 	// Read the file into memory for extraction before SaveUpload consumes
-	// it — best-effort: any failure here (can't open, can't read) just
+	// it: best-effort: any failure here (can't open, can't read) just
 	// means extraction is skipped, not that the upload itself fails.
 	var extraction *utils.FlowAccountExtraction
 	if f, openErr := fh.Open(); openErr == nil {
@@ -457,7 +457,7 @@ func (h *QuoteHandler) Upload(c *fiber.Ctx) error {
 
 // Update godoc
 // @Summary Update a quote
-// @Description Updates status/items and every other Quote field (number excepted — immutable after Create). Status moves follow models.CanTransitionQuoteStatus (draft→sent/accepted/rejected, sent→draft/accepted/rejected, accepted→rejected; an expired Sent quote can't be accepted), else 409. An Accepted/Rejected quote is read-only: changing any other field is a 409 (resending stored values is not). One Accepted quote per Deal (409 naming the existing one). Accepting a quote with priced items sets the Deal's value to its pre-VAT taxable amount (rounded to satang) and the Deal's value_quote_id to it (deal audit value_synced); moving that quote to rejected clears value_quote_id, keeping the value (value_unsynced). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §7.4.
+// @Description Updates status/items and every other Quote field (number excepted: immutable after Create). Status moves follow models.CanTransitionQuoteStatus (draft→sent/accepted/rejected, sent→draft/accepted/rejected, accepted→rejected; an expired Sent quote can't be accepted), else 409. An Accepted/Rejected quote is read-only: changing any other field is a 409 (resending stored values is not). One Accepted quote per Deal (409 naming the existing one). Accepting a quote with priced items sets the Deal's value to its pre-VAT taxable amount (rounded to satang) and the Deal's value_quote_id to it (deal audit value_synced); moving that quote to rejected clears value_quote_id, keeping the value (value_unsynced). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §7.4.
 // @Tags quotes
 // @Security BearerAuth
 // @Accept json
@@ -516,12 +516,12 @@ func (h *QuoteHandler) Update(c *fiber.Ctx) error {
 	if form.Items != nil {
 		quote.Items = models.JSONItems(snapshotQuoteItems(h.DB, form.Items))
 	}
-	// Unconditional, unlike Items/ValidityDate/Status above — a plain string
+	// Unconditional, unlike Items/ValidityDate/Status above: a plain string
 	// field can't distinguish "omitted" from "explicitly cleared to empty" via
 	// BodyParser alone, and the frontend always sends the current value either
 	// way (same as Task.Update's Title/Description), so there's no partial-PUT
 	// case this would break. Same reasoning applies to ReferenceNumber/
-	// IssueDate/Notes/InternalNotes below — pointers, but the frontend always
+	// IssueDate/Notes/InternalNotes below: pointers, but the frontend always
 	// resends them, so unconditional assignment (not "only if non-nil") is
 	// correct: it lets a rep explicitly clear one back to empty.
 	quote.ScopeOfWork = form.ScopeOfWork
@@ -629,7 +629,7 @@ func (h *QuoteHandler) Duplicate(c *fiber.Ctx) error {
 	// root (src itself when src is an original), revision_no the chain's
 	// highest + 1. Locking the root row serializes concurrent duplicates of
 	// one chain so they can't take the same number. The original is left
-	// as it is — rejecting it is the caller's call.
+	// as it is: rejecting it is the caller's call.
 	root := src.ID
 	if src.RevisionOfID != nil {
 		root = *src.RevisionOfID

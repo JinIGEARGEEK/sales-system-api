@@ -47,7 +47,7 @@ type leadSourceConversion struct {
 }
 
 // sourceConversionRow is the raw shape shared by every "group by source,
-// count a success condition" report — currently Lead (success = Qualified)
+// count a success condition" report: currently Lead (success = Qualified)
 // and Prospect (success = Converted), one funnel stage apart.
 type sourceConversionRow struct {
 	Source     string
@@ -93,7 +93,7 @@ func conversionRate(total, successful int64) float64 {
 	return float64(successful) / float64(total) * 100
 }
 
-// fetchLeadSourceConversion — shared by LeadSourceConversion (JSON) and
+// fetchLeadSourceConversion: shared by LeadSourceConversion (JSON) and
 // LeadSourceConversionExport (CSV). FR-CRM-054, FR-CRM-055 (rep filter).
 func (h *ReportHandler) fetchLeadSourceConversion(c *fiber.Ctx) ([]leadSourceConversion, error) {
 	rows, err := fetchSourceConversion(h.DB, c, &models.Lead{}, "status = 'Qualified'")
@@ -141,15 +141,15 @@ type topReferrerRow struct {
 	WonRevenue    float64 `json:"won_revenue"`
 }
 
-// fetchTopReferrers — shared by TopReferrers (JSON) and its CSV export.
-// FR-CRM-121. Groups Leads by their (referred_by_type, referred_by_id) pair
-// — a referrer is polymorphic (an existing Company or Contact, FR-CRM-119),
+// fetchTopReferrers: shared by TopReferrers (JSON) and its CSV export.
+// FR-CRM-121. Groups Leads by their (referred_by_type, referred_by_id) pair:
+// a referrer is polymorphic (an existing Company or Contact, FR-CRM-119),
 // so this double-LEFT-JOINs both target tables keyed by referred_by_type
 // rather than one join, since no single FK column points at "whichever
 // table type says." deals.lead_id (set at conversion, leads.go) gives the
 // Lead -> Deal edge; won-ness/revenue then reads deals.status/value directly,
 // same DealStatusWon check every other Won-based report uses. Sorted by
-// leads_referred DESC — the referrer sending the most volume leads. A raw
+// leads_referred DESC: the referrer sending the most volume leads. A raw
 // Table() query gets no soft-delete scoping, so every table checks its own
 // deleted_at: trashed Leads aren't counted, and a trashed Deal/referrer is
 // treated as absent (its revenue drops out, its name goes NULL).
@@ -211,11 +211,11 @@ type prospectSourceConversion struct {
 	ConversionRate float64 `json:"conversion_rate"`
 }
 
-// fetchProspectSourceConversion — Marketing's own funnel-conversion report,
+// fetchProspectSourceConversion: Marketing's own funnel-conversion report,
 // mirroring fetchLeadSourceConversion exactly one funnel stage earlier.
 // "Converted" here means Prospect.Status == 'Converted' (set only by
 // POST /prospects/:id/convert), the same terminal-success signal
-// Prospect.ConvertedLeadID being non-null would give — using Status keeps
+// Prospect.ConvertedLeadID being non-null would give, using Status keeps
 // this an exact structural mirror of the Lead report's `status = 'Qualified'`
 // filter rather than switching to a null-check for no real reason.
 func (h *ReportHandler) fetchProspectSourceConversion(c *fiber.Ctx) ([]prospectSourceConversion, error) {
@@ -235,7 +235,7 @@ func (h *ReportHandler) fetchProspectSourceConversion(c *fiber.Ctx) ([]prospectS
 
 // ProspectSourceConversion godoc
 // @Summary Prospect source conversion report (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Total vs. Converted Prospect counts and conversion rate, grouped by prospect source — Marketing's own funnel report, one stage earlier than the Lead source conversion report. Open to Admin, Marketing, Sales Manager, and Sales Rep (a wider role set than the rest of the reports group, which is Admin/Sales Manager only).
+// @Description Total vs. Converted Prospect counts and conversion rate, grouped by prospect source: Marketing's own funnel report, one stage earlier than the Lead source conversion report. Open to Admin, Marketing, Sales Manager, and Sales Rep (a wider role set than the rest of the reports group, which is Admin/Sales Manager only).
 // @Tags reports
 // @Security BearerAuth
 // @Produce json
@@ -262,7 +262,7 @@ type customerByProductStatus struct {
 	StartDate   string                       `json:"start_date"`
 }
 
-// fetchCustomersByProductStatus — shared by CustomersByProductStatus (JSON)
+// fetchCustomersByProductStatus: shared by CustomersByProductStatus (JSON)
 // and its CSV export. FR-CRM-056, FR-CRM-055 (company-tag filter). Sorted by
 // start_date DESC so the most recently adopted/onboarded rows surface first.
 // A trashed Company's rows are left out (Model() scopes customer_products'
@@ -283,7 +283,7 @@ func (h *ReportHandler) fetchCustomersByProductStatus(c *fiber.Ctx) ([]customerB
 	}
 
 	// Initialized non-nil (not `var rows []T`) so zero matching rows marshals
-	// to `[]` in the JSON response, not `null` — GORM's Scan never touches
+	// to `[]` in the JSON response, not `null`: GORM's Scan never touches
 	// the destination reflect value at all when no rows match, so a nil
 	// starting slice stays nil straight through to json.Marshal, and the
 	// frontend's `.map()`/`.length` on the response blows up on a null body.
@@ -318,15 +318,15 @@ type winLossReasonRow struct {
 	Value  float64 `json:"value"`
 }
 
-// fetchWinLossReasons — shared by WinLossReasons (JSON) and its CSV export.
+// fetchWinLossReasons: shared by WinLossReasons (JSON) and its CSV export.
 // FR-CRM-093. Every closed Deal (won or lost), grouped by "won" or its
-// lost_reason code (models.LostReason) — answers "why are we losing deals,"
+// lost_reason code (models.LostReason): answers "why are we losing deals,"
 // not just the win-rate number the dashboard already shows. A lost Deal
 // missing lost_reason (shouldn't happen given FR-CRM-024's required-on-Lost
 // validation, but tolerated defensively) falls into "other" rather than
 // being silently dropped. company_tag filters via an explicit JOIN (only
 // added when the param is present, since it's the one filter here that isn't
-// already a plain column on deals) — every deal.* reference stays qualified
+// already a plain column on deals); every deal.* reference stays qualified
 // so adding that join never makes a column ambiguous. Sorted by count DESC
 // so the biggest-volume reason (often "won") leads, with the largest lost
 // reasons right behind it.
@@ -340,7 +340,7 @@ func (h *ReportHandler) fetchWinLossReasons(c *fiber.Ctx) ([]winLossReasonRow, e
 		query = query.Where("deals.assigned_to = ?", v)
 	}
 	// Closed in the window: won ones by won_at, lost ones by when they
-	// entered the Lost lane — same reading as the dashboard's win rate
+	// entered the Lost lane, same reading as the dashboard's win rate
 	// (dealWindows), not when the Deal was created.
 	windows := newDealWindows(window, "")
 	query = anyOf(windows.won, windows.lost).apply(query)
@@ -349,7 +349,7 @@ func (h *ReportHandler) fetchWinLossReasons(c *fiber.Ctx) ([]winLossReasonRow, e
 			Where("companies.tags && ARRAY[?]::text[]", v)
 	}
 
-	// Non-nil starting slice — see the comment on fetchCustomersByProductStatus's
+	// Non-nil starting slice; see the comment on fetchCustomersByProductStatus's
 	// identical `rows := []T{}` above for why this matters.
 	rows := []winLossReasonRow{}
 	err = query.
@@ -394,9 +394,9 @@ type stalledDealRow struct {
 	DaysStalled    int       `json:"days_stalled"`
 }
 
-// fetchStalledDeals — shared by StalledDeals (JSON) and its CSV export.
+// fetchStalledDeals: shared by StalledDeals (JSON) and its CSV export.
 // FR-CRM-094. Open Deals with no logged Activity (or, if none ever logged,
-// since creation) for at least min_days (default 14) — surfaces deals
+// since creation) for at least min_days (default 14): surfaces deals
 // quietly going cold in the pipeline rather than actively Lost.
 // last_activity_at is COALESCE(MAX(activities.created_at), deals.created_at)
 // via a LEFT JOIN, using the same (related_type, related_id) composite index
@@ -404,7 +404,7 @@ type stalledDealRow struct {
 // min_days filtering happens in Go after the query rather than a SQL HAVING,
 // since it's a simple post-filter over an already-small result set (open
 // deals only) and keeps the cutoff-vs-now comparison in one place with the
-// days_stalled calculation below it — sorting by DaysStalled DESC piggybacks
+// days_stalled calculation below it: sorting by DaysStalled DESC piggybacks
 // on that same pass so the deal that's been cold longest (the most urgent
 // one) always leads.
 func (h *ReportHandler) fetchStalledDeals(c *fiber.Ctx) ([]stalledDealRow, error) {
@@ -475,7 +475,7 @@ type outstandingBalanceRow struct {
 	CompanyName string  `json:"company_name"`
 	DealValue   float64 `json:"deal_value"`
 	// ReceivableAmount is what the customer owes in total: the Deal's most
-	// recent Accepted Quote's taxable amount + VAT (before WHT — see
+	// recent Accepted Quote's taxable amount + VAT (before WHT; see
 	// utils.QuoteTotals.ReceivableAmount) when it has one, else DealValue.
 	// ReceivableSource says which ("quote" | "deal_value").
 	ReceivableAmount float64 `json:"receivable_amount"`
@@ -486,7 +486,7 @@ type outstandingBalanceRow struct {
 	WhtAmount  float64 `json:"wht_amount"`
 	// OutstandingAmount = ReceivableAmount − (PaidAmount + WhtAmount).
 	OutstandingAmount float64 `json:"outstanding_amount"`
-	// Aging — "overdue"/"upcoming" when the Deal has a PaymentInstallment
+	// Aging: "overdue"/"upcoming" when the Deal has a PaymentInstallment
 	// schedule defined, "none" otherwise (kept for existing clients; the
 	// fields below are the finer-grained version).
 	Aging string `json:"aging"`
@@ -509,7 +509,7 @@ const (
 	ReceivableSourceDealValue = "deal_value"
 )
 
-// fetchOutstandingBalance — shared by OutstandingBalance (JSON) and its CSV
+// fetchOutstandingBalance: shared by OutstandingBalance (JSON) and its CSV
 // export. FR-CRM-095. Won Deals that still have money owed: receivable
 // (latest Accepted Quote incl. VAT, else deals.value) minus settled (cash +
 // WHT). Deal value is typically entered pre-VAT, so measuring against it
@@ -538,7 +538,7 @@ func (h *ReportHandler) fetchOutstandingBalance(c *fiber.Ctx) ([]outstandingBala
 	if err := query.Scan(&candidates).Error; err != nil {
 		return nil, err
 	}
-	// Non-nil starting slice — see the comment on fetchCustomersByProductStatus's
+	// Non-nil starting slice; see the comment on fetchCustomersByProductStatus's
 	// identical `rows := []T{}` above for why this matters.
 	rows := []outstandingBalanceRow{}
 	if len(candidates) == 0 {
@@ -600,7 +600,7 @@ func quotePtr(q models.Quote, ok bool) *models.Quote {
 
 // computeOutstandingRow fills in one row's receivable/settled/aging fields
 // from the Deal's latest Accepted Quote (nil if none), Payments and
-// installment schedule. Pure — no DB — so the money math is unit-testable.
+// installment schedule. Pure (no DB) so the money math is unit-testable.
 func computeOutstandingRow(r *outstandingBalanceRow, acceptedQuote *models.Quote, payments []models.Payment, installments []models.PaymentInstallment, now time.Time) {
 	// Only a quote with priced line items says what the customer owes; an
 	// uploaded PDF whose extraction failed is Accepted with no items, and the
@@ -637,7 +637,7 @@ func computeOutstandingRow(r *outstandingBalanceRow, acceptedQuote *models.Quote
 
 // OutstandingBalance godoc
 // @Summary Outstanding balance report (Admin/Sales Manager only)
-// @Description Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source "quote"), else the Deal value ("deal_value") — including an Accepted uploaded PDF whose extraction found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.
+// @Description Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source "quote"), else the Deal value ("deal_value"), including an Accepted uploaded PDF whose extraction found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.
 // @Tags reports
 // @Security BearerAuth
 // @Produce json
@@ -663,13 +663,13 @@ type quoteExpiringSoonRow struct {
 	TotalValue   float64 `json:"total_value"`
 }
 
-// fetchQuotesExpiringSoon — shared by QuotesExpiringSoon (JSON) and its CSV
+// fetchQuotesExpiringSoon: shared by QuotesExpiringSoon (JSON) and its CSV
 // export. FR-CRM-096. Sent quotes (not yet Accepted/Rejected) whose
-// validity_date falls within the next within_days (default 7) — a
+// validity_date falls within the next within_days (default 7): a
 // forward-looking "needs a follow-up before it lapses" view, the mirror
 // image of Quote.EffectiveStatus's already-expired check. validity_date is
 // free-text (RFC3339 or a bare date, same dual-format tolerance as
-// EffectiveStatus), so it's parsed in Go rather than SQL — and assigned_to/
+// EffectiveStatus), so it's parsed in Go rather than SQL, and assigned_to/
 // company_tag filtering happens the same way, against the Deal/Company each
 // quote resolves to, since there's no single SQL query joining all three
 // tables here. Sorted by validity_date ascending so the soonest-to-expire
@@ -786,10 +786,10 @@ type contractStuckRow struct {
 	DaysInStatus int    `json:"days_in_status"`
 }
 
-// fetchContractsStuck — shared by ContractsStuck (JSON) and its CSV export.
+// fetchContractsStuck: shared by ContractsStuck (JSON) and its CSV export.
 // FR-CRM-097. Contracts sitting in Draft or Sent for at least min_days
 // (default 14) without being signed. Contract has no start/end date to
-// track true "expiration" by (only signed_date, set once actually signed) —
+// track true "expiration" by (only signed_date, set once actually signed);
 // this instead surfaces contracts stalling before signature, the
 // contract-side equivalent of StalledDeals above. Sorted by days_in_status
 // DESC so the longest-stalled contract leads.
@@ -871,11 +871,11 @@ type projectAtRiskRow struct {
 	DaysOverdue   int    `json:"days_overdue"`
 }
 
-// fetchProjectsAtRisk — shared by ProjectsAtRisk (JSON) and its CSV export.
+// fetchProjectsAtRisk: shared by ProjectsAtRisk (JSON) and its CSV export.
 // FR-CRM-098. Projects whose target_end_date has already passed but aren't
-// Completed or Cancelled — the delivery-side equivalent of StalledDeals, for
+// Completed or Cancelled: the delivery-side equivalent of StalledDeals, for
 // whoever owns customer-delivery visibility (§3.7, FR-CRM-071). No
-// assigned_to filter — Project has no owner/assignee field, only a Company
+// assigned_to filter: Project has no owner/assignee field, only a Company
 // FK. Sorted by days_overdue DESC so the most overdue project leads.
 func (h *ReportHandler) fetchProjectsAtRisk(c *fiber.Ctx) ([]projectAtRiskRow, error) {
 	query := h.DB.Table("projects").
@@ -963,13 +963,13 @@ type salesCycleBucketRow struct {
 	Count   int     `json:"count"`
 }
 
-// fetchSalesCycle — FR-CRM-099, extending FR-CRM-057's single running
+// fetchSalesCycle: FR-CRM-099, extending FR-CRM-057's single running
 // average with a breakdown by pipeline stage / Sales Rep / Lead source.
 // Time-in-stage is derived entirely from "deal" stage_changed audit log
-// entries (internal/handlers/deals.go's UpdateStage — the only place that
+// entries (internal/handlers/deals.go's UpdateStage: the only place that
 // writes them), walking each Deal's entries in order and measuring the gap
 // between consecutive transitions (and from Deal.CreatedAt to the first
-// transition). Only *completed* stage segments are counted — the Deal's
+// transition). Only *completed* stage segments are counted: the Deal's
 // current, still-open stage has no end timestamp yet, so including it would
 // bias the average toward whatever's sitting in pipeline right now.
 //
@@ -978,7 +978,7 @@ type salesCycleBucketRow struct {
 //
 // Takes the already-parsed window (not *fiber.Ctx) since Summary calls it
 // from a goroutine. Audit rows are narrowed to the matching Deals in SQL
-// (entity_id IN the Deal subquery) — the log grows with every stage move
+// (entity_id IN the Deal subquery): the log grows with every stage move
 // of every Deal ever, and loading all of it to filter in Go only got slower.
 func (h *ReportHandler) fetchSalesCycle(assignedTo string, window utils.DateRange) (fiber.Map, error) {
 	dealQuery := h.DB.Model(&models.Deal{})

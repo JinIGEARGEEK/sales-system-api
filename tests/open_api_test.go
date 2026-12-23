@@ -13,7 +13,7 @@ import (
 )
 
 // createAPIKey drives POST /admin/api-keys as an Admin and returns the raw
-// key string (only ever returned once, at creation — see APIKeyHandler.Create).
+// key string (only ever returned once, at creation; see APIKeyHandler.Create).
 func createAPIKey(t *testing.T, app *fiber.App, adminID uint, ownerUserID uint) string {
 	t.Helper()
 	req := testutil.AuthRequest(t, http.MethodPost, "/api/v1/admin/api-keys",
@@ -165,7 +165,7 @@ func TestOpenAPI_StatusFilterCaseInsensitive(t *testing.T) {
 	resp := doJSON(t, app, req, &created)
 	require.Equal(t, fiber.StatusCreated, resp.StatusCode)
 	// normalizeActiveArchivedStatus lowercases on write, so the stored value
-	// is already canonical — but the filter itself must also be
+	// is already canonical, but the filter itself must also be
 	// case-insensitive for any row that predates/bypasses that.
 	require.Equal(t, models.StatusActive, created.Data.Status)
 
@@ -178,7 +178,7 @@ func TestOpenAPI_StatusFilterCaseInsensitive(t *testing.T) {
 	require.NotEmpty(t, list.Data)
 }
 
-// TestOpenAPI_IndustryFilterCaseInsensitive guards the industry filter fix —
+// TestOpenAPI_IndustryFilterCaseInsensitive guards the industry filter fix:
 // industry is free text that registers whatever casing it's typed with, so
 // ?industry= must still match a differently-cased stored value.
 func TestOpenAPI_IndustryFilterCaseInsensitive(t *testing.T) {
@@ -228,7 +228,7 @@ func TestOpenAPI_TagNormalizedAndFilterCaseInsensitive(t *testing.T) {
 }
 
 // TestOpenAPI_UpdateRequiresName guards the fix for Update silently saving a
-// blank name — Create has always rejected this, Update didn't.
+// blank name: Create has always rejected this, Update didn't.
 func TestOpenAPI_UpdateRequiresName(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -307,7 +307,7 @@ func TestOpenAPI_OptionsEndpoint(t *testing.T) {
 	apiKey := createAPIKey(t, app, admin.ID, admin.ID)
 
 	// testutil.App only migrates the schema, it doesn't run the server's
-	// startup seeding (cmd/api/main.go) — seed one active option per table
+	// startup seeding (cmd/api/main.go): seed one active option per table
 	// directly so this test doesn't depend on that separate seed step.
 	require.NoError(t, db.Create(&models.IndustryOption{Name: "Technology", IsActive: true}).Error)
 	require.NoError(t, db.Create(&models.CompanySizeOption{Name: "1-10", IsActive: true}).Error)
@@ -349,7 +349,7 @@ func TestOpenAPI_IdempotencyKeyReplaysResponse(t *testing.T) {
 	resp1 := doJSON(t, app, req1, &first)
 	require.Equal(t, fiber.StatusCreated, resp1.StatusCode)
 
-	// Same key, same body — must replay the exact same Company, not create
+	// Same key, same body: must replay the exact same Company, not create
 	// a second one.
 	req2 := openRequest(t, http.MethodPost, "/api/v1/open/companies", body, apiKey)
 	req2.Header.Set("Idempotency-Key", "retry-1")
@@ -364,7 +364,7 @@ func TestOpenAPI_IdempotencyKeyReplaysResponse(t *testing.T) {
 	db.Model(&models.Company{}).Where("name = ?", "Idempotent Co").Count(&count)
 	require.Equal(t, int64(1), count)
 
-	// Same key, different body — must 409, not silently apply either request.
+	// Same key, different body: must 409, not silently apply either request.
 	req3 := openRequest(t, http.MethodPost, "/api/v1/open/companies", map[string]interface{}{
 		"name": "Different Co",
 	}, apiKey)
@@ -484,7 +484,7 @@ func TestOpenAPI_ProjectCreateRequiresCompanyAndName(t *testing.T) {
 }
 
 // TestOpenAPI_ProductCreateGetUpdateList guards the Open API's Product
-// endpoints — List/Create/Update reuse the exact same top-level
+// endpoints: List/Create/Update reuse the exact same top-level
 // ProductHandler methods the staff-facing /products routes use.
 func TestOpenAPI_ProductCreateGetUpdateList(t *testing.T) {
 	app, db := testutil.App(t)
@@ -599,7 +599,7 @@ func TestOpenAPI_LeadCreateGetUpdateList(t *testing.T) {
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	apiKey := createAPIKey(t, app, admin.ID, admin.ID)
 	// "Referral" is one of DefaultLeadSourceOptions, seeded once per test
-	// binary (testutil.seedPipelineConfig) — creating it again here would
+	// binary (testutil.seedPipelineConfig): creating it again here would
 	// collide with that seed's uniqueIndex on name.
 
 	createReq := openRequest(t, http.MethodPost, "/api/v1/open/leads", map[string]interface{}{
@@ -633,11 +633,11 @@ func TestOpenAPI_LeadCreateGetUpdateList(t *testing.T) {
 }
 
 // TestOpenAPI_PatchWritesAreLogged guards the fix for a gap where
-// LogOpenAPIWrites only recognized POST/PUT — Project/Product's Open API
+// LogOpenAPIWrites only recognized POST/PUT: Project/Product's Open API
 // Update uses PATCH (§8/§9's own semantics, not a full-replace PUT like
 // Company/Contact), and that method fell straight through the old
 // allowlist, leaving PATCH writes to /open/projects and /open/products
-// completely absent from OpenAPIRequestLog/GET /admin/api-keys/:id/logs —
+// completely absent from OpenAPIRequestLog/GET /admin/api-keys/:id/logs:
 // exactly the audit trail this logging exists for. The write happens in a
 // goroutine (utils.SafeGo) after the response is already on the wire, so
 // this polls briefly rather than asserting immediately after the request.
@@ -671,18 +671,18 @@ func TestOpenAPI_PatchWritesAreLogged(t *testing.T) {
 
 // TestOpenAPI_ProspectLeadListGetNotScopedByOwnership guards an explicit
 // invariant (documented in docs/OPEN_API_GUIDE.md §1): CanWrite's ownership
-// restriction applies to Prospect/Lead create/update only — a key acting as
+// restriction applies to Prospect/Lead create/update only: a key acting as
 // a Sales Rep can still list and get every Prospect/Lead in the system
 // through /open/prospects and /open/leads, including ones assigned to a
 // different rep, the same "reads aren't ownership-filtered" behavior the
-// staff app's own List/Get already have. This is intentional, not a gap —
+// staff app's own List/Get already have. This is intentional, not a gap:
 // pinned down here so a future change can't silently narrow (or someone
 // can't mistake the lack of narrowing for a bug) without a test noticing.
 func TestOpenAPI_ProspectLeadListGetNotScopedByOwnership(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
-	// The key acts as `rep` (a plain Sales Rep) — CanWrite would restrict
+	// The key acts as `rep` (a plain Sales Rep): CanWrite would restrict
 	// this identity's create/update to its own records, but List/Get should
 	// still return everything.
 	apiKey := createAPIKey(t, app, admin.ID, rep.ID)
@@ -731,7 +731,7 @@ func TestOpenAPI_ProspectLeadListGetNotScopedByOwnership(t *testing.T) {
 // TestOpenAPI_DealPaymentInstallmentsList guards the read-only
 // /open/deals/:dealId/payment-installments route: it returns the same
 // waterfall-derived statuses as the staff route, and keeps that route's
-// access rules — Production keys are role-gated out, and a key acting as a
+// access rules: Production keys are role-gated out, and a key acting as a
 // non-manager (Sales Rep or Marketing) only sees schedules on its own (or
 // unassigned) Deals.
 func TestOpenAPI_DealPaymentInstallmentsList(t *testing.T) {
@@ -838,7 +838,7 @@ func TestOpenAPI_CompanyTaxIDBranchCodeFilter(t *testing.T) {
 }
 
 // TestOpenAPI_CompanyBranchPostalCodes guards branch_code/postal_code on
-// Create/Get/Update: five digits only, trimmed, blank stored as null — and,
+// Create/Get/Update: five digits only, trimmed, blank stored as null, and,
 // unlike the rest of the full-replace PUT, kept when a body omits them, so a
 // client that predates these fields can't wipe them.
 func TestOpenAPI_CompanyBranchPostalCodes(t *testing.T) {

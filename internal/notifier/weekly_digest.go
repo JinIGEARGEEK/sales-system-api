@@ -1,4 +1,4 @@
-// weekly_digest.go — schedules the weekly Overview Pipeline email (package
+// weekly_digest.go: schedules the weekly Overview Pipeline email (package
 // digest does the work). Own goroutine, same isolation reasoning as
 // forecast_snapshots.go: a failure here can't stall the other jobs.
 package notifier

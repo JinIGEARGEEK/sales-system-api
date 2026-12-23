@@ -7,11 +7,11 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// LeadSourceHandler — Admin CRUD for the configurable lead/deal source list
+// LeadSourceHandler: Admin CRUD for the configurable lead/deal source list
 // (replaces the previously hardcoded LeadSource enum shared by Lead.source
 // and Deal.channel). Mirrors TagHandler's shape: List/Create/Update/Delete,
 // Delete being a soft "is_active: false" flip rather than a hard row delete.
-// CRUD logic itself is OptionHandler (option_crud.go) — this just supplies
+// CRUD logic itself is OptionHandler (option_crud.go); this just supplies
 // the model type, messages, and Swagger docs.
 type LeadSourceHandler struct {
 	inner *OptionHandler[models.LeadSourceOption, *models.LeadSourceOption]

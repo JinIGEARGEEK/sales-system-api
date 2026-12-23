@@ -19,14 +19,14 @@ func NewAuditLogHandler(db *gorm.DB) *AuditLogHandler {
 
 // List godoc
 // @Summary List audit log entries (Admin/Sales Rep/Sales Manager)
-// @Description Append-only audit log, read-only (NFR-007) — no write handlers exist for this resource at all. Non-Admin callers are hard-restricted server-side (not just route-gated) to a fixed slice of Deal history: entity_type=deal, ignoring any entity_type/actor_id they pass. Within that slice, allowed actions differ by role — Sales Rep sees stage_changed only; Sales Manager additionally sees reassigned/bulk_reassigned (the Deal detail page's "Owner History" card, FR-CRM-025/M-8). Admin has full reach across all entity types (settings, project, customer_product, deal, etc.) and may filter by entity_type/actor_id. entity_id/date_from/date_to apply to every role, so a non-Admin can still request a specific Deal's history or a date-bounded slice.
+// @Description Append-only audit log, read-only (NFR-007): no write handlers exist for this resource at all. Non-Admin callers are hard-restricted server-side (not just route-gated) to a fixed slice of Deal history: entity_type=deal, ignoring any entity_type/actor_id they pass. Within that slice, allowed actions differ by role: Sales Rep sees stage_changed only; Sales Manager additionally sees reassigned/bulk_reassigned (the Deal detail page's "Owner History" card, FR-CRM-025/M-8). Admin has full reach across all entity types (settings, project, customer_product, deal, etc.) and may filter by entity_type/actor_id. entity_id/date_from/date_to apply to every role, so a non-Admin can still request a specific Deal's history or a date-bounded slice.
 // @Tags audit-log
 // @Security BearerAuth
 // @Produce json
-// @Param entity_type query string false "Filter by entity type (Admin only — ignored for Sales Rep/Sales Manager, who are hard-restricted to entity_type=deal)"
-// @Param actor_id query string false "Filter by acting user ID (Admin only — ignored for Sales Rep/Sales Manager)"
-// @Param action query string false "Filter by action (e.g. stage_changed) — applies to all roles, narrowing within the role's visible slice"
-// @Param entity_id query string false "Filter by entity ID (e.g. a specific Deal ID) — applies to all roles"
+// @Param entity_type query string false "Filter by entity type (Admin only: ignored for Sales Rep/Sales Manager, who are hard-restricted to entity_type=deal)"
+// @Param actor_id query string false "Filter by acting user ID (Admin only: ignored for Sales Rep/Sales Manager)"
+// @Param action query string false "Filter by action (e.g. stage_changed): applies to all roles, narrowing within the role's visible slice"
+// @Param entity_id query string false "Filter by entity ID (e.g. a specific Deal ID): applies to all roles"
 // @Param date_from query string false "ISO date lower bound (YYYY-MM-DD, from server-local midnight), filters on created_at"
 // @Param date_to query string false "ISO date upper bound (YYYY-MM-DD, inclusive of that whole server-local day), filters on created_at"
 // @Param sort query string false "Sort field, prefix with - for descending (default -created_at)"

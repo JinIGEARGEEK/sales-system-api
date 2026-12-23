@@ -42,8 +42,8 @@ func lockRow(tx *gorm.DB, model interface{}, id uint, cols ...string) error {
 }
 
 // lockStatusUnchanged locks row id of table inside tx and fails with a
-// lifecycleConflict when its stored status is no longer want — what the
-// caller's lifecycle guard checked — so a concurrent status change can't be
+// lifecycleConflict when its stored status is no longer want: what the
+// caller's lifecycle guard checked, so a concurrent status change can't be
 // overwritten by a stale full-row Save. noun names the row in the message.
 func lockStatusUnchanged[S ~string](tx *gorm.DB, table string, id uint, want S, noun string) error {
 	var stored struct{ Status S }
@@ -177,7 +177,7 @@ func lockedQuoteChange(c *fiber.Ctx, q models.Quote, form quoteForm) string {
 	return ""
 }
 
-// sameQuoteItems compares submitted items with stored ones as sent — not
+// sameQuoteItems compares submitted items with stored ones as sent, not
 // re-snapshotted from the Product catalog, whose prices may have moved
 // since the quote was saved.
 func sameQuoteItems(a, b []models.QuoteItem) bool {
@@ -226,9 +226,9 @@ func quoteFieldErrors(form quoteForm) map[string][]string {
 }
 
 // validateQuoteDiscount checks discount_total doesn't exceed the subtotal
-// of the items the quote will be saved with — utils.ComputeQuoteTotals'
+// of the items the quote will be saved with: utils.ComputeQuoteTotals'
 // Subtotal, each line rounded to satang as printed, which doesn't depend on
-// price_type, VAT or WHT — so it can't push the taxable amount below zero.
+// price_type, VAT or WHT, so it can't push the taxable amount below zero.
 // Writes the 422 itself and returns false on failure.
 func validateQuoteDiscount(c *fiber.Ctx, items []models.QuoteItem, discountTotal float64) bool {
 	subtotal := utils.ComputeQuoteTotals(items, 0, models.QuotePriceTypeExclTax, false, false, 0).Subtotal

@@ -14,7 +14,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// CustomFieldHandler — Admin CRUD for custom field definitions on Deals,
+// CustomFieldHandler: Admin CRUD for custom field definitions on Deals,
 // Companies and Contacts (FR-CRM-081). Same shape as the other Admin config
 // lists: List is open to every authenticated role (forms and detail pages
 // render the definitions), writes are Admin only, and Delete deactivates.
@@ -121,7 +121,7 @@ func (f *customFieldForm) validate(typ models.CustomFieldType) map[string][]stri
 	}
 	f.Options = opts
 	// A required checkbox would mean "must be ticked", which isn't what
-	// required means on any other field — not offered.
+	// required means on any other field, not offered.
 	if typ == models.CustomFieldTypeCheckbox && f.Required {
 		fields["required"] = []string{"invalid"}
 	}

@@ -1,9 +1,9 @@
 // Package googleauth verifies the ID token "Sign in with Google" (Google
 // Identity Services) hands the browser, so POST /auth/google can trust the
 // email inside it. The token is a JWT signed with one of Google's rotating
-// RSA keys, published as a JWKS (CertsURL); it is checked locally — signature,
+// RSA keys, published as a JWKS (CertsURL); it is checked locally: signature,
 // issuer, audience (our OAuth client ID), expiry, a verified email and the
-// Workspace domain — with no call to Google per sign-in beyond refreshing
+// Workspace domain, with no call to Google per sign-in beyond refreshing
 // those keys.
 package googleauth
 
@@ -47,7 +47,7 @@ type Identity struct {
 // Verifier checks ID tokens for one OAuth client.
 type Verifier struct {
 	ClientID string
-	// HostedDomain, when set, is the only Google Workspace domain accepted —
+	// HostedDomain, when set, is the only Google Workspace domain accepted:
 	// checked on the token's `hd` claim (set by Google for Workspace accounts
 	// only, so a personal Gmail with a look-alike address can't pass).
 	HostedDomain string
@@ -118,7 +118,7 @@ func truthy(v any) bool {
 
 // keySet caches Google's public keys by key id, refreshing them when they
 // expire (the response's Cache-Control max-age) or when a token names a key
-// we don't have yet (Google rotated) — at most once a minute for the latter,
+// we don't have yet (Google rotated), at most once a minute for the latter,
 // so a flood of forged `kid`s can't turn into a flood of fetches.
 type keySet struct {
 	url  string

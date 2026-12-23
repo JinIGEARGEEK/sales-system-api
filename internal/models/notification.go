@@ -2,30 +2,30 @@ package models
 
 import "time"
 
-// NotificationKind — what an in-app Notification is about (api-system-spec.md §7.8).
+// NotificationKind: what an in-app Notification is about (api-system-spec.md §7.8).
 type NotificationKind string
 
 const (
-	// NotificationKindTaskDue — a pending Task the recipient is assigned to
+	// NotificationKindTaskDue: a pending Task the recipient is assigned to
 	// reached its due date (internal/notifier/task_reminders.go), or a
 	// workflow rule just created a Task for them, due today.
 	NotificationKindTaskDue NotificationKind = "task_due"
-	// NotificationKindTaskOverdue — the same Task is still pending a day
+	// NotificationKindTaskOverdue: the same Task is still pending a day
 	// after its due date (one reminder per due date, never repeated).
 	NotificationKindTaskOverdue NotificationKind = "task_overdue"
-	// NotificationKindMention — someone @mentioned the recipient in an
+	// NotificationKindMention: someone @mentioned the recipient in an
 	// Activity's notes (POST /activities with mentioned_user_ids).
 	NotificationKindMention NotificationKind = "mention"
-	// NotificationKindTeamCardAssigned — a Team Board card was assigned to
+	// NotificationKindTeamCardAssigned: a Team Board card was assigned to
 	// the recipient (create or reassign by someone else, or a recurring
 	// card created for them).
 	NotificationKindTeamCardAssigned NotificationKind = "team_card_assigned"
-	// NotificationKindTeamCardMention — someone @mentioned the recipient in
+	// NotificationKindTeamCardMention: someone @mentioned the recipient in
 	// a Team Board card comment.
 	NotificationKindTeamCardMention NotificationKind = "team_card_mention"
 )
 
-// Notification is one in-app alert for one user — the bell in the top bar.
+// Notification is one in-app alert for one user: the bell in the top bar.
 // Unlike NotificationLog (which records that a workflow rule fired for an
 // entity, with no recipient), each row here belongs to exactly one
 // recipient and carries its own read state.
@@ -43,15 +43,15 @@ type Notification struct {
 	Kind       NotificationKind `gorm:"type:varchar(32);not null" json:"kind"`
 	TaskID     *uint            `gorm:"index" json:"task_id"`
 	ActivityID *uint            `gorm:"index" json:"activity_id"`
-	// TeamCardID — the Team Board card the alert is about (team_card_*
+	// TeamCardID: the Team Board card the alert is about (team_card_*
 	// kinds); listed as related_type "team_card" / related_id.
 	TeamCardID *uint `gorm:"index" json:"team_card_id"`
-	// ActorID — who caused it: the mentioning user. Nil for task reminders.
+	// ActorID, who caused it: the mentioning user. Nil for task reminders.
 	ActorID *uint `json:"actor_id"`
-	// Title — the Task title or the Activity subject at the time of the
+	// Title: the Task title or the Activity subject at the time of the
 	// alert, so the list reads the way it did when it fired.
 	Title string `json:"title"`
-	// Body — the start of the Activity notes for a mention; "" otherwise.
+	// Body: the start of the Activity notes for a mention; "" otherwise.
 	Body      string     `json:"body"`
 	ReadAt    *time.Time `gorm:"index:idx_notifications_user_read,priority:2" json:"read_at"`
 	CreatedAt time.Time  `gorm:"index" json:"created_at"`

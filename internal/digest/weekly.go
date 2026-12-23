@@ -31,7 +31,7 @@ const (
 	digestListLimit = 10
 	// digestCardScan is how many cards per lane the digest reads to pick
 	// those lists from. Open lanes rank longest-waiting first, so a Deal that
-	// slipped back this week sits at the end of its lane — reading only the
+	// slipped back this week sits at the end of its lane: reading only the
 	// top digestListLimit would leave "Slipped back" empty on a busy lane.
 	digestCardScan = 500
 )

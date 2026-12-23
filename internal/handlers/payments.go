@@ -67,10 +67,10 @@ type paymentForm struct {
 	WhtCertificateReceived *bool                `json:"wht_certificate_received"`
 	DocumentNumber         *string              `json:"document_number"`
 	// InstallmentID is raw so Update can tell "absent" (keep) from null
-	// (unlink) from a number (link) — a plain *uint can't.
+	// (unlink) from a number (link): a plain *uint can't.
 	InstallmentID json.RawMessage `json:"installment_id" swaggertype:"integer"`
 	// AllowOverpayment lets this save take the Deal's settled total (cash +
-	// WHT) past its receivable; without it that's a 422. Not stored — the
+	// WHT) past its receivable; without it that's a 422. Not stored: the
 	// audit entry records that it was used.
 	AllowOverpayment bool `json:"allow_overpayment"`
 }
@@ -175,7 +175,7 @@ func paymentSnapshot(p models.Payment) models.JSONMap {
 // an old duplicate doesn't block editing anything else), and the Deal's
 // settled total (cash + WHT) mustn't pass its receivable
 // (dealReceivable) by more than utils.MoneyEpsilon unless allowOver
-// (422) — checked only when this save raises payment's own settled amount
+// (422): checked only when this save raises payment's own settled amount
 // above prevSettled. Returns overpaid (the allowance was used) and
 // utils.ErrHandled once a response has been written.
 func checkPaymentMoneyRules(c *fiber.Ctx, tx *gorm.DB, deal *models.Deal, payment *models.Payment,
@@ -234,7 +234,7 @@ func lockDeal(tx *gorm.DB, id uint) (*models.Deal, error) {
 
 // Create godoc
 // @Summary Record a payment (Admin/Sales Rep/Sales Manager)
-// @Description Records money received on a Deal. amount (cash received, net of WHT) must be > 0; method must be a valid PaymentMethod; paid_at defaults to now. Optional: wht_amount (>= 0, default 0 — withholding tax the customer deducted; counts as settled), wht_certificate_received (default false — the 50 ทวิ certificate), document_number (FlowAccount receipt/tax-invoice number, max 64 chars, blank = null), installment_id (a PaymentInstallment of the same Deal; that installment is settled first). paid_at may not be after today (server-local, 422). A Lost Deal takes no payments (422). A non-empty document_number already on another non-deleted Payment is 409. If the Deal's cash + WHT would then exceed its receivable (latest Accepted Quote's taxable amount + VAT when it has priced items, else the Deal value) by more than 0.005 it's a 422 on amount ("exceeds_receivable") unless allow_overpayment: true. Writes a payment created audit entry. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create. api-system-spec.md §7.5.
+// @Description Records money received on a Deal. amount (cash received, net of WHT) must be > 0; method must be a valid PaymentMethod; paid_at defaults to now. Optional: wht_amount (>= 0, default 0, withholding tax the customer deducted; counts as settled), wht_certificate_received (default false, the 50 ทวิ certificate), document_number (FlowAccount receipt/tax-invoice number, max 64 chars, blank = null), installment_id (a PaymentInstallment of the same Deal; that installment is settled first). paid_at may not be after today (server-local, 422). A Lost Deal takes no payments (422). A non-empty document_number already on another non-deleted Payment is 409. If the Deal's cash + WHT would then exceed its receivable (latest Accepted Quote's taxable amount + VAT when it has priced items, else the Deal value) by more than 0.005 it's a 422 on amount ("exceeds_receivable") unless allow_overpayment: true. Writes a payment created audit entry. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create. api-system-spec.md §7.5.
 // @Tags payments
 // @Security BearerAuth
 // @Accept json

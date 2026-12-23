@@ -7,10 +7,10 @@ import (
 )
 
 // fpdf draws text glyph by glyph with no OpenType shaping, so Thai marks
-// always land in the spot the font draws them by default — right for a
+// always land in the spot the font draws them by default: right for a
 // plain consonant + vowel or tone mark, wrong when marks stack. Sarabun
 // relies on its GPOS "mark"/"mkmk" anchors to lift a tone mark above an
-// upper vowel (ที่, เมื่อ, เพิ่ม — unshaped, the tone mark hides inside the
+// upper vowel (ที่, เมื่อ, เพิ่ม: unshaped, the tone mark hides inside the
 // vowel and the word reads ที, เมือ, เพิม), to pull upper marks left of the
 // tall stroke of ป ฝ ฟ, and to drop a lower vowel below the tail of ญ ฐ ฎ ฏ.
 // ThaiText applies those same offsets by hand: the text is drawn without
@@ -117,8 +117,8 @@ func positionThai(s, style string) (string, []placedMark) {
 
 // ThaiText draws s with its left end at x and baseline at y in the
 // current font (PDFFont in style), with stacked Thai marks placed properly.
-// The pieces are drawn in reading order — the text up to a moved mark, the
-// mark, then the rest — so copying or searching the PDF still yields the
+// The pieces are drawn in reading order: the text up to a moved mark, the
+// mark, then the rest, so copying or searching the PDF still yields the
 // original string (ที่, not ที with a stray ่ at the end of the line).
 func ThaiText(pdf *fpdf.Fpdf, x, y float64, s, style string) {
 	plain, marks := positionThai(s, style)

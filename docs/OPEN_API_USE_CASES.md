@@ -1,4 +1,4 @@
-# Open API — Use cases by system
+# Open API: Use cases by system
 
 How to connect the three systems this CRM feeds: the **expense system**, the **marketing system** and the **operations team's project management system**. For each one: what to set up, which endpoints and webhooks it uses, and the flows step by step.
 
@@ -25,7 +25,7 @@ The reference for every endpoint (fields, errors, limits) is [`OPEN_API_GUIDE.md
 
    | Owner role | Can | Can't |
    |---|---|---|
-   | Admin / Sales Manager | Everything the scopes allow, including all reports and every Deal's payment schedule | — |
+   | Admin / Sales Manager | Everything the scopes allow, including all reports and every Deal's payment schedule | - |
    | Sales Rep / Marketing | Read all records in scope; write Prospects/Leads/Tasks that are the owner's own or unassigned | Six of the seven reports; payment schedules of other people's Deals |
    | Production | Projects (status and production reference only), Products (read), Tasks, Activities | Companies, Contacts, Prospects, Leads, Deals |
 
@@ -54,7 +54,7 @@ The reference for every endpoint (fields, errors, limits) is [`OPEN_API_GUIDE.md
 
 The expense system keeps the expenses; the CRM supplies the revenue side (Deals, quotes, contracts, payments) so costs can be booked against a sale and compared with what it earns. The CRM stores no expense records.
 
-**Key:** preset `expense` — read-only Companies, Contacts, Projects, Products, Deals (with quotes and contracts), payments and schedules, users, reports; external refs.
+**Key:** preset `expense`; read-only Companies, Contacts, Projects, Products, Deals (with quotes and contracts), payments and schedules, users, reports; external refs.
 **Owner:** an Admin or Sales Manager account, so it can read every Deal's payment schedule and the outstanding-balance report.
 **Webhooks:** `deal.won`, `deal.updated`, `contract.updated`, `payment.created`, `payment.updated`, `payment.deleted`, `project.created`.
 
@@ -62,9 +62,9 @@ The expense system keeps the expenses; the CRM supplies the revenue side (Deals,
 
 *Trigger:* `deal.won` webhook.
 
-1. Read the Deal: `GET /open/deals/:id` — company, value, owner, business unit.
-2. Read what was sold: `GET /open/deals/:id/quotes` — the accepted quote's line items and totals are the budget.
-3. Read the contract term: `GET /open/deals/:id/contracts` — status and end date.
+1. Read the Deal: `GET /open/deals/:id`; company, value, owner, business unit.
+2. Read what was sold: `GET /open/deals/:id/quotes`; the accepted quote's line items and totals are the budget.
+3. Read the contract term: `GET /open/deals/:id/contracts`; status and end date.
 4. Create the cost centre / job in the expense system, then remember the link:
 
    ```
@@ -110,7 +110,7 @@ Page through both, refresh anything mapped, and save this run's start time.
 
 The marketing system captures and nurtures people as Potential Customers (Prospects) before they are sales-ready, then hands them to Sales and learns which channels produce revenue.
 
-**Key:** preset `marketing` — read/write Companies, Contacts, Prospects, Leads, Campaigns; read Products, users, reports; external refs.
+**Key:** preset `marketing`; read/write Companies, Contacts, Prospects, Leads, Campaigns; read Products, users, reports; external refs.
 **Owner:** a Marketing account. It can create Prospects and Leads and edit those assigned to it or unassigned. Use a Sales Manager account instead if the marketing system needs the Lead-source and source-performance reports (Marketing can only read Prospect-source conversion).
 **Webhooks:** `prospect.converted`, `lead.created`, `lead.updated`, `lead.converted`, `deal.won`, `deal.lost`, `campaign.created`.
 
@@ -187,7 +187,7 @@ The Lead is rescored at once. Read the result with `GET /open/leads/:id` (`score
 
 Operations delivers what Sales sold. It needs the scope, contract and payment plan of each won Deal, and Sales needs to see delivery progress back in the CRM.
 
-**Key:** preset `operations` — read Companies, Contacts, Products, Deals (with quotes and contracts), payment schedules, attachments; read/write Projects, Tasks, Activities, customer-product status; users, reports; external refs.
+**Key:** preset `operations`; read Companies, Contacts, Products, Deals (with quotes and contracts), payment schedules, attachments; read/write Projects, Tasks, Activities, customer-product status; users, reports; external refs.
 **Owner:** a Sales Manager account, so the key can read Deals, Companies and Contacts. A Production-owned key gets `403` on those and can only change a Project's status and production reference. Use one only if operations never needs Deal data.
 **Webhooks:** `deal.won`, `project.created`, `project.updated`, `contract.updated`, `task.created`, `task.updated`, `task.completed`.
 
@@ -195,11 +195,11 @@ Operations delivers what Sales sold. It needs the scope, contract and payment pl
 
 *Trigger:* `deal.won` (or `project.created` if Sales creates the Project).
 
-1. `GET /open/deals/:id` — customer, value, owner.
-2. `GET /open/deals/:id/quotes` — the accepted quote's line items are the scope of work.
-3. `GET /open/deals/:id/contracts` — signed status and term; `GET /open/attachments?related_type=deal&related_id=:id` for the signed document and specs.
-4. `GET /open/companies/:companyId` and `GET /open/contacts?company_id=:companyId` — site and people (the primary contact has `is_primary: true`).
-5. `GET /open/deals/:id/payment-installments` — payment milestones, to line delivery milestones up with billing.
+1. `GET /open/deals/:id`: customer, value, owner.
+2. `GET /open/deals/:id/quotes`: the accepted quote's line items are the scope of work.
+3. `GET /open/deals/:id/contracts`: signed status and term; `GET /open/attachments?related_type=deal&related_id=:id` for the signed document and specs.
+4. `GET /open/companies/:companyId` and `GET /open/contacts?company_id=:companyId`: site and people (the primary contact has `is_primary: true`).
+5. `GET /open/deals/:id/payment-installments`: payment milestones, to line delivery milestones up with billing.
 6. Find or create the CRM Project: `GET /open/projects?company_id=:companyId`, else
 
    ```
@@ -213,7 +213,7 @@ Operations delivers what Sales sold. It needs the scope, contract and payment pl
 ### 3.2 Report progress back to Sales
 
 - Status changes: `PATCH /open/projects/:id { "status": "In Progress" }` (`On Hold`, `Completed`, `Cancelled`). Sales sees it on the Project, and a `project.updated` webhook goes to anyone subscribed.
-- Notable events (site visit, go-live, issue): `POST /open/activities { "type": "note", "subject": "Go-live done", "related_type": "deal", "related_id": 19 }` — it shows on the Deal's timeline in the CRM.
+- Notable events (site visit, go-live, issue): `POST /open/activities { "type": "note", "subject": "Go-live done", "related_type": "deal", "related_id": 19 }`; it shows on the Deal's timeline in the CRM.
 - Per-product delivery or installation status: `GET /open/companies/:companyId/products`, then `PATCH /open/customer-products/:id { "status": "...", "end_date": "..." }`.
 
 ### 3.3 Share action items with Sales

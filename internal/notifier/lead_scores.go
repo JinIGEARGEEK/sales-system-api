@@ -1,4 +1,4 @@
-// lead_scores.go — keeps Lead scores current as days pass. Recency
+// lead_scores.go: keeps Lead scores current as days pass. Recency
 // (internal/scoring) decays with time since a Lead's last engagement, which
 // no write triggers, so one pass per local day rescores every open Lead.
 // The first pass runs at boot, which also backfills the 4-part score
@@ -17,7 +17,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/scoring"
 )
 
-// leadScoreInterval: hourly checks, one real pass per local day — a failed
+// leadScoreInterval: hourly checks, one real pass per local day; a failed
 // pass is retried within the hour. Rescoring is idempotent, so two replicas
 // both running the day's pass is harmless.
 const leadScoreInterval = time.Hour

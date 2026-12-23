@@ -16,8 +16,8 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// SettingsHandler — Admin-only read/update of the AppSettings singleton row
-// (FR-CRM-058: quarterly sales quota; FR-CRM-091: annual revenue goal —
+// SettingsHandler: Admin-only read/update of the AppSettings singleton row
+// (FR-CRM-058: quarterly sales quota; FR-CRM-091: annual revenue goal,
 // both previously hardcoded in dashboard.go).
 type SettingsHandler struct {
 	DB  *gorm.DB
@@ -125,14 +125,14 @@ func (f companyProfileForm) applyTo(c *fiber.Ctx, p *models.CompanyProfile) bool
 }
 
 // requireNonNegative validates one required *int64 form field, writing the
-// 422 response itself and returning false if it's missing or negative — the
+// 422 response itself and returning false if it's missing or negative: the
 // same two checks every field on settingsForm needs, factored out so adding
 // a third Admin-configurable figure later doesn't mean copy-pasting this
 // pair of checks again. Returns a bool rather than propagating
 // utils.ValidationError's own return value as an error: like the other
 // standalone (non-handler) validation helpers documented on utils.ErrHandled,
 // ValidationError's return is nil on the successful write of the 422 body
-// itself — forwarding that as "no error" would make an `if err != nil`
+// itself: forwarding that as "no error" would make an `if err != nil`
 // caller silently fall through past a failed validation.
 func requireNonNegative(c *fiber.Ctx, field string, value *int64) bool {
 	if value == nil {
@@ -148,7 +148,7 @@ func requireNonNegative(c *fiber.Ctx, field string, value *int64) bool {
 
 // Update godoc
 // @Summary Update app settings
-// @Description Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code — 5 digits, company_phone, company_email, company_website, quote_terms; "" clears one) are optional and left unchanged if omitted.
+// @Description Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code: 5 digits, company_phone, company_email, company_website, quote_terms; "" clears one) are optional and left unchanged if omitted.
 // @Tags admin/settings
 // @Security BearerAuth
 // @Accept json
@@ -206,7 +206,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	if form.LeadScoringMqlThreshold != nil {
 		settings.LeadScoringMqlThreshold = int(*form.LeadScoringMqlThreshold)
 	}
-	// Optional on PATCH for the same reason lead_scoring_mql_threshold is —
+	// Optional on PATCH for the same reason lead_scoring_mql_threshold is:
 	// added after quarterly_sales_target/annual_revenue_goal were already an
 	// established "both required" pair.
 	if form.RequireSignedContractBeforeWon != nil {
@@ -238,7 +238,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	// Both fields feed straight into GET /dashboard/summary's response
 	// (pipeline_coverage_ratio, annual_revenue_goal/annual_revenue_progress_ratio)
 	// but a settings PATCH never touches the deals table, so nothing else
-	// would ever invalidate that response cache for a real change here —
+	// would ever invalidate that response cache for a real change here,
 	// without this, the Admin who just changed the goal would see the old
 	// value on their own next dashboard load for up to the cache's TTL.
 	if changed {
@@ -261,7 +261,7 @@ type weeklyDigestPreview struct {
 	LastSentAt     *time.Time `json:"last_sent_at"`
 }
 
-// WeeklyDigestPreview — GET /admin/weekly-digest/preview (Admin). Renders
+// WeeklyDigestPreview: GET /admin/weekly-digest/preview (Admin). Renders
 // last week's digest without sending it, so an Admin can see exactly what
 // Admins/Sales Managers get each Monday.
 func (h *SettingsHandler) WeeklyDigestPreview(c *fiber.Ctx) error {
@@ -278,7 +278,7 @@ func (h *SettingsHandler) WeeklyDigestPreview(c *fiber.Ctx) error {
 	})
 }
 
-// SendWeeklyDigestTest — POST /admin/weekly-digest/test (Admin). Emails the
+// SendWeeklyDigestTest: POST /admin/weekly-digest/test (Admin). Emails the
 // current digest to the calling Admin only, so they can check it arrives and
 // reads well; doesn't touch the Monday schedule.
 func (h *SettingsHandler) SendWeeklyDigestTest(c *fiber.Ctx) error {

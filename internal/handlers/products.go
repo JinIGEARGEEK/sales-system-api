@@ -115,12 +115,12 @@ func (h *ProductHandler) Get(c *fiber.Ctx) error {
 	return utils.OK(c, product)
 }
 
-// Update — PATCH /products/:id (any authenticated role). Full edit of the
-// catalog entry's own fields — distinct from Deactivate, which only ever
+// Update: PATCH /products/:id (any authenticated role). Full edit of the
+// catalog entry's own fields: distinct from Deactivate, which only ever
 // flips is_active off and is left as the dedicated "remove from catalog" action.
 // Update godoc
 // @Summary Update a product (Admin only)
-// @Description Admin-only. Full edit of the catalog entry's own fields — distinct from Deactivate, which only ever flips is_active off and is left as the dedicated "remove from catalog" action.
+// @Description Admin-only. Full edit of the catalog entry's own fields: distinct from Deactivate, which only ever flips is_active off and is left as the dedicated "remove from catalog" action.
 // @Tags products
 // @Security BearerAuth
 // @Accept json
@@ -165,7 +165,7 @@ func (h *ProductHandler) Update(c *fiber.Ctx) error {
 
 // Deactivate godoc
 // @Summary Deactivate a product (Admin only)
-// @Description Admin-only. Sets is_active: false — the dedicated "remove from catalog" action, leaving existing Customer-Product references intact.
+// @Description Admin-only. Sets is_active: false; the dedicated "remove from catalog" action, leaving existing Customer-Product references intact.
 // @Tags products
 // @Security BearerAuth
 // @Produce json
@@ -194,7 +194,7 @@ type customerProductResponse struct {
 
 // ListForCompany godoc
 // @Summary List a Company's Customer-Products
-// @Description Lists a Company's Customer-Product records with the Product merged in — powers the Company profile's "Products in use" section. FR-CRM-066.
+// @Description Lists a Company's Customer-Product records with the Product merged in: powers the Company profile's "Products in use" section. FR-CRM-066.
 // @Tags products
 // @Security BearerAuth
 // @Produce json
@@ -242,7 +242,7 @@ type customerProductForm struct {
 // the key: null/"" clears it, a bad value is a 422 (written here; returns
 // false). Unlike renewal_date this column is a timestamp, and the frontend
 // sends the picked day's local midnight as a UTC instant (toISOString), so
-// an RFC 3339 value is stored as that instant — reading its UTC calendar
+// an RFC 3339 value is stored as that instant: reading its UTC calendar
 // day would move it a day earlier. A bare YYYY-MM-DD is server-local
 // midnight (parseTimeBound).
 func applyCustomerProductEndDate(c *fiber.Ctx, record *models.CustomerProduct, endDate *string, present bool) bool {
@@ -262,7 +262,7 @@ func applyCustomerProductEndDate(c *fiber.Ctx, record *models.CustomerProduct, e
 	return true
 }
 
-// applyRenewalFields validates and writes renewal_date/billing_cycle/price —
+// applyRenewalFields validates and writes renewal_date/billing_cycle/price:
 // shared by AddForCompany and UpdateCustomerProduct. present reports which
 // keys the body actually contained (Update merges; Create passes every key
 // as present). An explicit null or "" clears renewal_date/billing_cycle, and
@@ -298,7 +298,7 @@ func applyRenewalFields(c *fiber.Ctx, record *models.CustomerProduct, renewalDat
 
 // AddForCompany godoc
 // @Summary Add/link a Product to a Company
-// @Description Manually adds a Customer-Product record (a Product linked to a Company as a customer), or changes its status, independent of a Deal. FR-CRM-065. source_deal_id, if given, must reference a Deal belonging to this Company. start_date defaults to now when omitted; end_date is optional (RFC 3339 or YYYY-MM-DD, 422 if unparseable); status defaults to "Interested". Optional renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle (monthly|quarterly|half_yearly|yearly|one_time), price (>= 0) — renewal_date drives the customer_product_renewal notification rule.
+// @Description Manually adds a Customer-Product record (a Product linked to a Company as a customer), or changes its status, independent of a Deal. FR-CRM-065. source_deal_id, if given, must reference a Deal belonging to this Company. start_date defaults to now when omitted; end_date is optional (RFC 3339 or YYYY-MM-DD, 422 if unparseable); status defaults to "Interested". Optional renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle (monthly|quarterly|half_yearly|yearly|one_time), price (>= 0); renewal_date drives the customer_product_renewal notification rule.
 // @Tags products
 // @Security BearerAuth
 // @Accept json
@@ -326,7 +326,7 @@ func (h *ProductHandler) AddForCompany(c *fiber.Ctx) error {
 		return utils.ValidationError(c, "status is invalid", map[string][]string{"status": {"invalid"}})
 	}
 	// source_deal_id was previously trusted as-is with no check that it exists
-	// or belongs to this Company — a caller could link a new CustomerProduct
+	// or belongs to this Company: a caller could link a new CustomerProduct
 	// to any Deal ID in the system, including another Company's. The picker
 	// that sets this (AddCustomerProductModal.vue) only offers Deals already
 	// scoped to the current company client-side; enforce that server-side too.
@@ -382,7 +382,7 @@ type customerProductUpdateForm struct {
 
 // UpdateCustomerProduct godoc
 // @Summary Update a Customer-Product's status
-// @Description Updates a Customer-Product record — the Company/Product link created via AddForCompany (or auto-created when a Deal is won, FR-CRM-064). company_id/product_id are immutable after creation; status, end_date (e.g. when moving to Churned; RFC 3339 timestamp stored as that instant, or YYYY-MM-DD = server-local midnight; null clears; anything else is a 422) and the renewal fields (renewal_date, billing_cycle, price — partial merge: only keys present change, null clears) can change. Writes an audit-log entry when status changes (FR-CRM-082).
+// @Description Updates a Customer-Product record: the Company/Product link created via AddForCompany (or auto-created when a Deal is won, FR-CRM-064). company_id/product_id are immutable after creation; status, end_date (e.g. when moving to Churned; RFC 3339 timestamp stored as that instant, or YYYY-MM-DD = server-local midnight; null clears; anything else is a 422) and the renewal fields (renewal_date, billing_cycle, price, partial merge: only keys present change, null clears) can change. Writes an audit-log entry when status changes (FR-CRM-082).
 // @Tags products
 // @Security BearerAuth
 // @Accept json

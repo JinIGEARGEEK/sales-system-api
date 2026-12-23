@@ -13,14 +13,14 @@ import (
 // MaxBulkIDs caps how many ids a single bulk-operation request (BulkReassign/
 // BulkTag/BulkArchive/BulkMarkDone/...) may include in one call. BulkUpdate
 // runs the whole batch inside one transaction, three statements per id (load,
-// save/delete, audit-log write) — with no cap, a client posting a very large
+// save/delete, audit-log write), with no cap, a client posting a very large
 // id list would hold that transaction (and its row locks) open for a long
 // time, blocking other writers on the same rows. A caller with more ids to
 // update than this should split the operation across multiple requests.
 const MaxBulkIDs = 500
 
 // ValidateBulkIDCount writes the appropriate 422 and returns false if ids is
-// empty or exceeds MaxBulkIDs — the two checks every bulk-operation handler
+// empty or exceeds MaxBulkIDs: the two checks every bulk-operation handler
 // in this codebase performs before calling BulkUpdate. Callers should
 // `return nil` immediately when this returns false, same convention as every
 // other ValidationError-writing helper (e.g. validateExternalEmail).
@@ -46,7 +46,7 @@ var ErrBulkSkip = errors.New("bulk row skipped")
 // row (and the same tx, so DB ops stay atomic) to apply, then writes one
 // audit-log entry per row from apply's before/after. This is the shared
 // "loop over ids, mutate, save, audit" shape behind Deal/Lead's
-// BulkReassign/BulkTag/BulkArchive — they differ only in what apply does to
+// BulkReassign/BulkTag/BulkArchive; they differ only in what apply does to
 // each row.
 func BulkUpdate[T any](db *gorm.DB, ids []uint, entityType, action string, actorID uint,
 	apply func(tx *gorm.DB, item *T) (before, after models.JSONMap, err error)) error {
@@ -72,7 +72,7 @@ func BulkUpdate[T any](db *gorm.DB, ids []uint, entityType, action string, actor
 	})
 }
 
-// DedupeUints drops repeated ids, preserving first-seen order — a caller
+// DedupeUints drops repeated ids, preserving first-seen order: a caller
 // accidentally passing a duplicate id (e.g. "ids": [5, 5]) would otherwise
 // have BulkUpdate load/apply/audit-log that row twice inside the same
 // transaction, silently double-writing it and leaving two audit-log entries

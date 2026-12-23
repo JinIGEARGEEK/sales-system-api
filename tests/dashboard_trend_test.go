@@ -13,7 +13,7 @@ import (
 )
 
 // TestDashboardSummary_RevenueTrendBucketsByMonth guards revenueTrend's
-// rewrite from 6 sequential per-month queries into a single grouped query —
+// rewrite from 6 sequential per-month queries into a single grouped query:
 // a wrong GROUP BY/date-window would silently misplace revenue into the
 // wrong month bucket or drop it entirely.
 func TestDashboardSummary_RevenueTrendBucketsByMonth(t *testing.T) {

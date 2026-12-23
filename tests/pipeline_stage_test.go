@@ -13,7 +13,7 @@ import (
 
 // TestPipelineStages_OnlyOneWonAndOneLostStageAtATime guards that setting
 // is_won_stage/is_lost_stage on a new/updated row clears that flag from every
-// other row — DealHandler.UpdateStage and the notifier's checkDealIdleRule
+// other row: DealHandler.UpdateStage and the notifier's checkDealIdleRule
 // resolve "the" won/lost stage with a single lookup, so two flagged rows
 // would leave it picking whichever one Postgres returns first.
 func TestPipelineStages_OnlyOneWonAndOneLostStageAtATime(t *testing.T) {

@@ -55,7 +55,7 @@ func bulkReassignEntity[T any](c *fiber.Ctx, db *gorm.DB, entityType string,
 }
 
 // bulkTagEntity is the shared implementation behind Deal/Lead/Prospect's own
-// BulkTag — mode "set" (default "add"/merge) replaces each row's tags
+// BulkTag: mode "set" (default "add"/merge) replaces each row's tags
 // outright, otherwise form.Tags is merged in via mergeTags. See
 // bulkReassignEntity's doc above for why this checks CanWrite per row.
 func bulkTagEntity[T any](c *fiber.Ctx, db *gorm.DB, entityType string,
@@ -93,7 +93,7 @@ func bulkTagEntity[T any](c *fiber.Ctx, db *gorm.DB, entityType string,
 }
 
 // bulkArchiveEntity is the shared implementation behind Lead/Prospect's own
-// BulkArchive — soft-deletes every listed id (same effect as each resource's
+// BulkArchive: soft-deletes every listed id (same effect as each resource's
 // own single-record Delete) in one transaction. See bulkReassignEntity's doc
 // above for why this checks CanWrite per row. Deals go through
 // bulkArchiveDeals instead, which skips protected Won Deals.
@@ -119,7 +119,7 @@ type bulkArchiveResult struct {
 
 // bulkArchiveDeals archives every listed Deal except a Won Deal with money
 // attached (isProtectedWonDeal), which is skipped and reported rather than
-// failing the batch — a manager deletes one of those singly, with a reason.
+// failing the batch: a manager deletes one of those singly, with a reason.
 func bulkArchiveDeals(c *fiber.Ctx, db *gorm.DB) error {
 	result := bulkArchiveResult{Archived: []uint{}, Skipped: []bulkArchiveSkip{}}
 	skipped := map[uint]bool{}

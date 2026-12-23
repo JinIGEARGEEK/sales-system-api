@@ -12,7 +12,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/testutil"
 )
 
-// PUT /activities/:id — only the author edits; what they wrote changes, the
+// PUT /activities/:id, only the author edits; what they wrote changes, the
 // record it's on and its date don't, and edited_at is stamped.
 func TestActivityUpdate_AuthorOnly(t *testing.T) {
 	app, db := testutil.App(t)

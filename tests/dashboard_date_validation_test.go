@@ -14,7 +14,7 @@ import (
 
 // TestDashboardSummary_RejectsMalformedDateParams guards that an invalid
 // date_from/date_to now 400s instead of reaching Postgres as a raw query
-// bound — previously a malformed value failed each aggregate query at the
+// bound: previously a malformed value failed each aggregate query at the
 // driver level (Summary's helpers discard Scan's error return), silently
 // degrading the whole dashboard to zeroed-out figures instead of surfacing
 // the bad input to the caller.
@@ -71,7 +71,7 @@ func TestDashboardSummary_DateRangeWithCompanyTagFilter(t *testing.T) {
 }
 
 // TestDashboardSummary_DegradedAggregatesFieldPresent guards that the
-// degraded_aggregates response field (added alongside SafeGoNotify — see
+// degraded_aggregates response field (added alongside SafeGoNotify; see
 // dashboard.go's run/degraded) is always present and empty in the normal,
 // nothing-panicked case, so a frontend/consumer can rely on checking its
 // length rather than the key being absent entirely.

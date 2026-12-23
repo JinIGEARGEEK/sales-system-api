@@ -1,4 +1,4 @@
-// forecast_snapshots.go — the background job feeding "forecast accuracy"
+// forecast_snapshots.go: the background job feeding "forecast accuracy"
 // history (models.ForecastSnapshot). Runs on its own ticker, same
 // separate-goroutine reasoning as workflow_rules.go: a bug here shouldn't be
 // able to stall task reminders or notification rules.
@@ -19,7 +19,7 @@ import (
 )
 
 // forecastSnapshotInterval is how often the job checks whether today's
-// snapshot exists yet — hourly rather than daily, since the check is one
+// snapshot exists yet: hourly rather than daily, since the check is one
 // indexed count: a pass that failed (DB blip) is retried within the hour
 // instead of losing the whole day, and the first pass of a new local day
 // happens soon after midnight rather than at whatever time of day the
@@ -28,7 +28,7 @@ const forecastSnapshotInterval = time.Hour
 
 // StartForecastSnapshots launches a background goroutine that captures one
 // ForecastSnapshot per day for the current (Year, Quarter). Idempotent across
-// restarts and replicas — takeForecastSnapshot skips the day if a snapshot
+// restarts and replicas: takeForecastSnapshot skips the day if a snapshot
 // already exists for today's date, and the insert yields to a concurrent
 // one on the snapshot_date unique index. Stops when ctx is cancelled (see
 // runEvery).
@@ -55,7 +55,7 @@ func takeForecastSnapshot(db *gorm.DB, now time.Time) {
 	year, quarter := today.Year(), (int(today.Month())-1)/3+1
 
 	// Same category split as dashboard.go's forecastByCategory, but scoped to
-	// Deals whose expected_close_date falls within this (Year, Quarter) —
+	// Deals whose expected_close_date falls within this (Year, Quarter):
 	// the dashboard figure is "all open pipeline, whenever it closes", while a
 	// snapshot needs "what's expected to close THIS quarter" to be
 	// comparable against ActualWonToDate below.
@@ -116,7 +116,7 @@ func quarterDateRange(year, quarter int) (time.Time, time.Time) {
 }
 
 // quarterlyTarget resolves (year, quarter)'s SalesTarget row, falling back to
-// AppSettings.QuarterlySalesTarget/4 — duplicated from dashboard.go's
+// AppSettings.QuarterlySalesTarget/4: duplicated from dashboard.go's
 // currentQuarterTarget (for any period, not just "right now") rather than
 // imported, keeping this package self-contained the same way
 // workflow_rules.go's checkers already do.

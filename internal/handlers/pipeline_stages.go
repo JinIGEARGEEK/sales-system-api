@@ -11,7 +11,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// PipelineStageHandler — Admin CRUD for the configurable pipeline stage list
+// PipelineStageHandler: Admin CRUD for the configurable pipeline stage list
 // (replaces the previously hardcoded DealStage enum). Mirrors TagHandler's
 // shape: List/Create/Update/Delete, Delete being a soft "is_active: false"
 // flip rather than a hard row delete (existing Deals may reference the name).
@@ -56,7 +56,7 @@ func (f *pipelineStageForm) validate() (map[string][]string, string) {
 }
 
 // clearOtherTerminalStages unsets is_won_stage/is_lost_stage on every other
-// row whose flag would otherwise collide with this save — at most one stage
+// row whose flag would otherwise collide with this save, at most one stage
 // may claim each flag, since checkDealIdleRule/UpdateStage and Kanban/badge
 // coloring resolve "the" won/lost stage with a single `.First()` lookup and
 // would otherwise pick whichever row Postgres happens to return first.
@@ -196,7 +196,7 @@ func withDefaultProbability(db *gorm.DB, stage models.PipelineStage) models.Pipe
 
 // Delete godoc
 // @Summary Deactivate a pipeline stage
-// @Description Admin-only. Soft-delete (is_active: false) — existing Deals may still reference the name.
+// @Description Admin-only. Soft-delete (is_active: false); existing Deals may still reference the name.
 // @Tags admin/pipeline-stages
 // @Security BearerAuth
 // @Param id path int true "Pipeline stage ID"

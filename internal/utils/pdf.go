@@ -19,8 +19,8 @@ const HeadOfficeBranchCode = "00000"
 // appended, and the tax ID with its branch, since a full tax invoice must
 // say which branch it's for. Without a tax ID the branch prints on its own
 // line. Blank fields are skipped. The branch prints the way Thai tax
-// documents word it ("สำนักงานใหญ่" / "สาขาที่ 00001") — the PDFs embed the
-// Thai-capable PDFFont, so it renders — while the field labels stay English
+// documents word it ("สำนักงานใหญ่" / "สาขาที่ 00001"): the PDFs embed the
+// Thai-capable PDFFont, so it renders, while the field labels stay English
 // to match the rest of the document.
 func CompanyPartyLines(company models.Company) []string {
 	var lines []string
@@ -64,7 +64,7 @@ func branchLabel(code string) string {
 }
 
 // RenderLineItemsTable draws the Description/Qty/Unit Price/Total header row,
-// one row per item, and a Grand Total row — Contract's PDF export, which has
+// one row per item, and a Grand Total row: Contract's PDF export, which has
 // no per-item discount field, so lines are qty × price. (The Quote PDF has
 // its own table in RenderQuotePDF.)
 func RenderLineItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem) float64 {
@@ -82,7 +82,7 @@ func RenderLineItemsTable(pdf *fpdf.Fpdf, items []models.QuoteItem) float64 {
 		lineTotal := RoundSatang(item.Qty * item.Price)
 		grandTotal += lineTotal
 
-		// Descriptions can run to several lines — a plain CellFormat silently
+		// Descriptions can run to several lines: a plain CellFormat silently
 		// clips anything past its fixed 8mm height, so size the row to fit
 		// first, then draw a MultiCell inside a manually-drawn border matching
 		// that height. SplitLines/MultiCell are given the same width so their

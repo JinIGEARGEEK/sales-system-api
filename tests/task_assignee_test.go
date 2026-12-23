@@ -69,7 +69,7 @@ func TestTaskAssignee_MustBeActiveSalesUser(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, doJSON(t, app, req, nil).StatusCode)
 }
 
-// TestTaskUpdate_KeepsDeactivatedOwner — Update only checks a changed
+// TestTaskUpdate_KeepsDeactivatedOwner: Update only checks a changed
 // assigned_to, so a task whose owner was since deactivated can still be
 // edited without reassigning it (same rule as PUT /deals/:id).
 func TestTaskUpdate_KeepsDeactivatedOwner(t *testing.T) {

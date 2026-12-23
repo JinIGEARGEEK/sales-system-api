@@ -187,7 +187,7 @@ func dbdObjectiveOf(raw json.RawMessage) (dbdObjective, bool) {
 	return obj, ok && obj.Code != ""
 }
 
-// dbdAddressOf unwraps {"cr:AddressType": {...}} — one object or, defensively,
+// dbdAddressOf unwraps {"cr:AddressType": {...}}; one object or, defensively,
 // a list whose first entry is used.
 func dbdAddressOf(raw json.RawMessage) (dbdAddress, bool) {
 	var wrapper struct {
@@ -199,7 +199,7 @@ func dbdAddressOf(raw json.RawMessage) (dbdAddress, bool) {
 	return firstOf[dbdAddress](wrapper.AddressType)
 }
 
-// firstOf decodes raw as a T, or as a []T and takes the first element —
+// firstOf decodes raw as a T, or as a []T and takes the first element:
 // DBD gives one object where a record has one entry, and a list may come
 // with several.
 func firstOf[T any](raw json.RawMessage) (T, bool) {
@@ -282,8 +282,8 @@ func formatDBDAddress(a dbdAddress) string {
 }
 
 // inAddressLine reports whether DBD's own address line already has this
-// part: with its label ("ถนนวิภาวดีรังสิต", "หมู่ 3"), or — for a value long
-// enough not to match by accident — bare. A short value like a floor "5"
+// part: with its label ("ถนนวิภาวดีรังสิต", "หมู่ 3"), or, for a value long
+// enough not to match by accident: bare. A short value like a floor "5"
 // would otherwise "match" inside a house number like "123/45".
 func inAddressLine(base, label, value string) bool {
 	if strings.Contains(base, label+value) || strings.Contains(base, strings.TrimSpace(label)+value) {

@@ -9,7 +9,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// QuoteTemplateHandler — see models.QuoteTemplate's own doc for v1's
+// QuoteTemplateHandler; see models.QuoteTemplate's own doc for v1's
 // deliberately minimal Save/List/Delete scope (no Update).
 type QuoteTemplateHandler struct {
 	DB *gorm.DB
@@ -21,7 +21,7 @@ func NewQuoteTemplateHandler(db *gorm.DB) *QuoteTemplateHandler {
 
 // List godoc
 // @Summary List quote templates (Admin/Sales Rep/Sales Manager)
-// @Description Returns every saved Quote Template, newest first. Not paginated — expected to stay small (a handful of reusable starting points, not a growing archive).
+// @Description Returns every saved Quote Template, newest first. Not paginated: expected to stay small (a handful of reusable starting points, not a growing archive).
 // @Tags quote-templates
 // @Security BearerAuth
 // @Produce json
@@ -93,7 +93,7 @@ func (h *QuoteTemplateHandler) Create(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a quote template (Admin/Sales Rep/Sales Manager)
-// @Description Hard-deletes a Quote Template — no trash/restore (see models.QuoteTemplate's doc).
+// @Description Hard-deletes a Quote Template: no trash/restore (see models.QuoteTemplate's doc).
 // @Tags quote-templates
 // @Security BearerAuth
 // @Param id path int true "Quote Template ID"

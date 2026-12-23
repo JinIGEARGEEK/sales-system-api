@@ -81,7 +81,7 @@ func (r *importResult) tally(rowNum int, created bool, failMsg string) {
 }
 
 // openImportFile validates and reads the multipart `file` field. CSV only for
-// this v1 — XLS/XLSX parsing is a follow-up, not implemented here.
+// this v1: XLS/XLSX parsing is a follow-up, not implemented here.
 func openImportFile(c *fiber.Ctx) ([][]string, error) {
 	fh, err := c.FormFile("file")
 	if err != nil {
@@ -324,7 +324,7 @@ func parseCompanyImportRows(rows [][]string, result *importResult) []companyImpo
 
 // ImportCompanies godoc
 // @Summary Bulk-import companies from CSV
-// @Description Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns name,industry,size,website — name is required per row. A row matches an existing Company by normalized website domain, else by case-insensitive/whitespace-trimmed name when the row or that Company has no website (FR-CRM-014): a match is updated (name is kept; industry/size/website only when the CSV cell is non-empty), otherwise a new Company is created. Runs in one transaction with a savepoint per row, so a row that fails to save is rolled back, reported in errors and skipped while the rest are imported.
+// @Description Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns name,industry,size,website: name is required per row. A row matches an existing Company by normalized website domain, else by case-insensitive/whitespace-trimmed name when the row or that Company has no website (FR-CRM-014): a match is updated (name is kept; industry/size/website only when the CSV cell is non-empty), otherwise a new Company is created. Runs in one transaction with a savepoint per row, so a row that fails to save is rolled back, reported in errors and skipped while the rest are imported.
 // @Tags companies
 // @Security BearerAuth
 // @Accept multipart/form-data
@@ -466,8 +466,8 @@ func loadImportContacts(tx *gorm.DB, parsed []contactImportRow, companyIDs []uin
 }
 
 // saveImportContact writes one import row: it updates the Contact byKey
-// matches on (company, normalized email) — name always, phone/role_title
-// only when non-empty — else creates one and adds it to byKey. Same
+// matches on (company, normalized email): name always, phone/role_title
+// only when non-empty: else creates one and adds it to byKey. Same
 // savepoint/failMsg/err contract as saveImportCompany; shared by
 // ImportContacts and ImportMappedRows.
 func saveImportContact(tx *gorm.DB, byKey map[contactImportKey]*models.Contact, pr contactImportRow) (bool, string, error) {
@@ -512,7 +512,7 @@ func saveImportContact(tx *gorm.DB, byKey map[contactImportKey]*models.Contact, 
 
 // ImportContacts godoc
 // @Summary Bulk-import contacts from CSV
-// @Description Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns company_id,name,email,phone,role_title — company_id (a whole number) and name are required per row, and every company_id must be an existing Company (422 before anything is imported). Dedupes by email per FR-CRM-014, case-insensitively and within the row's own Company: a match there is updated (name always; phone/role_title only when the CSV cell is non-empty), otherwise a new Contact is created — a Contact is never moved to another Company. Same savepoint-per-row treatment as ImportCompanies.
+// @Description Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns company_id,name,email,phone,role_title: company_id (a whole number) and name are required per row, and every company_id must be an existing Company (422 before anything is imported). Dedupes by email per FR-CRM-014, case-insensitively and within the row's own Company: a match there is updated (name always; phone/role_title only when the CSV cell is non-empty), otherwise a new Contact is created; a Contact is never moved to another Company. Same savepoint-per-row treatment as ImportCompanies.
 // @Tags contacts
 // @Security BearerAuth
 // @Accept multipart/form-data

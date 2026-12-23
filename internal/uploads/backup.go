@@ -22,7 +22,7 @@ type BackupReport struct {
 // new. Objects already in target are never rewritten.
 //
 // With mirror false (the default for `./api storage-backup`) nothing is ever
-// removed from target, so a file deleted — by mistake or on purpose — stays
+// removed from target, so a file deleted (by mistake or on purpose) stays
 // recoverable there. With mirror true, target objects no longer in source
 // are removed too, so a deleted file leaves the backup on the next run (what
 // a PDPA erasure needs). Run the plain copy often and the mirror on whatever

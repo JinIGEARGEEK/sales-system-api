@@ -10,7 +10,7 @@ import (
 // current font, for drawing line by line with Cell. Explicit newlines are
 // kept, and lines break at a space where one fits. Thai is written without
 // spaces between words, so a run too long for one line breaks between
-// character clusters instead — never in front of a vowel or tone mark that
+// character clusters instead; never in front of a vowel or tone mark that
 // sits on the consonant before it, and never right after a leading vowel
 // (เ แ โ ใ ไ), which fpdf's own MultiCell/SplitLines would happily do,
 // leaving a floating mark at the start of a line.

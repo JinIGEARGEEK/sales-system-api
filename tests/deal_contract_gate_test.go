@@ -16,12 +16,12 @@ import (
 // FR-CRM-045: "System shall require a Contract be marked 'Signed' before a
 // Deal can be marked 'Won' (configurable, not hard-enforced by default)."
 // These guard AppSettings.RequireSignedContractBeforeWon's enforcement in
-// DealHandler.UpdateStage/Update — the toggle itself (settings_test.go
+// DealHandler.UpdateStage/Update: the toggle itself (settings_test.go
 // already covers PATCH /admin/settings' general field-write behavior).
 
 // setRequireSignedContract sets the toggle directly (bypassing the audit-
 // logged PATCH endpoint, which isn't what these tests are exercising) and
-// always registers a cleanup restoring it to false afterward — app_settings
+// always registers a cleanup restoring it to false afterward: app_settings
 // is a singleton row never truncated between tests, so without this any test
 // here that enables the toggle would otherwise leak `true` into every test
 // that runs later in the same suite binary, including unrelated pre-existing
@@ -94,12 +94,12 @@ func TestUpdateStage_LegacySignedContractWithoutFileDoesNotSatisfyGate(t *testin
 }
 
 // TestUpdateStage_DefaultAllowsWonWithoutSignedContract guards the "not
-// hard-enforced by default" half of FR-CRM-045 — with the toggle at its
+// hard-enforced by default" half of FR-CRM-045, with the toggle at its
 // default (false), moving a Deal to Won requires no Contract at all, exactly
 // like before this feature existed.
 func TestUpdateStage_DefaultAllowsWonWithoutSignedContract(t *testing.T) {
 	app, db := testutil.App(t)
-	// app_settings is a singleton row never truncated between tests — force
+	// app_settings is a singleton row never truncated between tests: force
 	// the "default" state explicitly rather than assuming no earlier test in
 	// this suite (e.g. TestSettingsUpdate_RequireSignedContractBeforeWon) has
 	// left the toggle enabled.
@@ -166,7 +166,7 @@ func TestUpdateStage_AllowsWonWithSignedContractWhenEnabled(t *testing.T) {
 // during review of this feature: PUT /deals/:id (the Overview form) always
 // resubmits the deal's current stage/status on every save, even for an
 // unrelated field edit. If the toggle is turned on after a Deal is already
-// Won without a Signed Contract, re-saving that deal must still succeed —
+// Won without a Signed Contract, re-saving that deal must still succeed:
 // the check only fires on the actual transition into Won, not on every
 // subsequent save of a deal that's already Won.
 func TestDealUpdate_DoesNotRecheckAlreadyWonDeal(t *testing.T) {

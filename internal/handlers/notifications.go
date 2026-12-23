@@ -12,7 +12,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// NotificationHandler serves the caller's own in-app notifications — the
+// NotificationHandler serves the caller's own in-app notifications: the
 // top-bar bell (api-system-spec.md §7.8): due/overdue Task reminders and
 // Activity @mentions. Every route acts only on the caller's rows, so any
 // authenticated role may use it; another user's notification is a 404.
@@ -32,20 +32,20 @@ const relatedTypeTeamCard models.ActivityRelatedType = "team_card"
 // plus the CRM record to open, resolved from its Task/Activity now.
 type notificationRow struct {
 	models.Notification
-	// RelatedType/RelatedID/RelatedName — the Deal/Contact/Company/
+	// RelatedType/RelatedID/RelatedName: the Deal/Contact/Company/
 	// Prospect/Lead the source Task or Activity belongs to.
 	RelatedType models.ActivityRelatedType `json:"related_type"`
 	RelatedID   uint                       `json:"related_id"`
 	RelatedName string                     `json:"related_name"`
-	// ActorName — the mentioning user's "First Last"; "" for task reminders.
+	// ActorName: the mentioning user's "First Last"; "" for task reminders.
 	ActorName string `json:"actor_name"`
-	// TaskStatus/DueDate — the Task's current state, for task_* rows.
+	// TaskStatus/DueDate: the Task's current state, for task_* rows.
 	TaskStatus models.TaskStatus `json:"task_status,omitempty"`
 	DueDate    *time.Time        `json:"due_date,omitempty"`
 }
 
 // liveNotifications scopes to the caller's notifications whose source Task/
-// Activity still exists — a deleted Task or Activity takes its alerts with
+// Activity still exists: a deleted Task or Activity takes its alerts with
 // it (both are hard-deleted), without a cascade to keep in step.
 func (h *NotificationHandler) liveNotifications(c *fiber.Ctx) *gorm.DB {
 	return h.DB.Model(&models.Notification{}).
@@ -55,7 +55,7 @@ func (h *NotificationHandler) liveNotifications(c *fiber.Ctx) *gorm.DB {
 		Where("(notifications.team_card_id IS NULL OR EXISTS (SELECT 1 FROM team_board_cards b WHERE b.id = notifications.team_card_id AND b.deleted_at IS NULL))")
 }
 
-// List — GET /notifications. The caller's notifications, newest first,
+// List: GET /notifications. The caller's notifications, newest first,
 // paginated (§1.4). `unread=true` narrows to unread ones.
 //
 // @Summary List my in-app notifications
@@ -86,7 +86,7 @@ func (h *NotificationHandler) List(c *fiber.Ctx) error {
 	return utils.List(c, h.resolveRows(notifications), page, perPage, total)
 }
 
-// UnreadCount — GET /notifications/unread-count → { data: { count } }. The
+// UnreadCount: GET /notifications/unread-count → { data: { count } }. The
 // bell's badge; cheap enough to poll.
 //
 // @Summary Count my unread notifications
@@ -103,7 +103,7 @@ func (h *NotificationHandler) UnreadCount(c *fiber.Ctx) error {
 	return utils.OK(c, fiber.Map{"count": count})
 }
 
-// MarkRead — PATCH /notifications/:id/read. Idempotent: an already-read
+// MarkRead: PATCH /notifications/:id/read. Idempotent: an already-read
 // notification keeps its first read_at.
 //
 // @Summary Mark one of my notifications read
@@ -133,7 +133,7 @@ func (h *NotificationHandler) MarkRead(c *fiber.Ctx) error {
 	return utils.OK(c, h.resolveRows([]models.Notification{notification})[0])
 }
 
-// MarkAllRead — PATCH /notifications/read-all → { data: { updated } }.
+// MarkAllRead: PATCH /notifications/read-all → { data: { updated } }.
 //
 // @Summary Mark all my notifications read
 // @Tags notifications
@@ -152,7 +152,7 @@ func (h *NotificationHandler) MarkAllRead(c *fiber.Ctx) error {
 }
 
 // resolveRows batch-loads each notification's Task/Activity, the record
-// those point at, and the mentioning user — a fixed handful of queries per
+// those point at, and the mentioning user: a fixed handful of queries per
 // page, not per row.
 func (h *NotificationHandler) resolveRows(notifications []models.Notification) []notificationRow {
 	var taskIDs, activityIDs, actorIDs, cardIDs []uint
@@ -242,8 +242,8 @@ type relatedRef struct {
 }
 
 // relatedRecordNames resolves (related_type, related_id) pairs to the label
-// the frontend shows for them — Deal title, Contact/Company/Prospect/Lead
-// name (relatedRecordNameMatch's mapping) — one query per type present.
+// the frontend shows for them: Deal title, Contact/Company/Prospect/Lead
+// name (relatedRecordNameMatch's mapping): one query per type present.
 // Soft-deleted records keep their name; an unknown pair is absent.
 func relatedRecordNames(db *gorm.DB, refs map[models.ActivityRelatedType][]uint) map[relatedRef]string {
 	sources := map[models.ActivityRelatedType][2]string{

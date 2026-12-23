@@ -69,7 +69,7 @@ func TestLeadUpdate_ChangesCompanyID(t *testing.T) {
 }
 
 // TestLeadCreate_RejectsNonexistentCompanyID guards the new existence check
-// on company_id — previously any id, including one that doesn't exist at
+// on company_id: previously any id, including one that doesn't exist at
 // all, was accepted unchecked.
 func TestLeadCreate_RejectsNonexistentCompanyID(t *testing.T) {
 	app, db := testutil.App(t)
@@ -99,8 +99,8 @@ func TestLeadUpdate_RejectsNonexistentCompanyID(t *testing.T) {
 // TestLeadConvert_ReusesLeadsExistingCompany guards the dedupe fix noted in
 // biz_spec/feature-spec.md's FR-CRM-001 update: converting a Lead that's
 // already linked to a real Company (via CompanyID, set at create/edit time)
-// must reuse that exact Company, not create a fresh duplicate from its name
-// — the bug this convert path used to have when Lead only carried a
+// must reuse that exact Company, not create a fresh duplicate from its name:
+// the bug this convert path used to have when Lead only carried a
 // free-text company_name.
 func TestLeadConvert_ReusesLeadsExistingCompany(t *testing.T) {
 	app, db := testutil.App(t)
@@ -132,7 +132,7 @@ func TestLeadConvert_ReusesLeadsExistingCompany(t *testing.T) {
 // TestLeadConvert_FallsBackWhenLeadsLinkedCompanyWasDeleted guards that
 // Convert doesn't 500 when the Lead's own CompanyID points at a Company
 // that's since been soft-deleted (this id was never caller-supplied on the
-// convert request itself, unlike an explicit company_id override) — it
+// convert request itself, unlike an explicit company_id override); it
 // should fall back to creating a fresh Company, the same as a Lead with no
 // company at all, rather than failing the whole conversion.
 func TestLeadConvert_FallsBackWhenLeadsLinkedCompanyWasDeleted(t *testing.T) {
@@ -160,7 +160,7 @@ func TestLeadConvert_FallsBackWhenLeadsLinkedCompanyWasDeleted(t *testing.T) {
 
 // TestLeadConvert_ExplicitCompanyIDOverridesLeadsOwnLink guards that a
 // caller-supplied company_id on the Convert request still wins over
-// whatever Company the Lead itself was already linked to — e.g. a rep
+// whatever Company the Lead itself was already linked to, e.g. a rep
 // correcting a mis-linked Lead at convert time.
 func TestLeadConvert_ExplicitCompanyIDOverridesLeadsOwnLink(t *testing.T) {
 	app, db := testutil.App(t)
@@ -188,8 +188,8 @@ func TestLeadConvert_ExplicitCompanyIDOverridesLeadsOwnLink(t *testing.T) {
 // TestLeadList_FiltersAndSortsByCompany guards List's company_id-related
 // behavior post-migration: an exact company_id filter, a join-based sort by
 // the related Company's name (same mechanism as before, since Lead.company_id
-// isn't a plain sortable column), and — unlike Deal/Contact's own company
-// search, which was never text-based — "search" still matches by company
+// isn't a plain sortable column), and: unlike Deal/Contact's own company
+// search, which was never text-based: "search" still matches by company
 // name too, now via a join instead of the dropped free-text column.
 func TestLeadList_FiltersAndSortsByCompany(t *testing.T) {
 	app, db := testutil.App(t)
@@ -241,7 +241,7 @@ func TestLeadList_FiltersAndSortsByCompany(t *testing.T) {
 			Data []models.Lead `json:"data"`
 		}
 		// Every seedLead fixture shares the name "Jordan Lee", so this also
-		// matches leadA/leadZ — the point is specifically that `unlinked`
+		// matches leadA/leadZ: the point is specifically that `unlinked`
 		// (company_id IS NULL) still comes back at all, proving the join
 		// is a LEFT JOIN and not an inner one.
 		req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/leads?search="+url.QueryEscape(unlinked.Name), nil, admin.ID, admin.Role)
@@ -257,7 +257,7 @@ func TestLeadList_FiltersAndSortsByCompany(t *testing.T) {
 	// TestLeadList_StatusFilterCombinedWithCompanyJoin guards a column-
 	// ambiguity bug: applyLeadLikeFilters' status filter and
 	// utils.ApplyNullableCompanySearch's LEFT JOIN companies both touch a
-	// `status` column (Lead's own and Company's) — combining ?status= with
+	// `status` column (Lead's own and Company's): combining ?status= with
 	// ?search= (or a company_name sort) in one call used to produce
 	// `WHERE status = ? ... JOIN companies ...` with an unqualified column
 	// reference, which Postgres rejects as ambiguous (500) rather than
@@ -309,7 +309,7 @@ func TestLeadConvert_NamesTheCreatedCompany(t *testing.T) {
 
 // TestLeadConvert_ReusesContactWithSameEmail guards that converting a Lead
 // whose email (any case) already belongs to a Contact in the target Company
-// links that Contact instead of creating a second one — but only within
+// links that Contact instead of creating a second one, but only within
 // that Company.
 func TestLeadConvert_ReusesContactWithSameEmail(t *testing.T) {
 	app, db := testutil.App(t)

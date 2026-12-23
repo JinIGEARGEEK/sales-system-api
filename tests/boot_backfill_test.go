@@ -18,8 +18,8 @@ import (
 )
 
 // rowVersion is Postgres' xmin for a row: it changes whenever the row is
-// rewritten, even by an UPDATE that sets every column to its current value
-// — so an unchanged xmin proves a boot backfill didn't touch the row.
+// rewritten, even by an UPDATE that sets every column to its current value,
+// so an unchanged xmin proves a boot backfill didn't touch the row.
 func rowVersion(t *testing.T, db *gorm.DB, table string, id uint) string {
 	t.Helper()
 	var v string

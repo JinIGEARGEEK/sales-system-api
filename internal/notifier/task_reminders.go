@@ -30,9 +30,9 @@ const taskOverdueAfter = 24 * time.Hour
 
 // StartTaskDueReminders launches a background goroutine that periodically
 // reminds the assignee of any open Task whose due date has passed and that
-// hasn't been reminded yet — in-app first (a models.Notification for the
+// hasn't been reminded yet, in-app first (a models.Notification for the
 // top-bar bell), plus an email only when SMTP is configured. Safe to call
-// even when SMTP isn't configured — utils.SendMail silently no-ops then, and
+// even when SMTP isn't configured: utils.SendMail silently no-ops then, and
 // the task is still stamped NotifiedAt, so turning SMTP on later doesn't
 // suddenly email a backlog of long-past-due tasks. The same pass also sends
 // the one-day-overdue in-app reminder (checkOverdueTasks).
@@ -60,7 +60,7 @@ func StartTaskDueReminders(ctx context.Context, db *gorm.DB, cfg *config.Config)
 // The claim is a conditional UPDATE only one of them can win, so a
 // reminder goes out at most once. The in-app notification commits or rolls
 // back with the claim, so it is exactly-once for a winning claim; the email
-// after it isn't retried if it fails — acceptable for a reminder that's
+// after it isn't retried if it fails: acceptable for a reminder that's
 // already visible in-app, and better than the duplicate (or, on a
 // permanently failing address, an email attempt every 15 minutes forever).
 //
@@ -128,8 +128,8 @@ func checkOverdueTasks(db *gorm.DB, now time.Time) {
 
 // loadAssignees batch-resolves every distinct Task.AssignedTo in tasks into
 // a userID -> User map, replacing a First() per task. Only users who can
-// still receive a reminder are loaded — not soft-deleted (GORM's default
-// scope) and still active — so a missing entry means "nobody to remind".
+// still receive a reminder are loaded, not soft-deleted (GORM's default
+// scope) and still active, so a missing entry means "nobody to remind".
 func loadAssignees(db *gorm.DB, tasks []models.Task) (map[uint]models.User, error) {
 	idSet := make(map[uint]bool)
 	for _, t := range tasks {
@@ -233,7 +233,7 @@ func notifyTaskDue(db *gorm.DB, cfg *config.Config, task models.Task, assignees 
 	body := buildReminderBody(task, relatedNames)
 
 	if err := sendMail(cfg, assignee.Email, subject, body); err != nil {
-		return fmt.Errorf("send reminder email (not retried — task already claimed): %w", err)
+		return fmt.Errorf("send reminder email (not retried: task already claimed): %w", err)
 	}
 	return nil
 }
@@ -241,7 +241,7 @@ func notifyTaskDue(db *gorm.DB, cfg *config.Config, task models.Task, assignees 
 // claimAndNotify claims task on claimColumn (see claimTaskColumn) and, in
 // the same transaction, writes a kind Notification for its assignee when
 // they're in assignees (active, not deleted). Returns that assignee only if
-// this call won the claim and notified them — nil otherwise.
+// this call won the claim and notified them: nil otherwise.
 func claimAndNotify(db *gorm.DB, task models.Task, claimColumn string, dueBy time.Time, kind models.NotificationKind, assignees map[uint]models.User) (*models.User, error) {
 	var notified *models.User
 	err := db.Transaction(func(tx *gorm.DB) error {
@@ -282,18 +282,18 @@ func buildReminderBody(task models.Task, relatedNames map[relatedKey]string) str
 	return body
 }
 
-// claimTask stamps NotifiedAt only if nobody has yet — claimTaskColumn for
+// claimTask stamps NotifiedAt only if nobody has yet: claimTaskColumn for
 // the due reminder.
 func claimTask(db *gorm.DB, task models.Task) (bool, error) {
 	return claimTaskColumn(db, task, "notified_at", time.Now())
 }
 
 // claimTaskColumn stamps column (notified_at or overdue_notified_at) only if
-// nobody has yet, reporting whether this call did it — the conditional
+// nobody has yet, reporting whether this call did it: the conditional
 // UPDATE is atomic in Postgres, so of two instances racing on the same task
 // exactly one sees RowsAffected == 1. Also re-checks the task is still
-// pending and still due by dueBy: one completed — or snoozed to a later date
-// (TaskHandler.Update clears the stamps) — since the select above shouldn't
+// pending and still due by dueBy: one completed, or snoozed to a later date
+// (TaskHandler.Update clears the stamps), since the select above shouldn't
 // be reminded about, nor stamped.
 func claimTaskColumn(db *gorm.DB, task models.Task, column string, dueBy time.Time) (bool, error) {
 	res := db.Model(&models.Task{}).

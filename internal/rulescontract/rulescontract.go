@@ -258,7 +258,7 @@ func outcomeRules() Outcomes {
 	}
 }
 
-// JSON is Build() as indented JSON with a trailing newline — the exact
+// JSON is Build() as indented JSON with a trailing newline: the exact
 // bytes of contracts/rules.json.
 func JSON() ([]byte, error) {
 	var buf bytes.Buffer

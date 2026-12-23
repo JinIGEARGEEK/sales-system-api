@@ -1,7 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "CRM/sales-pipeline API. Covers most staff routes and every\n/open/* (X-API-Key) route — tests/open_api_key_gate_test.go fails\nwhen an /open route is missing here. biz_spec/api-system-spec.md\nstays the complete contract. Run `go run github.com/swaggo/swag/cmd/swag@v1.16.6\ninit -g cmd/api/main.go -o docs --parseDependency --parseInternal` from the\nrepo root to regenerate docs/ after editing annotations (the two flags are\nrequired to resolve gorm.DeletedAt across package boundaries).",
+        "description": "CRM/sales-pipeline API. Covers most staff routes and every\n/open/* (X-API-Key) route: tests/open_api_key_gate_test.go fails\nwhen an /open route is missing here. biz_spec/api-system-spec.md\nstays the complete contract. Run `go run github.com/swaggo/swag/cmd/swag@v1.16.6\ninit -g cmd/api/main.go -o docs --parseDependency --parseInternal` from the\nrepo root to regenerate docs/ after editing annotations (the two flags are\nrequired to resolve gorm.DeletedAt across package boundaries).",
         "title": "Sales System API",
         "contact": {},
         "version": "1.0"
@@ -408,7 +408,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns every API key's metadata — never the raw secret, which is only ever shown once at Create.",
+                "description": "Returns every API key's metadata; never the raw secret, which is only ever shown once at Create.",
                 "produces": [
                     "application/json"
                 ],
@@ -432,7 +432,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a new open-API key acting as owner_user_id (must be an active existing User — the key inherits that user's role and attributes created_by/updated_by to them on every /open/* write). preset (expense, marketing, operations, legacy) and/or scopes choose what the key may call; with neither, it gets the legacy scope set. Returns the raw key in the \"key\" field — shown exactly once; only its hash is ever persisted.",
+                "description": "Creates a new open-API key acting as owner_user_id (must be an active existing User: the key inherits that user's role and attributes created_by/updated_by to them on every /open/* write). preset (expense, marketing, operations, legacy) and/or scopes choose what the key may call; with neither, it gets the legacy scope set. Returns the raw key in the \"key\" field: shown exactly once; only its hash is ever persisted.",
                 "consumes": [
                     "application/json"
                 ],
@@ -511,7 +511,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns this key's POST/PUT calls against /open/companies and /open/contacts (see models.OpenAPIRequestLog) — distinct from /audit-log, whose actor is the key's owner USER (several keys can share one owner), so this is the only place \"which specific integration made this change\" is answerable.",
+                "description": "Returns this key's POST/PUT calls against /open/companies and /open/contacts (see models.OpenAPIRequestLog): distinct from /audit-log, whose actor is the key's owner USER (several keys can share one owner), so this is the only place \"which specific integration made this change\" is answerable.",
                 "produces": [
                     "application/json"
                 ],
@@ -1584,7 +1584,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. Soft-delete (is_active: false) — existing Leads keep the name; new saves can't pick it.",
+                "description": "Admin-only. Soft-delete (is_active: false); existing Leads keep the name; new saves can't pick it.",
                 "tags": [
                     "admin/lead-stages"
                 ],
@@ -1928,7 +1928,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. Soft-delete (is_active: false) — existing Deals may still reference the name.",
+                "description": "Admin-only. Soft-delete (is_active: false); existing Deals may still reference the name.",
                 "tags": [
                     "admin/pipeline-stages"
                 ],
@@ -2244,7 +2244,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. Soft-delete (is_active: false) — existing Potential Customers may still reference the name.",
+                "description": "Admin-only. Soft-delete (is_active: false); existing Potential Customers may still reference the name.",
                 "tags": [
                     "admin/prospect-stages"
                 ],
@@ -2522,7 +2522,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. One row per (year, quarter); creating a second row for the same period is rejected — PATCH the existing one instead. quarter must be 1-4, year must be a valid year, and target_value must be non-negative.",
+                "description": "Admin-only. One row per (year, quarter); creating a second row for the same period is rejected: PATCH the existing one instead. quarter must be 1-4, year must be a valid year, and target_value must be non-negative.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2568,7 +2568,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. A hard delete (unlike PipelineStage's soft-delete) — nothing else references a SalesTarget row by ID, and removing one just reverts that period to the flat AppSettings.QuarterlySalesTarget/4 fallback.",
+                "description": "Admin-only. A hard delete (unlike PipelineStage's soft-delete); nothing else references a SalesTarget row by ID, and removing one just reverts that period to the flat AppSettings.QuarterlySalesTarget/4 fallback.",
                 "tags": [
                     "admin/sales-targets"
                 ],
@@ -2677,7 +2677,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code — 5 digits, company_phone, company_email, company_website, quote_terms; \"\" clears one) are optional and left unchanged if omitted.",
+                "description": "Admin-only. quarterly_sales_target and annual_revenue_goal are required on every PATCH (this is a singleton row, not a per-field partial-update resource); both must be non-negative. lead_scoring_mql_threshold, require_signed_contract_before_won, weekly_digest_enabled, campaign_max_targets (1 to 5000) and the Quote PDF letterhead fields (company_name, company_name_en, company_address, company_tax_id, company_branch_code: 5 digits, company_phone, company_email, company_website, quote_terms; \"\" clears one) are optional and left unchanged if omitted.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2928,7 +2928,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Registers url to receive events (names from GET /admin/webhooks/events, or \"*\" for all). url must be https outside development. Returns the signing secret in \"secret\" — shown only here and on rotate.",
+                "description": "Registers url to receive events (names from GET /admin/webhooks/events, or \"*\" for all). url must be https outside development. Returns the signing secret in \"secret\": shown only here and on rotate.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3399,7 +3399,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Append-only audit log, read-only (NFR-007) — no write handlers exist for this resource at all. Non-Admin callers are hard-restricted server-side (not just route-gated) to a fixed slice of Deal history: entity_type=deal, ignoring any entity_type/actor_id they pass. Within that slice, allowed actions differ by role — Sales Rep sees stage_changed only; Sales Manager additionally sees reassigned/bulk_reassigned (the Deal detail page's \"Owner History\" card, FR-CRM-025/M-8). Admin has full reach across all entity types (settings, project, customer_product, deal, etc.) and may filter by entity_type/actor_id. entity_id/date_from/date_to apply to every role, so a non-Admin can still request a specific Deal's history or a date-bounded slice.",
+                "description": "Append-only audit log, read-only (NFR-007): no write handlers exist for this resource at all. Non-Admin callers are hard-restricted server-side (not just route-gated) to a fixed slice of Deal history: entity_type=deal, ignoring any entity_type/actor_id they pass. Within that slice, allowed actions differ by role: Sales Rep sees stage_changed only; Sales Manager additionally sees reassigned/bulk_reassigned (the Deal detail page's \"Owner History\" card, FR-CRM-025/M-8). Admin has full reach across all entity types (settings, project, customer_product, deal, etc.) and may filter by entity_type/actor_id. entity_id/date_from/date_to apply to every role, so a non-Admin can still request a specific Deal's history or a date-bounded slice.",
                 "produces": [
                     "application/json"
                 ],
@@ -3410,25 +3410,25 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Filter by entity type (Admin only — ignored for Sales Rep/Sales Manager, who are hard-restricted to entity_type=deal)",
+                        "description": "Filter by entity type (Admin only: ignored for Sales Rep/Sales Manager, who are hard-restricted to entity_type=deal)",
                         "name": "entity_type",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filter by acting user ID (Admin only — ignored for Sales Rep/Sales Manager)",
+                        "description": "Filter by acting user ID (Admin only: ignored for Sales Rep/Sales Manager)",
                         "name": "actor_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filter by action (e.g. stage_changed) — applies to all roles, narrowing within the role's visible slice",
+                        "description": "Filter by action (e.g. stage_changed): applies to all roles, narrowing within the role's visible slice",
                         "name": "action",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filter by entity ID (e.g. a specific Deal ID) — applies to all roles",
+                        "description": "Filter by entity ID (e.g. a specific Deal ID): applies to all roles",
                         "name": "entity_id",
                         "in": "query"
                     },
@@ -3593,7 +3593,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a Company. name is required; size/revenue_size must each match an active configured option (see /admin/company-sizes, /admin/revenue-sizes). industry is free text — any non-empty value is auto-registered as an active /admin/industries option if it isn't one already. domain is derived server-side from website.",
+                "description": "Creates a Company. name is required; size/revenue_size must each match an active configured option (see /admin/company-sizes, /admin/revenue-sizes). industry is free text: any non-empty value is auto-registered as an active /admin/industries option if it isn't one already. domain is derived server-side from website.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3685,7 +3685,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns name,industry,size,website — name is required per row. A row matches an existing Company by normalized website domain, else by case-insensitive/whitespace-trimmed name when the row or that Company has no website (FR-CRM-014): a match is updated (name is kept; industry/size/website only when the CSV cell is non-empty), otherwise a new Company is created. Runs in one transaction with a savepoint per row, so a row that fails to save is rolled back, reported in errors and skipped while the rest are imported.",
+                "description": "Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns name,industry,size,website: name is required per row. A row matches an existing Company by normalized website domain, else by case-insensitive/whitespace-trimmed name when the row or that Company has no website (FR-CRM-014): a match is updated (name is kept; industry/size/website only when the CSV cell is non-empty), otherwise a new Company is created. Runs in one transaction with a savepoint per row, so a row that fails to save is rolled back, reported in errors and skipped while the rest are imported.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -3736,7 +3736,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The generic CSV/XLSX import (FR-CRM-014): the client parses any file, maps its columns onto these fields and sends the rows as JSON (at most 5000). Each row needs company.name; contact is optional, but needs a name when any contact field is filled. Validation (website domain, email, phone, active job title — matched case-insensitively) skips a row without writing it. Companies dedupe exactly like POST /companies/import (website domain, else name when either side has no website; a match keeps its name and only non-empty cells overwrite), contacts like POST /contacts/import (normalized email within the row's Company; name always, phone/role_title when non-empty). One transaction, a savepoint per write: a row whose save fails is reported and the rest are imported. New industries are added to the industry options, as the Company form does.",
+                "description": "The generic CSV/XLSX import (FR-CRM-014): the client parses any file, maps its columns onto these fields and sends the rows as JSON (at most 5000). Each row needs company.name; contact is optional, but needs a name when any contact field is filled. Validation (website domain, email, phone, active job title: matched case-insensitively) skips a row without writing it. Companies dedupe exactly like POST /companies/import (website domain, else name when either side has no website; a match keeps its name and only non-empty cells overwrite), contacts like POST /contacts/import (normalized email within the row's Company; name always, phone/role_title when non-empty). One transaction, a savepoint per write: a row whose save fails is reported and the rest are imported. New industries are added to the industry options, as the Company form does.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3789,7 +3789,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID and returns its snapshot (names, type, status, registration date, capital, head office, objective, address — no postcode), for prefilling a Company form, plus existing_companies — the Companies already in the CRM with this tax ID (any branch), so the form can link to them instead of creating a duplicate. Nothing is saved. Cached 24 h per tax ID; limited to 30 lookups/refreshes a minute per user. 422 for a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when it can't be reached; 429 REGISTRY_BUSY (Retry-After) when too many lookups are queued for the registry, TOO_MANY_REQUESTS past the per-user limit.",
+                "description": "Asks the Department of Business Development's open data registry for the juristic person with this 13-digit tax ID and returns its snapshot (names, type, status, registration date, capital, head office, objective, address: no postcode), for prefilling a Company form, plus existing_companies; the Companies already in the CRM with this tax ID (any branch), so the form can link to them instead of creating a duplicate. Nothing is saved. Cached 24 h per tax ID; limited to 30 lookups/refreshes a minute per user. 422 for a tax ID that isn't 13 digits with a valid check digit; 404 REGISTRY_NOT_FOUND when the registry has no such juristic person; 503 REGISTRY_UNAVAILABLE when it can't be reached; 429 REGISTRY_BUSY (Retry-After) when too many lookups are queued for the registry, TOO_MANY_REQUESTS past the per-user limit.",
                 "produces": [
                     "application/json"
                 ],
@@ -3892,7 +3892,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Lists a Company's Customer-Product records with the Product merged in — powers the Company profile's \"Products in use\" section. FR-CRM-066.",
+                "description": "Lists a Company's Customer-Product records with the Product merged in: powers the Company profile's \"Products in use\" section. FR-CRM-066.",
                 "produces": [
                     "application/json"
                 ],
@@ -3927,7 +3927,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Manually adds a Customer-Product record (a Product linked to a Company as a customer), or changes its status, independent of a Deal. FR-CRM-065. source_deal_id, if given, must reference a Deal belonging to this Company. start_date defaults to now when omitted; end_date is optional (RFC 3339 or YYYY-MM-DD, 422 if unparseable); status defaults to \"Interested\". Optional renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle (monthly|quarterly|half_yearly|yearly|one_time), price (\u003e= 0) — renewal_date drives the customer_product_renewal notification rule.",
+                "description": "Manually adds a Customer-Product record (a Product linked to a Company as a customer), or changes its status, independent of a Deal. FR-CRM-065. source_deal_id, if given, must reference a Deal belonging to this Company. start_date defaults to now when omitted; end_date is optional (RFC 3339 or YYYY-MM-DD, 422 if unparseable); status defaults to \"Interested\". Optional renewal fields: renewal_date (YYYY-MM-DD or RFC 3339; stored as a date), billing_cycle (monthly|quarterly|half_yearly|yearly|one_time), price (\u003e= 0); renewal_date drives the customer_product_renewal notification rule.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3987,7 +3987,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Lists a Company's Projects, newest first — powers the Company profile's \"Projects\" section. FR-CRM-070.",
+                "description": "Lists a Company's Projects, newest first: powers the Company profile's \"Projects\" section. FR-CRM-070.",
                 "produces": [
                     "application/json"
                 ],
@@ -4193,7 +4193,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft-delete (AuditedModel) — recoverable via Restore/Trash below. Never a hard delete, since Deals/Contacts/Payments reference company_id. Admin/Sales Manager only; 409 while the Company has an open or Won Deal. Writes a company/deleted audit entry.",
+                "description": "Soft-delete (AuditedModel): recoverable via Restore/Trash below. Never a hard delete, since Deals/Contacts/Payments reference company_id. Admin/Sales Manager only; 409 while the Company has an open or Won Deal. Writes a company/deleted audit entry.",
                 "tags": [
                     "companies"
                 ],
@@ -4388,7 +4388,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Looks the Company's own tax_id up in the official registry (as GET /companies/registry-lookup) and saves the result as its `registry` snapshot — the only way that field is written. Doesn't touch any other field. 422 when the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot is kept); 503 REGISTRY_UNAVAILABLE; 429 REGISTRY_BUSY or TOO_MANY_REQUESTS (shares the lookup's per-user limit).",
+                "description": "Looks the Company's own tax_id up in the official registry (as GET /companies/registry-lookup) and saves the result as its `registry` snapshot: the only way that field is written. Doesn't touch any other field. 422 when the Company has no valid tax_id; 404 REGISTRY_NOT_FOUND (the old snapshot is kept); 503 REGISTRY_UNAVAILABLE; 429 REGISTRY_BUSY or TOO_MANY_REQUESTS (shares the lookup's per-user limit).",
                 "produces": [
                     "application/json"
                 ],
@@ -4678,7 +4678,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns company_id,name,email,phone,role_title — company_id (a whole number) and name are required per row, and every company_id must be an existing Company (422 before anything is imported). Dedupes by email per FR-CRM-014, case-insensitively and within the row's own Company: a match there is updated (name always; phone/role_title only when the CSV cell is non-empty), otherwise a new Contact is created — a Contact is never moved to another Company. Same savepoint-per-row treatment as ImportCompanies.",
+                "description": "Uploads a CSV file (header row skipped, up to 10MB / 5000 data rows) with columns company_id,name,email,phone,role_title: company_id (a whole number) and name are required per row, and every company_id must be an existing Company (422 before anything is imported). Dedupes by email per FR-CRM-014, case-insensitively and within the row's own Company: a match there is updated (name always; phone/role_title only when the CSV cell is non-empty), otherwise a new Contact is created; a Contact is never moved to another Company. Same savepoint-per-row treatment as ImportCompanies.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -4881,7 +4881,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft-delete (AuditedModel) — recoverable via Restore/Trash below. Never a hard delete, since Deal/Activity/Task records reference contact_id. Admin/Sales Manager only. Writes a contact/deleted audit entry.",
+                "description": "Soft-delete (AuditedModel): recoverable via Restore/Trash below. Never a hard delete, since Deal/Activity/Task records reference contact_id. Admin/Sales Manager only. Writes a contact/deleted audit entry.",
                 "tags": [
                     "contacts"
                 ],
@@ -5219,7 +5219,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates status, quote_id and/or end_date (YYYY-MM-DD; omitted keeps it, null clears it — drives the contract_expiry notification rule). status signed needs an uploaded signed document and signed_date (422 otherwise). A contract whose stored status is signed is locked: any change is a 409 (resending the stored values is not). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §8.1.",
+                "description": "Updates status, quote_id and/or end_date (YYYY-MM-DD; omitted keeps it, null clears it: drives the contract_expiry notification rule). status signed needs an uploaded signed document and signed_date (422 otherwise). A contract whose stored status is signed is locked: any change is a 409 (resending the stored values is not). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §8.1.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5341,7 +5341,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Uploads the signed document, sets signed_file_url/signed_date, and sets status to Signed (audited). A contract already signed is a 409 — its signed document isn't replaced; add further files as Attachments. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §8.1.",
+                "description": "Uploads the signed document, sets signed_file_url/signed_date, and sets status to Signed (audited). A contract already signed is a 409: its signed document isn't replaced; add further files as Attachments. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §8.1.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -5420,7 +5420,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates a Customer-Product record — the Company/Product link created via AddForCompany (or auto-created when a Deal is won, FR-CRM-064). company_id/product_id are immutable after creation; status, end_date (e.g. when moving to Churned; RFC 3339 timestamp stored as that instant, or YYYY-MM-DD = server-local midnight; null clears; anything else is a 422) and the renewal fields (renewal_date, billing_cycle, price — partial merge: only keys present change, null clears) can change. Writes an audit-log entry when status changes (FR-CRM-082).",
+                "description": "Updates a Customer-Product record: the Company/Product link created via AddForCompany (or auto-created when a Deal is won, FR-CRM-064). company_id/product_id are immutable after creation; status, end_date (e.g. when moving to Churned; RFC 3339 timestamp stored as that instant, or YYYY-MM-DD = server-local midnight; null clears; anything else is a 422) and the renewal fields (renewal_date, billing_cycle, price, partial merge: only keys present change, null clears) can change. Writes an audit-log entry when status changes (FR-CRM-082).",
                 "consumes": [
                     "application/json"
                 ],
@@ -5487,7 +5487,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Per-quarter forecast-vs-actual history built from the daily ForecastSnapshot job (internal/notifier/forecast_snapshots.go) — the last snapshot of each quarter plus the running snapshot for the current quarter, each with an accuracy_ratio (actual ÷ forecast).",
+                "description": "Per-quarter forecast-vs-actual history built from the daily ForecastSnapshot job (internal/notifier/forecast_snapshots.go): the last snapshot of each quarter plus the running snapshot for the current quarter, each with an accuracy_ratio (actual ÷ forecast).",
                 "produces": [
                     "application/json"
                 ],
@@ -5746,7 +5746,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft-deletes every listed Deal (same as Delete), in one transaction, writing a bulk_archived audit entry per row. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is skipped and reported, not archived — delete it singly with a reason. Returns 200 { archived: id[], skipped: [{ id, reason: \"won_deal_with_money\" }] }.",
+                "description": "Soft-deletes every listed Deal (same as Delete), in one transaction, writing a bulk_archived audit entry per row. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is skipped and reported, not archived: delete it singly with a reason. Returns 200 { archived: id[], skipped: [{ id, reason: \"won_deal_with_money\" }] }.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6105,7 +6105,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "amount must be \u003e 0, due_date is required. No validation against the Deal's value or existing installments — permissive, matching Payment's own lack of a \"can't exceed deal value\" check. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.",
+                "description": "amount must be \u003e 0, due_date is required. No validation against the Deal's value or existing installments: permissive, matching Payment's own lack of a \"can't exceed deal value\" check. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6172,7 +6172,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates every installment in one batch insert + one summary audit-log entry, instead of the caller looping N calls to Create — mirrors CampaignHandler.BulkCreateTasks's shape. The frontend computes the actual split (equal amounts, spaced dates); this endpoint only validates and inserts, same per-row rules as the single-row Create. The whole batch is rejected (422, fields.installments [\"exceeds_receivable\"]) when the Deal's existing installments plus this batch would total more than its receivable — the Outstanding Balance rule: latest Accepted Quote's taxable amount + VAT when priced, else the Deal value; skipped when that receivable is 0. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.",
+                "description": "Creates every installment in one batch insert + one summary audit-log entry, instead of the caller looping N calls to Create: mirrors CampaignHandler.BulkCreateTasks's shape. The frontend computes the actual split (equal amounts, spaced dates); this endpoint only validates and inserts, same per-row rules as the single-row Create. The whole batch is rejected (422, fields.installments [\"exceeds_receivable\"]) when the Deal's existing installments plus this batch would total more than its receivable: the Outstanding Balance rule: latest Accepted Quote's taxable amount + VAT when priced, else the Deal value; skipped when that receivable is 0. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6282,7 +6282,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Records money received on a Deal. amount (cash received, net of WHT) must be \u003e 0; method must be a valid PaymentMethod; paid_at defaults to now. Optional: wht_amount (\u003e= 0, default 0 — withholding tax the customer deducted; counts as settled), wht_certificate_received (default false — the 50 ทวิ certificate), document_number (FlowAccount receipt/tax-invoice number, max 64 chars, blank = null), installment_id (a PaymentInstallment of the same Deal; that installment is settled first). paid_at may not be after today (server-local, 422). A Lost Deal takes no payments (422). A non-empty document_number already on another non-deleted Payment is 409. If the Deal's cash + WHT would then exceed its receivable (latest Accepted Quote's taxable amount + VAT when it has priced items, else the Deal value) by more than 0.005 it's a 422 on amount (\"exceeds_receivable\") unless allow_overpayment: true. Writes a payment created audit entry. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create. api-system-spec.md §7.5.",
+                "description": "Records money received on a Deal. amount (cash received, net of WHT) must be \u003e 0; method must be a valid PaymentMethod; paid_at defaults to now. Optional: wht_amount (\u003e= 0, default 0, withholding tax the customer deducted; counts as settled), wht_certificate_received (default false, the 50 ทวิ certificate), document_number (FlowAccount receipt/tax-invoice number, max 64 chars, blank = null), installment_id (a PaymentInstallment of the same Deal; that installment is settled first). paid_at may not be after today (server-local, 422). A Lost Deal takes no payments (422). A non-empty document_number already on another non-deleted Payment is 409. If the Deal's cash + WHT would then exceed its receivable (latest Accepted Quote's taxable amount + VAT when it has priced items, else the Deal value) by more than 0.005 it's a 422 on amount (\"exceeds_receivable\") unless allow_overpayment: true. Writes a payment created audit entry. Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may create. api-system-spec.md §7.5.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6479,7 +6479,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Uploads a PDF quote in place of line items — sets file_name/file_url/file_size/uploaded_at. If the PDF looks like a FlowAccount quotation export, best-effort extraction also pre-fills items/scope_of_work/reference_number/issue_date/vat/wht/notes (see extraction_status/extraction_warnings on the response); extraction is never fatal — a PDF that isn't a FlowAccount export still uploads with extraction_status \"failed\". Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §7.4.",
+                "description": "Uploads a PDF quote in place of line items: sets file_name/file_url/file_size/uploaded_at. If the PDF looks like a FlowAccount quotation export, best-effort extraction also pre-fills items/scope_of_work/reference_number/issue_date/vat/wht/notes (see extraction_status/extraction_warnings on the response); extraction is never fatal: a PDF that isn't a FlowAccount export still uploads with extraction_status \"failed\". Only the Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §7.4.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -6551,7 +6551,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns a single Deal by ID, plus the read-only value_quote_number (number of the Accepted quote its value is synced from — value_quote_id — else null).",
+                "description": "Returns a single Deal by ID, plus the read-only value_quote_number (number of the Accepted quote its value is synced from: value_quote_id, else null).",
                 "produces": [
                     "application/json"
                 ],
@@ -6590,7 +6590,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Full update of a Deal — same validation as Create. An omitted stage/status keeps the stored value; moving from a Won/Lost stage to an open one sets status open. Moving a Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) out of Won is 409 (WON_DEAL_PROTECTED) for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Writes a stage_changed audit log entry when the submitted stage differs from the deal's current one. Only the assigned Sales Rep (or Admin/Sales Manager) may update; a Sales Rep may keep or claim the deal but not reassign it to another rep or unassign it (403). A changed assigned_to must be an active sales-role user (422); likewise a changed channel must be an active Lead source, while an unchanged one (e.g. a Prospect source carried over by conversion) is not re-checked. value/company_id changes write an updated audit entry and an assigned_to change a reassigned one. While value_quote_id is set (value synced from an Accepted quote), a value different from the stored one is 422 fields.value [\"synced_from_quote\"]; resending the same value is fine. The response adds value_quote_number. api-system-spec.md §7.1.",
+                "description": "Full update of a Deal, same validation as Create. An omitted stage/status keeps the stored value; moving from a Won/Lost stage to an open one sets status open. Moving a Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) out of Won is 409 (WON_DEAL_PROTECTED) for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Writes a stage_changed audit log entry when the submitted stage differs from the deal's current one. Only the assigned Sales Rep (or Admin/Sales Manager) may update; a Sales Rep may keep or claim the deal but not reassign it to another rep or unassign it (403). A changed assigned_to must be an active sales-role user (422); likewise a changed channel must be an active Lead source, while an unchanged one (e.g. a Prospect source carried over by conversion) is not re-checked. value/company_id changes write an updated audit entry and an assigned_to change a reassigned one. While value_quote_id is set (value synced from an Accepted quote), a value different from the stored one is 422 fields.value [\"synced_from_quote\"]; resending the same value is fine. The response adds value_quote_number. api-system-spec.md §7.1.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6675,7 +6675,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft-delete (AuditedModel) — recoverable via Restore/Trash below, and written to the audit log (action deleted). Only the assigned Sales Rep (or Admin/Sales Manager) may delete. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), stored in the audit entry.",
+                "description": "Soft-delete (AuditedModel): recoverable via Restore/Trash below, and written to the audit log (action deleted). Only the assigned Sales Rep (or Admin/Sales Manager) may delete. A Won Deal with money attached (a non-deleted Payment, any installment, or a signed Contract) is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), stored in the audit entry.",
                 "tags": [
                     "deals"
                 ],
@@ -7033,7 +7033,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Sets the Deal's assigned_to, writing a reassigned audit log entry. Stricter than the deals group's default access — Sales Rep cannot call this.",
+                "description": "Sets the Deal's assigned_to, writing a reassigned audit log entry. Stricter than the deals group's default access: Sales Rep cannot call this.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7141,7 +7141,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets status to won/lost alongside stage — or open (clearing lost_reason) on a move into any other stage — and re-derives probability in the same transaction; writes a stage_changed audit log entry per §8.5's explicit minimum scope. Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon is enabled and the deal has no Contract with status Signed. A move into a Lost stage requires lost_reason (422), unless the Deal is already Lost with one stored, or outcome_review is sent. Optional outcome_review (a review's editable fields, no result): on a move INTO Won/Lost (status not already won/lost) it is validated (422, field keys prefixed \"outcome_review.\") and created in the same transaction with result won/lost, plus an outcome_reviewed audit row; a move into Lost without lost_reason derives it from the review's primary_reason. Ignored on any other move. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or Admin/Sales Manager) may move it.",
+                "description": "Dedicated endpoint for the Kanban drag-and-drop quick-move. Sets status to won/lost alongside stage, or open (clearing lost_reason) on a move into any other stage, and re-derives probability in the same transaction; writes a stage_changed audit log entry per §8.5's explicit minimum scope. Moving into a stage resolved as Won is blocked (422) if AppSettings.RequireSignedContractBeforeWon is enabled and the deal has no Contract with status Signed. A move into a Lost stage requires lost_reason (422), unless the Deal is already Lost with one stored, or outcome_review is sent. Optional outcome_review (a review's editable fields, no result): on a move INTO Won/Lost (status not already won/lost) it is validated (422, field keys prefixed \"outcome_review.\") and created in the same transaction with result won/lost, plus an outcome_reviewed audit row; a move into Lost without lost_reason derives it from the review's primary_reason. Ignored on any other move. Moving a Won Deal with money attached out of Won is 409 WON_DEAL_PROTECTED for non-managers; a manager must pass ?reason= (409 REASON_REQUIRED without it), recorded in a won_reversed audit entry. Only the assigned Sales Rep (or Admin/Sales Manager) may move it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7185,7 +7185,7 @@
                         "headers": {
                             "X-Lane-Rebalanced": {
                                 "type": "string",
-                                "description": "\\\"true\\\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
+                                "description": "\\\"true\\\" when the destination lane was renumbered to 1..n: refetch the lane, its other cards' positions changed"
                             }
                         }
                     },
@@ -7559,7 +7559,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Lead counts keyed by status under the same filters as GET /leads, minus status itself — the Leads list's status-pill counts. A status with no Leads is omitted. Admin/Sales Rep/Sales Manager/Marketing only.",
+                "description": "Lead counts keyed by status under the same filters as GET /leads, minus status itself: the Leads list's status-pill counts. A status with no Leads is omitted. Admin/Sales Rep/Sales Manager/Marketing only.",
                 "produces": [
                     "application/json"
                 ],
@@ -7666,7 +7666,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any authenticated role (deliberately open — e.g. reachable from Prospect conversion).",
+                "description": "Any authenticated role (deliberately open, e.g. reachable from Prospect conversion).",
                 "produces": [
                     "application/json"
                 ],
@@ -7777,7 +7777,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Soft-delete — recoverable via Restore/Trash.",
+                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Soft-delete: recoverable via Restore/Trash.",
                 "tags": [
                     "leads"
                 ],
@@ -7891,7 +7891,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed — FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, the Lead's own linked Contact (contact_id) is reused when it is live and in the resolved company, else a Contact in the company with the same email (case-insensitive). A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.",
+                "description": "Admin/Sales Rep/Sales Manager, and only if the caller owns the lead or has manager-level write access. Converts a Lead into a Deal, reusing or creating the linked Company/Contact as needed: FR-CRM-004, api-system-spec.md §3. deal.custom_fields (optional) is type-checked like Deal Create's, but required custom fields aren't enforced here. The new deal gets Deal Create's validation: value \u003e= 0, a valid expected_close_date, an active stage/channel, a valid business_unit, lost_reason on a Lost stage, the signed-contract gate on a Won stage, and status following the stage's Won/Lost flags. A Sales Rep cannot assign the deal to another rep. An explicit company_id/contact_id must exist, and the contact must belong to that company. Without contact_id, the Lead's own linked Contact (contact_id) is reused when it is live and in the resolved company, else a Contact in the company with the same email (case-insensitive). A created Company is named company_name, else the Lead's soft-deleted Company's name, else the Lead's name. Fails if the lead was already converted, including by a concurrent request. The Lead's status becomes the qualified stage (disqualified_reason cleared) and converted_deal_id is set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -8566,7 +8566,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "FR-CRM-007 — the Lead's score recomputed live (internal/scoring): score (rounded) and score_exact, band and band_style, classification and sales_ready, parts (fit, behavior, intent, recency — each with its raw points, full points, 0–100 score, weight, weighted contribution and the matched criteria, count = matching occurrences), marketing_score, sales_score, last_engaged_at and days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.",
+                "description": "FR-CRM-007: the Lead's score recomputed live (internal/scoring): score (rounded) and score_exact, band and band_style, classification and sales_ready, parts (fit, behavior, intent, recency; each with its raw points, full points, 0–100 score, weight, weighted contribution and the matched criteria, count = matching occurrences), marketing_score, sales_score, last_engaged_at and days_since_engaged. Readable without Admin access to /admin/lead-scoring-criteria.",
                 "produces": [
                     "application/json"
                 ],
@@ -8608,7 +8608,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or \"\" clears it, omitted keeps it); a move to any other status clears it. Optional outcome_review (a review's editable fields, no result): on a move INTO the Qualified- or Disqualified-flagged stage it is validated (422, field keys prefixed \"outcome_review.\") and created in the same transaction with result qualified/disqualified, plus an outcome_reviewed audit row; into Disqualified without disqualified_reason, the review's primary_reason becomes it. Ignored on any other move.",
+                "description": "Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move: unlike the full-record `PUT /leads/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. Mirrors DealHandler.UpdateStage. disqualified_reason (optional) is stored when the new status is the disqualified stage (null or \"\" clears it, omitted keeps it); a move to any other status clears it. Optional outcome_review (a review's editable fields, no result): on a move INTO the Qualified- or Disqualified-flagged stage it is validated (422, field keys prefixed \"outcome_review.\") and created in the same transaction with result qualified/disqualified, plus an outcome_reviewed audit row; into Disqualified without disqualified_reason, the review's primary_reason becomes it. Ignored on any other move.",
                 "consumes": [
                     "application/json"
                 ],
@@ -8646,7 +8646,7 @@
                         "headers": {
                             "X-Lane-Rebalanced": {
                                 "type": "string",
-                                "description": "\\\"true\\\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
+                                "description": "\\\"true\\\" when the destination lane was renumbered to 1..n: refetch the lane, its other cards' positions changed"
                             }
                         }
                     },
@@ -10965,7 +10965,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns the key's id, name, prefix, the staff user it acts as (and that user's role), and its scopes — a quick way for an integration to check its own access.",
+                "description": "Returns the key's id, name, prefix, the staff user it acts as (and that user's role), and its scopes: a quick way for an integration to check its own access.",
                 "produces": [
                     "application/json"
                 ],
@@ -10990,7 +10990,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns every currently active option value the Open API validates against: industry (free text, shown here as a reference list rather than an enforced one — any value is still accepted), size, revenue_size, role_title, Lead/Prospect sources, Prospect and Deal pipeline stages (in board order), product categories and active tags, plus the fixed project statuses, task priorities, campaign types and lead event types. Lets an external integrator discover valid values without a staff login.",
+                "description": "Returns every currently active option value the Open API validates against: industry (free text, shown here as a reference list rather than an enforced one, any value is still accepted), size, revenue_size, role_title, Lead/Prospect sources, Prospect and Deal pipeline stages (in board order), product categories and active tags, plus the fixed project statuses, task priorities, campaign types and lead event types. Lets an external integrator discover valid values without a staff login.",
                 "produces": [
                     "application/json"
                 ],
@@ -12755,7 +12755,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Hard delete, with a payment_installment deleted audit entry holding the row as it was. Payments linked to it (installment_id, deleted ones included) are unlinked, not deleted — their money rejoins the Deal's waterfall. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.",
+                "description": "Hard delete, with a payment_installment deleted audit entry holding the row as it was. Payments linked to it (installment_id, deleted ones included) are unlinked, not deleted: their money rejoins the Deal's waterfall. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may delete.",
                 "tags": [
                     "payment-installments"
                 ],
@@ -13162,7 +13162,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. Full edit of the catalog entry's own fields — distinct from Deactivate, which only ever flips is_active off and is left as the dedicated \"remove from catalog\" action.",
+                "description": "Admin-only. Full edit of the catalog entry's own fields: distinct from Deactivate, which only ever flips is_active off and is left as the dedicated \"remove from catalog\" action.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13222,7 +13222,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin-only. Sets is_active: false — the dedicated \"remove from catalog\" action, leaving existing Customer-Product references intact.",
+                "description": "Admin-only. Sets is_active: false; the dedicated \"remove from catalog\" action, leaving existing Customer-Product references intact.",
                 "produces": [
                     "application/json"
                 ],
@@ -13263,7 +13263,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paginated cross-company Project view (the single-Company view ListForCompany can't provide) — merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Operation-role field restriction only affects Update). FR-CRM-067.",
+                "description": "Paginated cross-company Project view (the single-Company view ListForCompany can't provide): merges the Company name into each Project. Open to any authenticated role; no field-level RBAC applies to List (the Operation-role field restriction only affects Update). FR-CRM-067.",
                 "produces": [
                     "application/json"
                 ],
@@ -13392,7 +13392,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Operation role is restricted to only status and production_reference — sending any other JSON body key as Operation returns 403. Writes an audit-log entry when status changes (FR-CRM-082).",
+                "description": "Any authenticated role may call this endpoint, but field access is enforced inside the handler by the caller's role (§8.3/§1.7): Sales/Admin/other roles may update any field in projectForm; a caller with the Operation role is restricted to only status and production_reference; sending any other JSON body key as Operation returns 403. Writes an audit-log entry when status changes (FR-CRM-082).",
                 "consumes": [
                     "application/json"
                 ],
@@ -13951,7 +13951,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft-deletes a Potential Customer (AuditedModel) — recoverable via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may only delete their own potential customers.",
+                "description": "Soft-deletes a Potential Customer (AuditedModel): recoverable via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may only delete their own potential customers.",
                 "tags": [
                     "prospects"
                 ],
@@ -14297,7 +14297,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /prospects/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. status \"Converted\" still cannot be set directly (only via POST /prospects/:id/convert). Mirrors DealHandler.UpdateStage/LeadHandler.UpdateStatus.",
+                "description": "Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move: unlike the full-record `PUT /prospects/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. status \"Converted\" still cannot be set directly (only via POST /prospects/:id/convert). Mirrors DealHandler.UpdateStage/LeadHandler.UpdateStatus.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14335,7 +14335,7 @@
                         "headers": {
                             "X-Lane-Rebalanced": {
                                 "type": "string",
-                                "description": "\\\"true\\\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
+                                "description": "\\\"true\\\" when the destination lane was renumbered to 1..n: refetch the lane, its other cards' positions changed"
                             }
                         }
                     },
@@ -14377,7 +14377,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns every saved Quote Template, newest first. Not paginated — expected to stay small (a handful of reusable starting points, not a growing archive).",
+                "description": "Returns every saved Quote Template, newest first. Not paginated: expected to stay small (a handful of reusable starting points, not a growing archive).",
                 "produces": [
                     "application/json"
                 ],
@@ -14447,7 +14447,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Hard-deletes a Quote Template — no trash/restore (see models.QuoteTemplate's doc).",
+                "description": "Hard-deletes a Quote Template: no trash/restore (see models.QuoteTemplate's doc).",
                 "tags": [
                     "quote-templates"
                 ],
@@ -14581,7 +14581,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates status/items and every other Quote field (number excepted — immutable after Create). Status moves follow models.CanTransitionQuoteStatus (draft→sent/accepted/rejected, sent→draft/accepted/rejected, accepted→rejected; an expired Sent quote can't be accepted), else 409. An Accepted/Rejected quote is read-only: changing any other field is a 409 (resending stored values is not). One Accepted quote per Deal (409 naming the existing one). Accepting a quote with priced items sets the Deal's value to its pre-VAT taxable amount (rounded to satang) and the Deal's value_quote_id to it (deal audit value_synced); moving that quote to rejected clears value_quote_id, keeping the value (value_unsynced). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §7.4.",
+                "description": "Updates status/items and every other Quote field (number excepted: immutable after Create). Status moves follow models.CanTransitionQuoteStatus (draft→sent/accepted/rejected, sent→draft/accepted/rejected, accepted→rejected; an expired Sent quote can't be accepted), else 409. An Accepted/Rejected quote is read-only: changing any other field is a 409 (resending stored values is not). One Accepted quote per Deal (409 naming the existing one). Accepting a quote with priced items sets the Deal's value to its pre-VAT taxable amount (rounded to satang) and the Deal's value_quote_id to it (deal audit value_synced); moving that quote to rejected clears value_quote_id, keeping the value (value_unsynced). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §7.4.",
                 "consumes": [
                     "application/json"
                 ],
@@ -15231,7 +15231,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Reviewed closed Deals (newest review matching the Deal's status, same window/filters as /reports/outcomes) grouped by competitor_name — trimmed, case-insensitive, shown in the newest spelling; blank names excluded. wins/losses = won/lost Deals naming it, lost_value = their lost value, top_loss_reasons = top 3 primary reasons of those losses (count DESC). Sorted by losses DESC, wins DESC, name.",
+                "description": "Reviewed closed Deals (newest review matching the Deal's status, same window/filters as /reports/outcomes) grouped by competitor_name: trimmed, case-insensitive, shown in the newest spelling; blank names excluded. wins/losses = won/lost Deals naming it, lost_value = their lost value, top_loss_reasons = top 3 primary reasons of those losses (count DESC). Sorted by losses DESC, wins DESC, name.",
                 "produces": [
                     "application/json"
                 ],
@@ -15364,7 +15364,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source \"quote\"), else the Deal value (\"deal_value\") — including an Accepted uploaded PDF whose extraction found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.",
+                "description": "Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source \"quote\"), else the Deal value (\"deal_value\"), including an Accepted uploaded PDF whose extraction found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.",
                 "produces": [
                     "application/json"
                 ],
@@ -15538,7 +15538,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Total vs. Converted Prospect counts and conversion rate, grouped by prospect source — Marketing's own funnel report, one stage earlier than the Lead source conversion report. Open to Admin, Marketing, Sales Manager, and Sales Rep (a wider role set than the rest of the reports group, which is Admin/Sales Manager only).",
+                "description": "Total vs. Converted Prospect counts and conversion rate, grouped by prospect source: Marketing's own funnel report, one stage earlier than the Lead source conversion report. Open to Admin, Marketing, Sales Manager, and Sales Rep (a wider role set than the rest of the reports group, which is Admin/Sales Manager only).",
                 "produces": [
                     "application/json"
                 ],
@@ -16298,7 +16298,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any authenticated role — open so tag pickers on Companies/Deals/Contacts can populate. Returns a paginated list of tags. Filters: category, status, search (matches name).",
+                "description": "Any authenticated role: open so tag pickers on Companies/Deals/Contacts can populate. Returns a paginated list of tags. Filters: category, status, search (matches name).",
                 "produces": [
                     "application/json"
                 ],
@@ -17333,7 +17333,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any authenticated role — not Admin-restricted, §2.2. Lightweight active-user list (id, name, email, role) for assignee dropdowns; role lets a picker offer only the sales-pipeline roles (Admin, Sales Rep, Sales Manager, Marketing) that assigned_to accepts.",
+                "description": "Any authenticated role, not Admin-restricted, §2.2. Lightweight active-user list (id, name, email, role) for assignee dropdowns; role lets a picker offer only the sales-pipeline roles (Admin, Sales Rep, Sales Manager, Marketing) that assigned_to accepts.",
                 "produces": [
                     "application/json"
                 ],
@@ -17411,7 +17411,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin only. Creates a user account; email must be on the allowed company domain. If password is omitted, a temporary password is generated and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false) a password is refused with 422 and the account gets none — it signs in with Google. The response never includes password_hash (excluded via json:\"-\").",
+                "description": "Admin only. Creates a user account; email must be on the allowed company domain. If password is omitted, a temporary password is generated and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false) a password is refused with 422 and the account gets none; it signs in with Google. The response never includes password_hash (excluded via json:\"-\").",
                 "consumes": [
                     "application/json"
                 ],
@@ -17776,7 +17776,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Admin only. Restores a soft-deleted user. Leaves is_active false — an Admin re-activates separately via Update.",
+                "description": "Admin only. Restores a soft-deleted user. Leaves is_active false: an Admin re-activates separately via Update.",
                 "produces": [
                     "application/json"
                 ],
@@ -17828,7 +17828,7 @@
                     "type": "boolean"
                 },
                 "key_prefix": {
-                    "description": "KeyPrefix is the raw key's first utils.APIKeyPrefixLen chars (the\n\"sk_live_\" marker plus a few bytes of the secret) — stored only so an\nAdmin can tell keys apart in the list UI without the full secret ever\ntouching the DB.",
+                    "description": "KeyPrefix is the raw key's first utils.APIKeyPrefixLen chars (the\n\"sk_live_\" marker plus a few bytes of the secret): stored only so an\nAdmin can tell keys apart in the list UI without the full secret ever\ntouching the DB.",
                     "type": "string"
                 },
                 "last_used_at": {
@@ -17841,7 +17841,7 @@
                     "type": "integer"
                 },
                 "revoked_at": {
-                    "description": "RevokedAt/RevokedBy record a soft revoke (IsActive=false) — kept\ninstead of deleting the row so a revoked key's audit trail (who made\nit, when, who killed it) survives for the Admin API-key list.",
+                    "description": "RevokedAt/RevokedBy record a soft revoke (IsActive=false): kept\ninstead of deleting the row so a revoked key's audit trail (who made\nit, when, who killed it) survives for the Admin API-key list.",
                     "type": "string"
                 },
                 "revoked_by": {
@@ -17877,18 +17877,18 @@
                     "type": "string"
                 },
                 "created_by_id": {
-                    "description": "CreatedByID — the author: the only user who may edit the activity\n(ActivityHandler.Update).",
+                    "description": "CreatedByID: the author: the only user who may edit the activity\n(ActivityHandler.Update).",
                     "type": "integer"
                 },
                 "edited_at": {
-                    "description": "EditedAt — when the author last edited it (PUT /activities/:id); nil\nif never. Separate from UpdatedAt, which a backdated create also sets.",
+                    "description": "EditedAt, when the author last edited it (PUT /activities/:id); nil\nif never. Separate from UpdatedAt, which a backdated create also sets.",
                     "type": "string"
                 },
                 "id": {
                     "type": "integer"
                 },
                 "mentioned_user_ids": {
-                    "description": "MentionedUserIDs — the teammates this note @mentions (FR-CRM-034),\nas accepted by ActivityHandler.Create (handlers/mentions.go): each was\nnotified in-app. The note itself keeps the readable \"@First Last\".",
+                    "description": "MentionedUserIDs: the teammates this note @mentions (FR-CRM-034),\nas accepted by ActivityHandler.Create (handlers/mentions.go): each was\nnotified in-app. The note itself keeps the readable \"@First Last\".",
                     "type": "array",
                     "items": {
                         "type": "integer"
@@ -17901,7 +17901,7 @@
                     "type": "integer"
                 },
                 "related_type": {
-                    "description": "Composite index on (related_type, related_id) — every List query filters\non both together (see ActivityHandler.List), so this is far more\neffective than two separate single-column indexes bitmap-AND'd together.",
+                    "description": "Composite index on (related_type, related_id); every List query filters\non both together (see ActivityHandler.List), so this is far more\neffective than two separate single-column indexes bitmap-AND'd together.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
@@ -18068,7 +18068,7 @@
                     "type": "integer"
                 },
                 "campaign_max_targets": {
-                    "description": "CampaignMaxTargets — the most people one campaign run may create tasks\nfor (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to\nMaxCampaignTargetsLimit; 200 by default (2026-12-05; was fixed at 200).",
+                    "description": "CampaignMaxTargets: the most people one campaign run may create tasks\nfor (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to\nMaxCampaignTargetsLimit; 200 by default (2026-12-05; was fixed at 200).",
                     "type": "integer"
                 },
                 "company_address": {
@@ -18102,7 +18102,7 @@
                     "type": "integer"
                 },
                 "last_weekly_digest_at": {
-                    "description": "LastWeeklyDigestAt — when the digest last went out; server-set only,\nso a restart mid-Monday can't send the same week twice.",
+                    "description": "LastWeeklyDigestAt, when the digest last went out; server-set only,\nso a restart mid-Monday can't send the same week twice.",
                     "type": "string"
                 },
                 "lead_score_band_style": {
@@ -18161,7 +18161,7 @@
                     "type": "integer"
                 },
                 "lead_scoring_mql_threshold": {
-                    "description": "LeadScoringMqlThreshold — FR-CRM-007: the MQL band's lower bound (see\nthe lead score model below). Lives here rather than a new\nsingleton table since it's one more Admin-tunable number, same shape as\nthe two fields above.",
+                    "description": "LeadScoringMqlThreshold: FR-CRM-007: the MQL band's lower bound (see\nthe lead score model below). Lives here rather than a new\nsingleton table since it's one more Admin-tunable number, same shape as\nthe two fields above.",
                     "type": "integer"
                 },
                 "quarterly_sales_target": {
@@ -18172,18 +18172,18 @@
                     "type": "string"
                 },
                 "require_signed_contract_before_won": {
-                    "description": "RequireSignedContractBeforeWon — FR-CRM-045: \"configurable, not\nhard-enforced by default,\" so it defaults false. When true,\nDealHandler blocks a Deal from moving into Won (via Create, Update, or\nUpdateStage) unless it already has at least one Contract with\nstatus Signed.",
+                    "description": "RequireSignedContractBeforeWon: FR-CRM-045: \"configurable, not\nhard-enforced by default,\" so it defaults false. When true,\nDealHandler blocks a Deal from moving into Won (via Create, Update, or\nUpdateStage) unless it already has at least one Contract with\nstatus Signed.",
                     "type": "boolean"
                 },
                 "smtp_configured": {
-                    "description": "SMTPConfigured — read-only, derived from config.Config.SMTPHost at\nrequest time (SettingsHandler.Get/Update set it), never persisted\n(gorm:\"-\"). Task due-date email reminders (internal/notifier,\ninternal/utils/mailer.go) silently no-op with only a server-side log\nline when SMTP_HOST is unset — this is the only place an Admin can see\nthat from the app itself, closing a \"why aren't reminder emails\narriving\" gap with zero visibility before this.",
+                    "description": "SMTPConfigured: read-only, derived from config.Config.SMTPHost at\nrequest time (SettingsHandler.Get/Update set it), never persisted\n(gorm:\"-\"). Task due-date email reminders (internal/notifier,\ninternal/utils/mailer.go) silently no-op with only a server-side log\nline when SMTP_HOST is unset; this is the only place an Admin can see\nthat from the app itself, closing a \"why aren't reminder emails\narriving\" gap with zero visibility before this.",
                     "type": "boolean"
                 },
                 "updated_at": {
                     "type": "string"
                 },
                 "weekly_digest_enabled": {
-                    "description": "WeeklyDigestEnabled — the Monday-morning Overview Pipeline email to\nAdmins and Sales Managers (internal/notifier/weekly_digest.go). On by\ndefault; it only ever sends when SMTP is configured.",
+                    "description": "WeeklyDigestEnabled: the Monday-morning Overview Pipeline email to\nAdmins and Sales Managers (internal/notifier/weekly_digest.go). On by\ndefault; it only ever sends when SMTP is configured.",
                     "type": "boolean"
                 }
             }
@@ -18192,7 +18192,7 @@
             "type": "object",
             "properties": {
                 "caption": {
-                    "description": "Caption — an optional line about the file, shown under its name.",
+                    "description": "Caption: an optional line about the file, shown under its name.",
                     "type": "string"
                 },
                 "category": {
@@ -18223,7 +18223,7 @@
                     "type": "integer"
                 },
                 "related_type": {
-                    "description": "Composite index on (related_type, related_id) — every List query filters\non both together (see AttachmentHandler.List), same reasoning as Activity's.",
+                    "description": "Composite index on (related_type, related_id); every List query filters\non both together (see AttachmentHandler.List), same reasoning as Activity's.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AttachmentRelatedType"
@@ -18386,7 +18386,7 @@
                     "type": "string"
                 },
                 "business_category": {
-                    "description": "BusinessCategory (หมวดธุรกิจ) is what the company does, in words — the\nregistered objective when filled from the DBD lookup\n(CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.\nLike BranchCode, an update that omits it keeps the saved value.",
+                    "description": "BusinessCategory (หมวดธุรกิจ) is what the company does, in words: the\nregistered objective when filled from the DBD lookup\n(CompanyRegistry.ObjectiveTH), else free text; at most 255 characters.\nLike BranchCode, an update that omits it keeps the saved value.",
                     "type": "string"
                 },
                 "created_at": {
@@ -18396,7 +18396,7 @@
                     "type": "integer"
                 },
                 "custom_fields": {
-                    "description": "CustomFields — Admin-defined custom field values; see Deal.CustomFields.",
+                    "description": "CustomFields: Admin-defined custom field values; see Deal.CustomFields.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
@@ -18428,7 +18428,7 @@
                     "type": "string"
                 },
                 "province": {
-                    "description": "Province (จังหวัด) — free text; the form offers Thailand's 77\nprovinces but any name is accepted (a branch abroad, an old spelling).",
+                    "description": "Province (จังหวัด): free text; the form offers Thailand's 77\nprovinces but any name is accepted (a branch abroad, an old spelling).",
                     "type": "string"
                 },
                 "registry": {
@@ -18603,7 +18603,7 @@
                     "type": "integer"
                 },
                 "custom_fields": {
-                    "description": "CustomFields — Admin-defined custom field values; see Deal.CustomFields.",
+                    "description": "CustomFields: Admin-defined custom field values; see Deal.CustomFields.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CustomFieldValues"
@@ -18627,7 +18627,7 @@
                     "type": "boolean"
                 },
                 "line_id": {
-                    "description": "LineID — the contact's LINE ID (optional; carried over from the\nPotential Customer/Lead a conversion created this Contact from).",
+                    "description": "LineID: the contact's LINE ID (optional; carried over from the\nPotential Customer/Lead a conversion created this Contact from).",
                     "type": "string"
                 },
                 "marketing_consent": {
@@ -18643,7 +18643,7 @@
                     "type": "string"
                 },
                 "status": {
-                    "description": "index — mirrors Company.Status's own index: List/Export both filter on\nthis column (applyContactFilters), same as Company's, so it shouldn't\nbe the one AuditedModel resource among the two left doing a sequential\nscan for that filter as the table grows.",
+                    "description": "index: mirrors Company.Status's own index: List/Export both filter on\nthis column (applyContactFilters), same as Company's, so it shouldn't\nbe the one AuditedModel resource among the two left doing a sequential\nscan for that filter as the table grows.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActiveArchivedStatus"
@@ -18678,7 +18678,7 @@
                     "type": "integer"
                 },
                 "effective_status": {
-                    "description": "EffectiveStatus is the read-derived status to display: \"expired\" once a\nSigned contract's EndDate has passed, else Status. Never stored or\naccepted on write — Status stays \"signed\", so the Won gate\n(validateContractSignedBeforeWon, the frontend's useContractGate) keeps\ncounting it, and a client that saves Status back never turns a\nlapsed-but-signed contract into a stored \"expired\" one. Filled by the\nAfterFind/AfterSave hooks below; see EffectiveStatusAt.",
+                    "description": "EffectiveStatus is the read-derived status to display: \"expired\" once a\nSigned contract's EndDate has passed, else Status. Never stored or\naccepted on write: Status stays \"signed\", so the Won gate\n(validateContractSignedBeforeWon, the frontend's useContractGate) keeps\ncounting it, and a client that saves Status back never turns a\nlapsed-but-signed contract into a stored \"expired\" one. Filled by the\nAfterFind/AfterSave hooks below; see EffectiveStatusAt.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContractStatus"
@@ -18819,7 +18819,7 @@
             "type": "object",
             "properties": {
                 "billing_cycle": {
-                    "description": "BillingCycle/Price describe what the renewal is worth — informational\n(and shown in the renewal Task), not used to generate any invoice:\ninvoices are issued in FlowAccount, charged via a Contract.",
+                    "description": "BillingCycle/Price describe what the renewal is worth: informational\n(and shown in the renewal Task), not used to generate any invoice:\ninvoices are issued in FlowAccount, charged via a Contract.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.BillingCycle"
@@ -18964,7 +18964,7 @@
                     ]
                 },
                 "position": {
-                    "description": "Position orders this Deal's Kanban card within its own Stage lane only —\nnever compared across stages. Set to MAX(position)+1 in its lane on\nCreate (including Lead conversion) and on any lane change that carries\nno position (the edit form, a dropdown-move), and to the client's\nmidpoint of its new neighbors on a drag-move (DealHandler.UpdateStage),\nso siblings normally never need rewriting. When a drop lands within\n1e-6 of a neighbor the lane is renumbered 1..n instead\n(handlers/card_position.go). See database.BackfillCardPositions for\npre-existing rows.",
+                    "description": "Position orders this Deal's Kanban card within its own Stage lane only;\nnever compared across stages. Set to MAX(position)+1 in its lane on\nCreate (including Lead conversion) and on any lane change that carries\nno position (the edit form, a dropdown-move), and to the client's\nmidpoint of its new neighbors on a drag-move (DealHandler.UpdateStage),\nso siblings normally never need rewriting. When a drop lands within\n1e-6 of a neighbor the lane is renumbered 1..n instead\n(handlers/card_position.go). See database.BackfillCardPositions for\npre-existing rows.",
                     "type": "number"
                 },
                 "previous_stage": {
@@ -19023,7 +19023,7 @@
                     "type": "integer"
                 },
                 "won_at": {
-                    "description": "WonAt is when the Deal became Won (status won), nil while it isn't —\nwhat the dashboard and reports count \"won this period\" by, rather than\ncreated_at. Kept in step with Status by the BeforeSave hook (won_at.go)\non every struct write; see database.BackfillDealWonAt for older rows.",
+                    "description": "WonAt is when the Deal became Won (status won), nil while it isn't:\nwhat the dashboard and reports count \"won this period\" by, rather than\ncreated_at. Kept in step with Status by the BeforeSave hook (won_at.go)\non every struct write; see database.BackfillDealWonAt for older rows.",
                     "type": "string"
                 }
             }
@@ -19193,7 +19193,7 @@
                     "type": "boolean"
                 },
                 "business_unit": {
-                    "description": "BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a\nlightweight tag of which Project or Product this Lead is interested\nin, not a real FK into the Project/CustomerProduct tables (api-system-\nspec.md §7.1/§7.4 note this exact distinction for Deal; same applies\nhere). Carried over automatically to the Deal on conversion.",
+                    "description": "BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go): a\nlightweight tag of which Project or Product this Lead is interested\nin, not a real FK into the Project/CustomerProduct tables (api-system-\nspec.md §7.1/§7.4 note this exact distinction for Deal; same applies\nhere). Carried over automatically to the Deal on conversion.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit"
@@ -19254,14 +19254,14 @@
                     "type": "boolean"
                 },
                 "job_title": {
-                    "description": "Fit inputs — scoring facts about the person. Optional on PUT: an\nomitted field keeps the stored value.",
+                    "description": "Fit inputs: scoring facts about the person. Optional on PUT: an\nomitted field keeps the stored value.",
                     "type": "string"
                 },
                 "last_engaged_at": {
                     "type": "string"
                 },
                 "line_id": {
-                    "description": "LineID — the contact's LINE ID (optional; carried over from the\nPotential Customer on conversion).",
+                    "description": "LineID: the contact's LINE ID (optional; carried over from the\nPotential Customer on conversion).",
                     "type": "string"
                 },
                 "location": {
@@ -19283,7 +19283,7 @@
                     "type": "string"
                 },
                 "position": {
-                    "description": "Position orders this Lead's Kanban card within its own Status lane only —\nsee Deal.Position's doc comment (deal.go) for the full scheme; mirrored\nhere identically, driven by LeadHandler.UpdateStatus.",
+                    "description": "Position orders this Lead's Kanban card within its own Status lane only;\nsee Deal.Position's doc comment (deal.go) for the full scheme; mirrored\nhere identically, driven by LeadHandler.UpdateStatus.",
                     "type": "number"
                 },
                 "previous_stage": {
@@ -19291,14 +19291,14 @@
                     "type": "string"
                 },
                 "prospect_id": {
-                    "description": "ProspectID is set when this Lead originated from a Marketing Prospect\nvia ProspectHandler.Convert (nil for a Lead created directly) — mirrors\nDeal.LeadID's back-reference to its own originating record.",
+                    "description": "ProspectID is set when this Lead originated from a Marketing Prospect\nvia ProspectHandler.Convert (nil for a Lead created directly): mirrors\nDeal.LeadID's back-reference to its own originating record.",
                     "type": "integer"
                 },
                 "referred_by_id": {
                     "type": "integer"
                 },
                 "referred_by_type": {
-                    "description": "ReferredByType/ReferredByID capture which existing Company or Contact\nreferred this Lead in (relevant when Source is \"Referral\", but not\nenforced to only that source — a rep can still record it if the source\nchanges later). Both-or-neither: validated together in the handler\n(models.IsValidReferrerType, activity.go), not via a DB constraint.\nTyped as ActivityRelatedType itself (not a bare string) so it stays\ncompile-time-consistent with every other enum field on this struct\n(Source/Status/BusinessUnit below) — restricted to just company/contact\nof that broader enum's values, since Deal/Prospect aren't valid referrers.",
+                    "description": "ReferredByType/ReferredByID capture which existing Company or Contact\nreferred this Lead in (relevant when Source is \"Referral\", but not\nenforced to only that source: a rep can still record it if the source\nchanges later). Both-or-neither: validated together in the handler\n(models.IsValidReferrerType, activity.go), not via a DB constraint.\nTyped as ActivityRelatedType itself (not a bare string) so it stays\ncompile-time-consistent with every other enum field on this struct\n(Source/Status/BusinessUnit below): restricted to just company/contact\nof that broader enum's values, since Deal/Prospect aren't valid referrers.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
@@ -19306,14 +19306,14 @@
                     ]
                 },
                 "sales_ready": {
-                    "description": "SalesReady is a rep's manual \"Mark Sales Ready\" — classification stays\n\"sql\" through every rescore while it's set.",
+                    "description": "SalesReady is a rep's manual \"Mark Sales Ready\": classification stays\n\"sql\" through every rescore while it's set.",
                     "type": "boolean"
                 },
                 "sales_score": {
                     "type": "integer"
                 },
                 "score": {
-                    "description": "Score/Classification — FR-CRM-006/007. Score (0–100) = Σ part score ×\nits weight (internal/scoring), recomputed whenever an input changes\nand daily (Recency, decay). The four part scores are each 0–100.\nScoreBand is the band Score falls in (cold, warm, mql, sql, hot — or\na–d with the \"grades\" band style). MarketingScore and SalesScore\n(0–100) split engagement points by track. LastEngagedAt is what\nRecency counts from. Classification is the older 3-way bucket, kept\nfor its consumers: \"sql\" for a rep's manual Sales Ready mark or an\nsql/hot (a/b) band, \"mql\" for the mql (c) band, else \"none\".",
+                    "description": "Score/Classification: FR-CRM-006/007. Score (0–100) = Σ part score ×\nits weight (internal/scoring), recomputed whenever an input changes\nand daily (Recency, decay). The four part scores are each 0–100.\nScoreBand is the band Score falls in (cold, warm, mql, sql, hot, or\na–d with the \"grades\" band style). MarketingScore and SalesScore\n(0–100) split engagement points by track. LastEngagedAt is what\nRecency counts from. Classification is the older 3-way bucket, kept\nfor its consumers: \"sql\" for a rep's manual Sales Ready mark or an\nsql/hot (a/b) band, \"mql\" for the mql (c) band, else \"none\".",
                     "type": "integer"
                 },
                 "score_band": {
@@ -19684,7 +19684,7 @@
             "type": "object",
             "properties": {
                 "create_task": {
-                    "description": "CreateTask — AutoMigrate adds this NOT NULL DEFAULT true, which also\nbackfills every pre-existing rule to true. Create must write an\nexplicit false itself (GORM omits zero values for defaulted columns).",
+                    "description": "CreateTask: AutoMigrate adds this NOT NULL DEFAULT true, which also\nbackfills every pre-existing rule to true. Create must write an\nexplicit false itself (GORM omits zero values for defaulted columns).",
                     "type": "boolean"
                 },
                 "created_at": {
@@ -19700,7 +19700,7 @@
                     "type": "integer"
                 },
                 "entity_type": {
-                    "description": "varchar(32), not (16) — \"payment_installment\" (20 chars) needs the\nextra room; widened rather than shortening the value once RecipientRole\non this same struct already uses varchar(32).",
+                    "description": "varchar(32), not (16): \"payment_installment\" (20 chars) needs the\nextra room; widened rather than shortening the value once RecipientRole\non this same struct already uses varchar(32).",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationEntityType"
@@ -19867,7 +19867,7 @@
             "type": "object",
             "properties": {
                 "amount": {
-                    "description": "Amount is the cash that arrived — net of any withholding tax.",
+                    "description": "Amount is the cash that arrived: net of any withholding tax.",
                     "type": "number"
                 },
                 "created_at": {
@@ -19893,7 +19893,7 @@
                     "type": "integer"
                 },
                 "installment_id": {
-                    "description": "InstallmentID optionally pins this payment to one PaymentInstallment of\nthe same Deal. Linked payments settle their own installment first; the\nrest still waterfall in due-date order (utils.\nComputeInstallmentStatusesFromPayments). App-level reference only, like\nevery other id column here — PaymentInstallmentHandler.Delete clears it.",
+                    "description": "InstallmentID optionally pins this payment to one PaymentInstallment of\nthe same Deal. Linked payments settle their own installment first; the\nrest still waterfall in due-date order (utils.\nComputeInstallmentStatusesFromPayments). App-level reference only, like\nevery other id column here: PaymentInstallmentHandler.Delete clears it.",
                     "type": "integer"
                 },
                 "method": {
@@ -19916,7 +19916,7 @@
                     "type": "number"
                 },
                 "wht_certificate_received": {
-                    "description": "WhtCertificateReceived tracks whether the customer's withholding tax\ncertificate (หนังสือรับรองการหักภาษี ณ ที่จ่าย, \"50 ทวิ\") has arrived —\naccounting needs it to claim the WHT credit, and it often lags the\npayment by weeks.",
+                    "description": "WhtCertificateReceived tracks whether the customer's withholding tax\ncertificate (หนังสือรับรองการหักภาษี ณ ที่จ่าย, \"50 ทวิ\") has arrived:\naccounting needs it to claim the WHT credit, and it often lags the\npayment by weeks.",
                     "type": "boolean"
                 }
             }
@@ -19976,7 +19976,7 @@
                     "type": "integer"
                 },
                 "default_probability": {
-                    "description": "DefaultProbability is the win probability a Deal entering this stage\ngets when none is given (utils.DefaultProbabilityFor) — derived from\nthe flags and the stage's place in the funnel, never stored. Filled on\nevery /admin/pipeline-stages response so the frontend prefills the\nserver's number rather than keeping a table of its own.",
+                    "description": "DefaultProbability is the win probability a Deal entering this stage\ngets when none is given (utils.DefaultProbabilityFor): derived from\nthe flags and the stage's place in the funnel, never stored. Filled on\nevery /admin/pipeline-stages response so the frontend prefills the\nserver's number rather than keeping a table of its own.",
                     "type": "integer"
                 },
                 "deleted_at": {
@@ -20111,7 +20111,7 @@
                     "type": "string"
                 },
                 "completion_files": {
-                    "description": "CompletionFiles — the last closure's evidence files (0 to 5), in\nupload order. completion_file_url/completion_file_name mirror the\nfirst one, for clients written when a closure took a single file.",
+                    "description": "CompletionFiles: the last closure's evidence files (0 to 5), in\nupload order. completion_file_url/completion_file_name mirror the\nfirst one, for clients written when a closure took a single file.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CompletionFile"
@@ -20137,7 +20137,7 @@
                     "type": "integer"
                 },
                 "expected_proposal_date": {
-                    "description": "ExpectedProposalDate/ExpectedStartDate are planning estimates set by\nSales before work is confirmed — distinct from StartDate (which is\nrecord-creation time, not a schedule) and TargetEndDate (the deadline\nthe projects-at-risk report checks). Both nullable: unknown until\nestimated.",
+                    "description": "ExpectedProposalDate/ExpectedStartDate are planning estimates set by\nSales before work is confirmed: distinct from StartDate (which is\nrecord-creation time, not a schedule) and TargetEndDate (the deadline\nthe projects-at-risk report checks). Both nullable: unknown until\nestimated.",
                     "type": "string"
                 },
                 "expected_start_date": {
@@ -20159,7 +20159,7 @@
                     "type": "string"
                 },
                 "status": {
-                    "description": "index — List/Export both filter on this column (applyProjectFilters);\npreviously the one status column among Company/Contact/Project left\nunindexed despite the identical filter shape.",
+                    "description": "index: List/Export both filter on this column (applyProjectFilters);\npreviously the one status column among Company/Contact/Project left\nunindexed despite the identical filter shape.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectStatus"
@@ -20204,7 +20204,7 @@
                     "type": "integer"
                 },
                 "business_unit": {
-                    "description": "BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a\nlightweight tag of which Project or Product this Prospect is interested\nin, not a real FK. Carried over automatically to the Lead on conversion.",
+                    "description": "BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go): a\nlightweight tag of which Project or Product this Prospect is interested\nin, not a real FK. Carried over automatically to the Lead on conversion.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.BusinessUnit"
@@ -20250,7 +20250,7 @@
                     "type": "integer"
                 },
                 "line_id": {
-                    "description": "LineID — the contact's LINE ID (optional, free text).",
+                    "description": "LineID: the contact's LINE ID (optional, free text).",
                     "type": "string"
                 },
                 "marketing_consent": {
@@ -20266,7 +20266,7 @@
                     "type": "string"
                 },
                 "position": {
-                    "description": "Position orders this Prospect's Kanban card within its own Status lane\nonly — see Deal.Position's doc comment (deal.go) for the full scheme;\nmirrored here identically, driven by ProspectHandler.UpdateStatus.",
+                    "description": "Position orders this Prospect's Kanban card within its own Status lane\nonly; see Deal.Position's doc comment (deal.go) for the full scheme;\nmirrored here identically, driven by ProspectHandler.UpdateStatus.",
                     "type": "number"
                 },
                 "previous_stage": {
@@ -20332,7 +20332,7 @@
                     "type": "integer"
                 },
                 "description": {
-                    "description": "Description — same as PipelineStage.Description, for Prospects.",
+                    "description": "Description, same as PipelineStage.Description, for Prospects.",
                     "type": "string"
                 },
                 "id": {
@@ -20351,7 +20351,7 @@
                     "type": "integer"
                 },
                 "stale_days": {
-                    "description": "StaleDays — same as PipelineStage.StaleDays, for Prospects.",
+                    "description": "StaleDays, same as PipelineStage.StaleDays, for Prospects.",
                     "type": "integer"
                 },
                 "updated_at": {
@@ -20386,18 +20386,18 @@
                     "type": "string"
                 },
                 "credit_days": {
-                    "description": "CreditDays is purely informational context for ValidityDate (which\nalready serves as the actual due date/\"ครบกำหนด\") — how many days of\ncredit were granted, not itself used in any date arithmetic here.",
+                    "description": "CreditDays is purely informational context for ValidityDate (which\nalready serves as the actual due date/\"ครบกำหนด\"): how many days of\ncredit were granted, not itself used in any date arithmetic here.",
                     "type": "integer"
                 },
                 "deal_id": {
                     "type": "integer"
                 },
                 "discount_total": {
-                    "description": "DiscountTotal is a flat currency amount subtracted once from the\nitems' summed (already-per-item-discounted) subtotal — independent of\neach QuoteItem's own DiscountPercent above.",
+                    "description": "DiscountTotal is a flat currency amount subtracted once from the\nitems' summed (already-per-item-discounted) subtotal: independent of\neach QuoteItem's own DiscountPercent above.",
                     "type": "number"
                 },
                 "extraction_status": {
-                    "description": "ExtractionStatus/ExtractionWarnings record the outcome of best-effort\nfield extraction from an uploaded FlowAccount PDF (Upload handler,\nutils.ExtractFlowAccountQuote) — nil/empty for every Quote created the\nnormal line-item way, since extraction never runs for those. \"ok\": every\nfield extraction looked for was found and self-consistent. \"partial\":\nsome fields extracted, ExtractionWarnings lists what's missing/suspect\n(e.g. a recomputed total that doesn't match the PDF's printed one) —\nthe rep should double-check those before Sending. \"failed\": the upload\nstill succeeded and the file is still attached, but the PDF didn't look\nlike a FlowAccount export at all (or had no readable text layer), so\nnothing was pre-filled. A pointer for the same AutoMigrate-hazard\nreason as Number above — existing rows never had this column.",
+                    "description": "ExtractionStatus/ExtractionWarnings record the outcome of best-effort\nfield extraction from an uploaded FlowAccount PDF (Upload handler,\nutils.ExtractFlowAccountQuote): nil/empty for every Quote created the\nnormal line-item way, since extraction never runs for those. \"ok\": every\nfield extraction looked for was found and self-consistent. \"partial\":\nsome fields extracted, ExtractionWarnings lists what's missing/suspect\n(e.g. a recomputed total that doesn't match the PDF's printed one):\nthe rep should double-check those before Sending. \"failed\": the upload\nstill succeeded and the file is still attached, but the PDF didn't look\nlike a FlowAccount export at all (or had no readable text layer), so\nnothing was pre-filled. A pointer for the same AutoMigrate-hazard\nreason as Number above: existing rows never had this column.",
                     "type": "string"
                 },
                 "extraction_warnings": {
@@ -20422,7 +20422,7 @@
                     "type": "string"
                 },
                 "issue_date": {
-                    "description": "IssueDate is the quote's \"as of\" date (rendered as \"วันที่\" in the\nquotation-builder reference) — parsed the same permissive way as\nValidityDate via ParseFlexDate.",
+                    "description": "IssueDate is the quote's \"as of\" date (rendered as \"วันที่\" in the\nquotation-builder reference): parsed the same permissive way as\nValidityDate via ParseFlexDate.",
                     "type": "string"
                 },
                 "items": {
@@ -20432,18 +20432,18 @@
                     }
                 },
                 "notes": {
-                    "description": "Notes prints on the exported PDF (payment terms, validity terms,\netc.) — InternalNotes deliberately never does; see ExportPDF, which\nonly ever reads Notes.",
+                    "description": "Notes prints on the exported PDF (payment terms, validity terms,\netc.): InternalNotes deliberately never does; see ExportPDF, which\nonly ever reads Notes.",
                     "type": "string"
                 },
                 "number": {
-                    "description": "Number is a generated, immutable document number (e.g. \"QT2026080004\")\nassigned once at Create time via utils.NextDocumentNumber — never\nuser-edited afterward. See internal/utils/document_number.go. A\npointer, not a plain string with \"not null\": AutoMigrate ADD COLUMN\nNOT NULL on a table that already has rows would fail outright on any\npre-existing database (same class of hazard database.go already\navoids for other columns) — every Quote row created going forward\nalways gets one, but rows from before this field existed stay nil\nrather than requiring a backfill. A unique index tolerates any number\nof NULLs in Postgres, so this doesn't relax uniqueness for quotes that\ndo have a Number.",
+                    "description": "Number is a generated, immutable document number (e.g. \"QT2026080004\")\nassigned once at Create time via utils.NextDocumentNumber; never\nuser-edited afterward. See internal/utils/document_number.go. A\npointer, not a plain string with \"not null\": AutoMigrate ADD COLUMN\nNOT NULL on a table that already has rows would fail outright on any\npre-existing database (same class of hazard database.go already\navoids for other columns); every Quote row created going forward\nalways gets one, but rows from before this field existed stay nil\nrather than requiring a backfill. A unique index tolerates any number\nof NULLs in Postgres, so this doesn't relax uniqueness for quotes that\ndo have a Number.",
                     "type": "string"
                 },
                 "price_type": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.QuotePriceType"
                 },
                 "reference_number": {
-                    "description": "ReferenceNumber is free-text, user-entered (e.g. the customer's own PO\nnumber) — unrelated to Number above, which this system generates.",
+                    "description": "ReferenceNumber is free-text, user-entered (e.g. the customer's own PO\nnumber): unrelated to Number above, which this system generates.",
                     "type": "string"
                 },
                 "revision_no": {
@@ -20454,7 +20454,7 @@
                     "type": "integer"
                 },
                 "scope_of_work": {
-                    "description": "ScopeOfWork is a free-text narrative describing the overall engagement\n(deliverables/phases/terms) — separate from each line item's own\nDescription, which stays a short per-item label. Optional; rendered as\na wrapped paragraph above the line-items table in ExportPDF.",
+                    "description": "ScopeOfWork is a free-text narrative describing the overall engagement\n(deliverables/phases/terms): separate from each line item's own\nDescription, which stays a short per-item label. Optional; rendered as\na wrapped paragraph above the line-items table in ExportPDF.",
                     "type": "string"
                 },
                 "status": {
@@ -20470,7 +20470,7 @@
                     "type": "string"
                 },
                 "vat_enabled": {
-                    "description": "VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals — no\nseparate rate field, since 7% is the statutory rate, not something a\nquote should be able to override.",
+                    "description": "VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals: no\nseparate rate field, since 7% is the statutory rate, not something a\nquote should be able to override.",
                     "type": "boolean"
                 },
                 "wht_enabled": {
@@ -20489,7 +20489,7 @@
                     "type": "string"
                 },
                 "discount_percent": {
-                    "description": "DiscountPercent (0-100) reduces this item's own line total —\nindependent of Quote.DiscountTotal, which is a further flat-amount\ndiscount applied once across the whole quote's subtotal. Defaults to\n0 (no discount), so every item created before this field existed\nbehaves exactly as before.",
+                    "description": "DiscountPercent (0-100) reduces this item's own line total:\nindependent of Quote.DiscountTotal, which is a further flat-amount\ndiscount applied once across the whole quote's subtotal. Defaults to\n0 (no discount), so every item created before this field existed\nbehaves exactly as before.",
                     "type": "number"
                 },
                 "price": {
@@ -20732,18 +20732,18 @@
             "type": "object",
             "properties": {
                 "assigned_to": {
-                    "description": "AssignedTo is a TaskHandler.List filter column — indexed for the same\nreason Deal.AssignedTo/Lead.AssignedTo are.",
+                    "description": "AssignedTo is a TaskHandler.List filter column: indexed for the same\nreason Deal.AssignedTo/Lead.AssignedTo are.",
                     "type": "integer"
                 },
                 "campaign_id": {
-                    "description": "CampaignID links a task to the Campaign it was bulk-created for (see\nCampaignHandler.BulkCreateTasks) — nullable, since most tasks aren't\ncreated as part of a campaign.",
+                    "description": "CampaignID links a task to the Campaign it was bulk-created for (see\nCampaignHandler.BulkCreateTasks): nullable, since most tasks aren't\ncreated as part of a campaign.",
                     "type": "integer"
                 },
                 "created_at": {
                     "type": "string"
                 },
                 "description": {
-                    "description": "Description is a free-text elaboration on Title, optional — kept as a\nseparate field rather than folded into Title so the task list can show\na short name with the fuller detail available on demand.",
+                    "description": "Description is a free-text elaboration on Title, optional: kept as a\nseparate field rather than folded into Title so the task list can show\na short name with the fuller detail available on demand.",
                     "type": "string"
                 },
                 "due_date": {
@@ -20769,7 +20769,7 @@
                     "type": "string"
                 },
                 "priority": {
-                    "description": "Priority is a plain triage label (Low/Medium/High) — display-only, no\nautomated behavior (unlike Status), same spirit as Deal.LostReason.",
+                    "description": "Priority is a plain triage label (Low/Medium/High): display-only, no\nautomated behavior (unlike Status), same spirit as Deal.LostReason.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskPriority"
@@ -20780,7 +20780,7 @@
                     "type": "integer"
                 },
                 "related_type": {
-                    "description": "Composite index on (related_type, related_id) — every List query filters\non both together (see TaskHandler.List), same reasoning as Activity's.",
+                    "description": "Composite index on (related_type, related_id); every List query filters\non both together (see TaskHandler.List), same reasoning as Activity's.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskRelatedType"
@@ -21106,7 +21106,7 @@
                     "type": "string"
                 },
                 "must_change_password": {
-                    "description": "MustChangePassword is set whenever an Admin assigns this account's password\n(creation or reset) and cleared once the holder sets their own via\nPOST /auth/change-password — see middleware.RequirePasswordChanged.",
+                    "description": "MustChangePassword is set whenever an Admin assigns this account's password\n(creation or reset) and cleared once the holder sets their own via\nPOST /auth/change-password; see middleware.RequirePasswordChanged.",
                     "type": "boolean"
                 },
                 "notes": {
@@ -21163,7 +21163,7 @@
             "type": "object",
             "properties": {
                 "covered": {
-                    "description": "Covered is how much of this installment's Amount has been paid,\ncumulatively — see ComputeInstallmentStatusesFromPayments's doc for\nthe waterfall allocation this comes from.",
+                    "description": "Covered is how much of this installment's Amount has been paid,\ncumulatively; see ComputeInstallmentStatusesFromPayments's doc for\nthe waterfall allocation this comes from.",
                     "type": "number"
                 },
                 "installment": {
@@ -21651,7 +21651,7 @@
             "type": "object",
             "properties": {
                 "end_date": {
-                    "description": "EndDate — the term's end, YYYY-MM-DD or RFC 3339, stored as a date.\nOn Update, omitted keeps the stored value and null/\"\" clears it.",
+                    "description": "EndDate: the term's end, YYYY-MM-DD or RFC 3339, stored as a date.\nOn Update, omitted keeps the stored value and null/\"\" clears it.",
                     "type": "string"
                 },
                 "quote_id": {
@@ -21669,7 +21669,7 @@
                     "type": "integer"
                 },
                 "company_name": {
-                    "description": "CompanyName names the Company when Convert has to create one (no\ncompany_id, and the Lead has no live Company) — see\nresolveOrCreateCompany.",
+                    "description": "CompanyName names the Company when Convert has to create one (no\ncompany_id, and the Lead has no live Company); see\nresolveOrCreateCompany.",
                     "type": "string"
                 },
                 "contact_id": {
@@ -21745,7 +21745,7 @@
             "type": "object",
             "properties": {
                 "billing_cycle": {
-                    "description": "BillingCycle/Price describe what the renewal is worth — informational\n(and shown in the renewal Task), not used to generate any invoice:\ninvoices are issued in FlowAccount, charged via a Contract.",
+                    "description": "BillingCycle/Price describe what the renewal is worth: informational\n(and shown in the renewal Task), not used to generate any invoice:\ninvoices are issued in FlowAccount, charged via a Contract.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.BillingCycle"
@@ -21898,7 +21898,7 @@
                     ]
                 },
                 "position": {
-                    "description": "Position orders this Deal's Kanban card within its own Stage lane only —\nnever compared across stages. Set to MAX(position)+1 in its lane on\nCreate (including Lead conversion) and on any lane change that carries\nno position (the edit form, a dropdown-move), and to the client's\nmidpoint of its new neighbors on a drag-move (DealHandler.UpdateStage),\nso siblings normally never need rewriting. When a drop lands within\n1e-6 of a neighbor the lane is renumbered 1..n instead\n(handlers/card_position.go). See database.BackfillCardPositions for\npre-existing rows.",
+                    "description": "Position orders this Deal's Kanban card within its own Stage lane only;\nnever compared across stages. Set to MAX(position)+1 in its lane on\nCreate (including Lead conversion) and on any lane change that carries\nno position (the edit form, a dropdown-move), and to the client's\nmidpoint of its new neighbors on a drag-move (DealHandler.UpdateStage),\nso siblings normally never need rewriting. When a drop lands within\n1e-6 of a neighbor the lane is renumbered 1..n instead\n(handlers/card_position.go). See database.BackfillCardPositions for\npre-existing rows.",
                     "type": "number"
                 },
                 "previous_stage": {
@@ -21960,7 +21960,7 @@
                     "type": "string"
                 },
                 "won_at": {
-                    "description": "WonAt is when the Deal became Won (status won), nil while it isn't —\nwhat the dashboard and reports count \"won this period\" by, rather than\ncreated_at. Kept in step with Status by the BeforeSave hook (won_at.go)\non every struct write; see database.BackfillDealWonAt for older rows.",
+                    "description": "WonAt is when the Deal became Won (status won), nil while it isn't:\nwhat the dashboard and reports count \"won this period\" by, rather than\ncreated_at. Kept in step with Status by the BeforeSave hook (won_at.go)\non every struct write; see database.BackfillDealWonAt for older rows.",
                     "type": "string"
                 }
             }
@@ -22108,7 +22108,7 @@
             "type": "object",
             "properties": {
                 "lost_reason": {
-                    "description": "LostReason is required on a move into a Lost stage, as on PUT (a\nDeal already Lost with a stored reason may omit it to reposition) —\nthe Kanban drag and the Overview Pipeline's side panel (FR-CRM-123)\nboth ask for it. Ignored on a move into any other stage.",
+                    "description": "LostReason is required on a move into a Lost stage, as on PUT (a\nDeal already Lost with a stored reason may omit it to reposition):\nthe Kanban drag and the Overview Pipeline's side panel (FR-CRM-123)\nboth ask for it. Ignored on a move into any other stage.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LostReason"
@@ -22124,7 +22124,7 @@
                     ]
                 },
                 "position": {
-                    "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Stage lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0) — see\nDeal.Position's doc comment (models/deal.go).",
+                    "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Stage lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0); see\nDeal.Position's doc comment (models/deal.go).",
                     "type": "number"
                 },
                 "stage": {
@@ -22265,7 +22265,7 @@
             "type": "object",
             "properties": {
                 "accuracy_ratio": {
-                    "description": "AccuracyRatio is ActualWonToDate / WeightedForecast, 0 when\nWeightedForecast is 0 (nothing to divide by — e.g. a very early\nquarter with no snapshots yet).",
+                    "description": "AccuracyRatio is ActualWonToDate / WeightedForecast, 0 when\nWeightedForecast is 0 (nothing to divide by, e.g. a very early\nquarter with no snapshots yet).",
                     "type": "number"
                 },
                 "actual_won_to_date": {
@@ -22389,7 +22389,7 @@
                     "type": "string"
                 },
                 "classification": {
-                    "description": "Classification — FR-CRM-007. Only \"sql\" is honored as an explicit\nmanual override (a rep marking a Lead \"sales-ready\"); any other value\n(including empty) falls back to the auto-computed mql/none result from\ncomputeAndClassify, so a client can't accidentally set \"mql\" directly.",
+                    "description": "Classification: FR-CRM-007. Only \"sql\" is honored as an explicit\nmanual override (a rep marking a Lead \"sales-ready\"); any other value\n(including empty) falls back to the auto-computed mql/none result from\ncomputeAndClassify, so a client can't accidentally set \"mql\" directly.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadClassification"
@@ -22403,7 +22403,7 @@
                     "type": "integer"
                 },
                 "disqualified_reason": {
-                    "description": "DisqualifiedReason — see resolveLeadDisqualifiedReason: kept while\nthe Lead stays disqualified and the key is omitted, cleared when it\nleaves the disqualified stage.",
+                    "description": "DisqualifiedReason; see resolveLeadDisqualifiedReason: kept while\nthe Lead stays disqualified and the key is omitted, cleared when it\nleaves the disqualified stage.",
                     "type": "string"
                 },
                 "email": {
@@ -22413,7 +22413,7 @@
                     "type": "boolean"
                 },
                 "job_title": {
-                    "description": "Lead-scoring Fit inputs and the manual Sales Ready mark — pointers so\nan omitted field keeps the stored value on PUT (older clients don't\nsend them). sales_ready: false clears a mark; classification \"sql\"\nstill sets one.",
+                    "description": "Lead-scoring Fit inputs and the manual Sales Ready mark: pointers so\nan omitted field keeps the stored value on PUT (older clients don't\nsend them). sales_ready: false clears a mark; classification \"sql\"\nstill sets one.",
                     "type": "string"
                 },
                 "line_id": {
@@ -22567,7 +22567,7 @@
             "type": "object",
             "properties": {
                 "disqualified_reason": {
-                    "description": "DisqualifiedReason (optional) — see resolveLeadDisqualifiedReason:\nstored when moving into the disqualified stage, kept there when\nomitted, cleared on any move out of it.",
+                    "description": "DisqualifiedReason (optional); see resolveLeadDisqualifiedReason:\nstored when moving into the disqualified stage, kept there when\nomitted, cleared on any move out of it.",
                     "type": "string"
                 },
                 "outcome_review": {
@@ -22579,7 +22579,7 @@
                     ]
                 },
                 "position": {
-                    "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Status lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0) — see\nLead.Position's doc comment (models/lead.go).",
+                    "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Status lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0); see\nLead.Position's doc comment (models/lead.go).",
                     "type": "number"
                 },
                 "status": {
@@ -22746,15 +22746,15 @@
                     "type": "integer"
                 },
                 "actor_id": {
-                    "description": "ActorID — who caused it: the mentioning user. Nil for task reminders.",
+                    "description": "ActorID, who caused it: the mentioning user. Nil for task reminders.",
                     "type": "integer"
                 },
                 "actor_name": {
-                    "description": "ActorName — the mentioning user's \"First Last\"; \"\" for task reminders.",
+                    "description": "ActorName: the mentioning user's \"First Last\"; \"\" for task reminders.",
                     "type": "string"
                 },
                 "body": {
-                    "description": "Body — the start of the Activity notes for a mention; \"\" otherwise.",
+                    "description": "Body: the start of the Activity notes for a mention; \"\" otherwise.",
                     "type": "string"
                 },
                 "created_at": {
@@ -22779,7 +22779,7 @@
                     "type": "string"
                 },
                 "related_type": {
-                    "description": "RelatedType/RelatedID/RelatedName — the Deal/Contact/Company/\nProspect/Lead the source Task or Activity belongs to.",
+                    "description": "RelatedType/RelatedID/RelatedName: the Deal/Contact/Company/\nProspect/Lead the source Task or Activity belongs to.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
@@ -22790,7 +22790,7 @@
                     "type": "integer"
                 },
                 "task_status": {
-                    "description": "TaskStatus/DueDate — the Task's current state, for task_* rows.",
+                    "description": "TaskStatus/DueDate: the Task's current state, for task_* rows.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TaskStatus"
@@ -22798,11 +22798,11 @@
                     ]
                 },
                 "team_card_id": {
-                    "description": "TeamCardID — the Team Board card the alert is about (team_card_*\nkinds); listed as related_type \"team_card\" / related_id.",
+                    "description": "TeamCardID: the Team Board card the alert is about (team_card_*\nkinds); listed as related_type \"team_card\" / related_id.",
                     "type": "integer"
                 },
                 "title": {
-                    "description": "Title — the Task title or the Activity subject at the time of the\nalert, so the list reads the way it did when it fired.",
+                    "description": "Title: the Task title or the Activity subject at the time of the\nalert, so the list reads the way it did when it fired.",
                     "type": "string"
                 },
                 "user_id": {
@@ -22815,7 +22815,7 @@
             "type": "object",
             "properties": {
                 "create_task": {
-                    "description": "CreateTask — optional; defaults to true on Create, unchanged on Update\nwhen omitted.",
+                    "description": "CreateTask: optional; defaults to true on Create, unchanged on Update\nwhen omitted.",
                     "type": "boolean"
                 },
                 "entity_type": {
@@ -23248,7 +23248,7 @@
             "type": "object",
             "properties": {
                 "allow_overpayment": {
-                    "description": "AllowOverpayment lets this save take the Deal's settled total (cash +\nWHT) past its receivable; without it that's a 422. Not stored — the\naudit entry records that it was used.",
+                    "description": "AllowOverpayment lets this save take the Deal's settled total (cash +\nWHT) past its receivable; without it that's a 422. Not stored: the\naudit entry records that it was used.",
                     "type": "boolean"
                 },
                 "amount": {
@@ -23258,7 +23258,7 @@
                     "type": "string"
                 },
                 "installment_id": {
-                    "description": "InstallmentID is raw so Update can tell \"absent\" (keep) from null\n(unlink) from a number (link) — a plain *uint can't.",
+                    "description": "InstallmentID is raw so Update can tell \"absent\" (keep) from null\n(unlink) from a number (link): a plain *uint can't.",
                     "type": "integer"
                 },
                 "method": {
@@ -23382,7 +23382,7 @@
                     "type": "integer"
                 },
                 "company_name": {
-                    "description": "CompanyName — see convertRequest.CompanyName.",
+                    "description": "CompanyName; see convertRequest.CompanyName.",
                     "type": "string"
                 },
                 "contact_id": {
@@ -23463,7 +23463,7 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProspectStatus"
                 },
                 "tags": {
-                    "description": "Tags is settable directly here (unlike Lead's own leadForm, which only\nexposes tags via bulk-tag) — mirrors Contact's simpler pattern instead,\nsince Marketing editing a single Prospect's tags one at a time from its\ndetail page is a real, expected workflow.",
+                    "description": "Tags is settable directly here (unlike Lead's own leadForm, which only\nexposes tags via bulk-tag): mirrors Contact's simpler pattern instead,\nsince Marketing editing a single Prospect's tags one at a time from its\ndetail page is a real, expected workflow.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -23507,7 +23507,7 @@
             "type": "object",
             "properties": {
                 "position": {
-                    "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Status lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0) — see\nProspect.Position's doc comment (models/prospect.go).",
+                    "description": "Position is the Kanban drag-drop's computed insertion point within the\ndestination Status lane (a pointer so an omitted field, e.g. the mobile\ndropdown-move, is distinguishable from an explicit 0); see\nProspect.Position's doc comment (models/prospect.go).",
                     "type": "number"
                 },
                 "status": {
@@ -23543,7 +23543,7 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.QuotePriceType"
                 },
                 "reference_number": {
-                    "description": "The rest are all optional/additive (quotation-builder rebuild) — a\ncaller that omits them entirely (any pre-existing client) behaves\nexactly as before: zero-value CreditDays/WhtRate/DiscountTotal, empty\nPriceType (defaulted below), VatEnabled/WhtEnabled left at whatever\nthe existing row already has on Update, or their model defaults on\nCreate.",
+                    "description": "The rest are all optional/additive (quotation-builder rebuild): a\ncaller that omits them entirely (any pre-existing client) behaves\nexactly as before: zero-value CreditDays/WhtRate/DiscountTotal, empty\nPriceType (defaulted below), VatEnabled/WhtEnabled left at whatever\nthe existing row already has on Update, or their model defaults on\nCreate.",
                     "type": "string"
                 },
                 "scope_of_work": {
@@ -23609,7 +23609,7 @@
                     "type": "string"
                 },
                 "credit_days": {
-                    "description": "CreditDays is purely informational context for ValidityDate (which\nalready serves as the actual due date/\"ครบกำหนด\") — how many days of\ncredit were granted, not itself used in any date arithmetic here.",
+                    "description": "CreditDays is purely informational context for ValidityDate (which\nalready serves as the actual due date/\"ครบกำหนด\"): how many days of\ncredit were granted, not itself used in any date arithmetic here.",
                     "type": "integer"
                 },
                 "deal_id": {
@@ -23619,11 +23619,11 @@
                     "type": "string"
                 },
                 "discount_total": {
-                    "description": "DiscountTotal is a flat currency amount subtracted once from the\nitems' summed (already-per-item-discounted) subtotal — independent of\neach QuoteItem's own DiscountPercent above.",
+                    "description": "DiscountTotal is a flat currency amount subtracted once from the\nitems' summed (already-per-item-discounted) subtotal: independent of\neach QuoteItem's own DiscountPercent above.",
                     "type": "number"
                 },
                 "extraction_status": {
-                    "description": "ExtractionStatus/ExtractionWarnings record the outcome of best-effort\nfield extraction from an uploaded FlowAccount PDF (Upload handler,\nutils.ExtractFlowAccountQuote) — nil/empty for every Quote created the\nnormal line-item way, since extraction never runs for those. \"ok\": every\nfield extraction looked for was found and self-consistent. \"partial\":\nsome fields extracted, ExtractionWarnings lists what's missing/suspect\n(e.g. a recomputed total that doesn't match the PDF's printed one) —\nthe rep should double-check those before Sending. \"failed\": the upload\nstill succeeded and the file is still attached, but the PDF didn't look\nlike a FlowAccount export at all (or had no readable text layer), so\nnothing was pre-filled. A pointer for the same AutoMigrate-hazard\nreason as Number above — existing rows never had this column.",
+                    "description": "ExtractionStatus/ExtractionWarnings record the outcome of best-effort\nfield extraction from an uploaded FlowAccount PDF (Upload handler,\nutils.ExtractFlowAccountQuote): nil/empty for every Quote created the\nnormal line-item way, since extraction never runs for those. \"ok\": every\nfield extraction looked for was found and self-consistent. \"partial\":\nsome fields extracted, ExtractionWarnings lists what's missing/suspect\n(e.g. a recomputed total that doesn't match the PDF's printed one):\nthe rep should double-check those before Sending. \"failed\": the upload\nstill succeeded and the file is still attached, but the PDF didn't look\nlike a FlowAccount export at all (or had no readable text layer), so\nnothing was pre-filled. A pointer for the same AutoMigrate-hazard\nreason as Number above: existing rows never had this column.",
                     "type": "string"
                 },
                 "extraction_warnings": {
@@ -23648,7 +23648,7 @@
                     "type": "string"
                 },
                 "issue_date": {
-                    "description": "IssueDate is the quote's \"as of\" date (rendered as \"วันที่\" in the\nquotation-builder reference) — parsed the same permissive way as\nValidityDate via ParseFlexDate.",
+                    "description": "IssueDate is the quote's \"as of\" date (rendered as \"วันที่\" in the\nquotation-builder reference): parsed the same permissive way as\nValidityDate via ParseFlexDate.",
                     "type": "string"
                 },
                 "items": {
@@ -23658,18 +23658,18 @@
                     }
                 },
                 "notes": {
-                    "description": "Notes prints on the exported PDF (payment terms, validity terms,\netc.) — InternalNotes deliberately never does; see ExportPDF, which\nonly ever reads Notes.",
+                    "description": "Notes prints on the exported PDF (payment terms, validity terms,\netc.): InternalNotes deliberately never does; see ExportPDF, which\nonly ever reads Notes.",
                     "type": "string"
                 },
                 "number": {
-                    "description": "Number is a generated, immutable document number (e.g. \"QT2026080004\")\nassigned once at Create time via utils.NextDocumentNumber — never\nuser-edited afterward. See internal/utils/document_number.go. A\npointer, not a plain string with \"not null\": AutoMigrate ADD COLUMN\nNOT NULL on a table that already has rows would fail outright on any\npre-existing database (same class of hazard database.go already\navoids for other columns) — every Quote row created going forward\nalways gets one, but rows from before this field existed stay nil\nrather than requiring a backfill. A unique index tolerates any number\nof NULLs in Postgres, so this doesn't relax uniqueness for quotes that\ndo have a Number.",
+                    "description": "Number is a generated, immutable document number (e.g. \"QT2026080004\")\nassigned once at Create time via utils.NextDocumentNumber; never\nuser-edited afterward. See internal/utils/document_number.go. A\npointer, not a plain string with \"not null\": AutoMigrate ADD COLUMN\nNOT NULL on a table that already has rows would fail outright on any\npre-existing database (same class of hazard database.go already\navoids for other columns); every Quote row created going forward\nalways gets one, but rows from before this field existed stay nil\nrather than requiring a backfill. A unique index tolerates any number\nof NULLs in Postgres, so this doesn't relax uniqueness for quotes that\ndo have a Number.",
                     "type": "string"
                 },
                 "price_type": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.QuotePriceType"
                 },
                 "reference_number": {
-                    "description": "ReferenceNumber is free-text, user-entered (e.g. the customer's own PO\nnumber) — unrelated to Number above, which this system generates.",
+                    "description": "ReferenceNumber is free-text, user-entered (e.g. the customer's own PO\nnumber): unrelated to Number above, which this system generates.",
                     "type": "string"
                 },
                 "revision_no": {
@@ -23680,7 +23680,7 @@
                     "type": "integer"
                 },
                 "scope_of_work": {
-                    "description": "ScopeOfWork is a free-text narrative describing the overall engagement\n(deliverables/phases/terms) — separate from each line item's own\nDescription, which stays a short per-item label. Optional; rendered as\na wrapped paragraph above the line-items table in ExportPDF.",
+                    "description": "ScopeOfWork is a free-text narrative describing the overall engagement\n(deliverables/phases/terms): separate from each line item's own\nDescription, which stays a short per-item label. Optional; rendered as\na wrapped paragraph above the line-items table in ExportPDF.",
                     "type": "string"
                 },
                 "status": {
@@ -23696,7 +23696,7 @@
                     "type": "string"
                 },
                 "vat_enabled": {
-                    "description": "VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals — no\nseparate rate field, since 7% is the statutory rate, not something a\nquote should be able to override.",
+                    "description": "VatEnabled toggles Thailand's fixed 7% VAT in ComputeQuoteTotals: no\nseparate rate field, since 7% is the statutory rate, not something a\nquote should be able to override.",
                     "type": "boolean"
                 },
                 "wht_enabled": {
@@ -23916,7 +23916,7 @@
                     "type": "number"
                 },
                 "leads": {
-                    "description": "Leads created in the window with this source; Qualified = those that\nreached Qualified (status Qualified, or already converted to a Deal —\nconversion leaves status at Qualified, but checking converted_deal_id\ntoo keeps a later status edit from hiding a real conversion).",
+                    "description": "Leads created in the window with this source; Qualified = those that\nreached Qualified (status Qualified, or already converted to a Deal:\nconversion leaves status at Qualified, but checking converted_deal_id\ntoo keeps a later status edit from hiding a real conversion).",
                     "type": "integer"
                 },
                 "qualified": {
@@ -23926,7 +23926,7 @@
                     "type": "string"
                 },
                 "win_rate": {
-                    "description": "WinRate = DealsWon / Leads × 100 — lead-to-won, the end-to-end yield\nof the source. 0 when Leads is 0.",
+                    "description": "WinRate = DealsWon / Leads × 100: lead-to-won, the end-to-end yield\nof the source. 0 when Leads is 0.",
                     "type": "number"
                 },
                 "won_value": {
@@ -24269,7 +24269,7 @@
                     "type": "string"
                 },
                 "must_change_password": {
-                    "description": "MustChangePassword is set whenever an Admin assigns this account's password\n(creation or reset) and cleared once the holder sets their own via\nPOST /auth/change-password — see middleware.RequirePasswordChanged.",
+                    "description": "MustChangePassword is set whenever an Admin assigns this account's password\n(creation or reset) and cleared once the holder sets their own via\nPOST /auth/change-password; see middleware.RequirePasswordChanged.",
                     "type": "boolean"
                 },
                 "notes": {

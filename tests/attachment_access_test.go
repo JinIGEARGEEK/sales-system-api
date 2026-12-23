@@ -32,7 +32,7 @@ func attachmentLinkBody(relatedType models.AttachmentRelatedType, relatedID uint
 	}
 }
 
-// TestAttachmentList_RequiresRelatedRecord — an unfiltered GET /attachments
+// TestAttachmentList_RequiresRelatedRecord: an unfiltered GET /attachments
 // used to return every attachment in the system, file URLs included, to any
 // authenticated role.
 func TestAttachmentList_RequiresRelatedRecord(t *testing.T) {
@@ -50,7 +50,7 @@ func TestAttachmentList_RequiresRelatedRecord(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, doJSON(t, app, req, nil).StatusCode, "unknown related_type")
 }
 
-// TestAttachmentList_ParentReadAccess — attachments on a Deal/Prospect/Quote
+// TestAttachmentList_ParentReadAccess: attachments on a Deal/Prospect/Quote
 // follow those records' salesPipelineRoles gate (Production 403s), while
 // Company attachments stay readable by every role, same as the Company.
 func TestAttachmentList_ParentReadAccess(t *testing.T) {
@@ -102,7 +102,7 @@ func TestAttachmentList_ParentReadAccess(t *testing.T) {
 	}
 }
 
-// TestAttachmentCreate_ParentMustExistAndBeWritable — attaching to a record
+// TestAttachmentCreate_ParentMustExistAndBeWritable: attaching to a record
 // that doesn't exist, or to a colleague's Deal/Lead/Prospect the caller
 // couldn't edit directly, used to succeed.
 func TestAttachmentCreate_ParentMustExistAndBeWritable(t *testing.T) {
@@ -150,7 +150,7 @@ func TestAttachmentCreate_ParentMustExistAndBeWritable(t *testing.T) {
 	})
 }
 
-// TestAttachmentCreate_ExternalURLMustBeHTTP — external_url is rendered as
+// TestAttachmentCreate_ExternalURLMustBeHTTP: external_url is rendered as
 // a link, so a javascript:/data: URL was a stored-XSS vector.
 func TestAttachmentCreate_ExternalURLMustBeHTTP(t *testing.T) {
 	app, db := testutil.App(t)
@@ -167,7 +167,7 @@ func TestAttachmentCreate_ExternalURLMustBeHTTP(t *testing.T) {
 	}
 }
 
-// TestUploads_RequirePasswordChanged — an account still on an
+// TestUploads_RequirePasswordChanged: an account still on an
 // Admin-assigned password is blocked from every /api/v1 route but the
 // password-change ones; /uploads must not be a way around that.
 func TestUploads_RequirePasswordChanged(t *testing.T) {

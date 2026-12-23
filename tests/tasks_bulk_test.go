@@ -58,7 +58,7 @@ func TestTasksBulkMarkDone_MarksAllAndAudits(t *testing.T) {
 
 // TestTasksBulkMarkDone_RejectsOtherRepsTasks guards the per-row CanWrite
 // check: a Sales Rep bulk-marking a task assigned to a different rep must be
-// forbidden (and the transaction must roll back — no task ends up done).
+// forbidden (and the transaction must roll back: no task ends up done).
 func TestTasksBulkMarkDone_RejectsOtherRepsTasks(t *testing.T) {
 	app, db := testutil.App(t)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)

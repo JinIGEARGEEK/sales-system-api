@@ -48,7 +48,7 @@ func mappedImport(t *testing.T, app *fiber.App, user *models.User, rows []mapped
 // TestImportMappedRows_DedupesLikeTheCSVImports guards that the generic
 // import reuses the CSV imports' matching: a Company by website domain (and
 // by name when a side has no website), a Contact by email within its
-// Company — across rows already in the database and earlier rows in the file.
+// Company: across rows already in the database and earlier rows in the file.
 func TestImportMappedRows_DedupesLikeTheCSVImports(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

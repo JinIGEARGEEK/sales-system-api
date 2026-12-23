@@ -7,11 +7,11 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// ProductCategoryOptionHandler — Admin CRUD for the configurable Product
+// ProductCategoryOptionHandler: Admin CRUD for the configurable Product
 // category list (Product.Category had no controlled list at all before
 // this). Mirrors LeadSourceHandler's shape: List/Create/Update/Delete,
 // Delete being a soft "is_active: false" flip rather than a hard row delete.
-// CRUD logic itself is OptionHandler (option_crud.go) — this just supplies
+// CRUD logic itself is OptionHandler (option_crud.go); this just supplies
 // the model type, messages, and Swagger docs.
 type ProductCategoryOptionHandler struct {
 	inner *OptionHandler[models.ProductCategoryOption, *models.ProductCategoryOption]

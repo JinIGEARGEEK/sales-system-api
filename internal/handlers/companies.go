@@ -22,7 +22,7 @@ import (
 )
 
 // companyWithActivity embeds Company plus the last_activity_at computed by
-// withLastActivityAt's join (company_activity.go) — null/omitted when the
+// withLastActivityAt's join (company_activity.go): null/omitted when the
 // Company has no company-scoped Activities at all. Used by both List and Get
 // so the field's shape is identical everywhere it's returned.
 type companyWithActivity struct {
@@ -48,7 +48,7 @@ func normalizeActiveArchivedStatus(v string) (models.ActiveArchivedStatus, bool)
 }
 
 // normalizeTags trims/lowercases each tag and drops empty/duplicate entries,
-// preserving first-seen order — so "VIP" and "vip" sent on different calls
+// preserving first-seen order, so "VIP" and "vip" sent on different calls
 // end up as the same stored tag instead of silently accumulating
 // near-duplicates that ?tag= filtering would then have to work around.
 // Shared by CompanyHandler and ContactHandler, which both store Tags the
@@ -68,7 +68,7 @@ func normalizeTags(tags []string) []string {
 }
 
 // conflictingCompanyDomain looks up an existing, different Company whose
-// Domain (derived from Website) matches domain — used by Create/Update to
+// Domain (derived from Website) matches domain: used by Create/Update to
 // reject an obvious duplicate with a friendly, specific error rather than a
 // generic 500 once the unique index below rejects the write. This CRM is
 // meant to be the source of truth other internal systems sync Company data
@@ -80,7 +80,7 @@ func normalizeTags(tags []string) []string {
 // This is a fast-path pre-check, not the actual guarantee: two concurrent
 // Creates for the same domain could both pass it before either commits. The
 // real guarantee is the partial unique index on companies(domain) (see
-// database.go's AutoMigrate) — Create/Update below re-run this same lookup
+// database.go's AutoMigrate): Create/Update below re-run this same lookup
 // if the write itself fails, to turn that race's constraint violation into
 // the same friendly 409 instead of a generic 500.
 func conflictingCompanyDomain(db *gorm.DB, domain string, excludeID uint) (*models.Company, error) {
@@ -99,7 +99,7 @@ func conflictingCompanyDomain(db *gorm.DB, domain string, excludeID uint) (*mode
 }
 
 // conflictingCompanyTaxBranch looks up an existing, different Company with
-// the same tax ID and branch — how an accounting system tells one legal
+// the same tax ID and branch: how an accounting system tells one legal
 // entity's branch from another, and the only practical duplicate check for a
 // company with no website. A NULL branch_code only matches another NULL:
 // "no branch recorded" and "00000" (head office) aren't assumed to be the
@@ -132,7 +132,7 @@ func conflictingCompanyTaxBranch(db *gorm.DB, taxID, branchCode *string, exclude
 }
 
 // companyConflictMessage formats a duplicate match into the 409 body's
-// message — shared by the domain and tax-ID checks, and by the domain
+// message: shared by the domain and tax-ID checks, and by the domain
 // check's post-write race fallback, so every duplicate reads the same way.
 // what names the clashing value ("this website").
 func companyConflictMessage(what string, dup *models.Company, excludeID uint) string {
@@ -237,7 +237,7 @@ func sameOptionalString(a, b *string) bool {
 // form, earlier integrations), so leaving them out mustn't wipe them. Same
 // rule as stale_days (staleDaysFromBody). Explicit null or "" still clears.
 //
-// Returns utils.ErrHandled (see its doc) if invalid — the caller should
+// Returns utils.ErrHandled (see its doc) if invalid: the caller should
 // `return nil`, not `return err`, exactly like every other validateX helper
 // in this codebase (see validateDealRequiredFields, deals.go).
 func validateCompanyForm(c *fiber.Ctx, db *gorm.DB, form companyForm, current *models.Company) (companyFormResult, error) {
@@ -415,7 +415,7 @@ type companyForm struct {
 
 // Create godoc
 // @Summary Create a company
-// @Description Creates a Company. name is required; size/revenue_size must each match an active configured option (see /admin/company-sizes, /admin/revenue-sizes). industry is free text — any non-empty value is auto-registered as an active /admin/industries option if it isn't one already. domain is derived server-side from website.
+// @Description Creates a Company. name is required; size/revenue_size must each match an active configured option (see /admin/company-sizes, /admin/revenue-sizes). industry is free text: any non-empty value is auto-registered as an active /admin/industries option if it isn't one already. domain is derived server-side from website.
 // @Tags companies
 // @Security BearerAuth
 // @Accept json
@@ -462,7 +462,7 @@ func (h *CompanyHandler) Create(c *fiber.Ctx) error {
 	company.UpdatedBy = &actorID
 	if err := h.DB.Create(&company).Error; err != nil {
 		// validateCompanyForm's own domain-conflict pre-check can lose a race
-		// to a concurrent Create for the same domain — the DB's unique index
+		// to a concurrent Create for the same domain: the DB's unique index
 		// (database.go) is what actually catches that; re-resolve it into the
 		// same friendly 409 rather than a generic 500.
 		if dup, lookupErr := conflictingCompanyDomain(h.DB, result.Domain, 0); lookupErr == nil && dup != nil {
@@ -548,7 +548,7 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 	company.UpdatedBy = &actorID
 
 	if err := h.DB.Save(&company).Error; err != nil {
-		// Same race as Create — see validateCompanyForm's doc.
+		// Same race as Create; see validateCompanyForm's doc.
 		if dup, lookupErr := conflictingCompanyDomain(h.DB, result.Domain, company.ID); lookupErr == nil && dup != nil {
 			return utils.Conflict(c, companyConflictMessage(websiteConflict, dup, company.ID))
 		}
@@ -565,7 +565,7 @@ func (h *CompanyHandler) Update(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a company
-// @Description Soft-delete (AuditedModel) — recoverable via Restore/Trash below. Never a hard delete, since Deals/Contacts/Payments reference company_id. Admin/Sales Manager only; 409 while the Company has an open or Won Deal. Writes a company/deleted audit entry.
+// @Description Soft-delete (AuditedModel): recoverable via Restore/Trash below. Never a hard delete, since Deals/Contacts/Payments reference company_id. Admin/Sales Manager only; 409 while the Company has an open or Won Deal. Writes a company/deleted audit entry.
 // @Tags companies
 // @Security BearerAuth
 // @Param id path int true "Company ID"

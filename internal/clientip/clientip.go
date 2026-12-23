@@ -24,7 +24,7 @@ type Resolver struct {
 	nets []*net.IPNet
 
 	// warnOnce limits the "X-Forwarded-For from an untrusted peer" hint to
-	// one line per process — on a misconfigured deployment it'd otherwise
+	// one line per process, on a misconfigured deployment it'd otherwise
 	// fire on every request.
 	warnOnce sync.Once
 }
@@ -85,7 +85,7 @@ func (r *Resolver) ClientIP(c *fiber.Ctx) string {
 	if !r.Trusted(peer) {
 		if xff != "" {
 			r.warnOnce.Do(func() {
-				log.Printf("clientip: ignoring X-Forwarded-For from untrusted peer %s — if this is your load balancer/proxy, add it to TRUSTED_PROXIES or every caller shares one login rate-limit bucket", peer)
+				log.Printf("clientip: ignoring X-Forwarded-For from untrusted peer %s. If this is your load balancer/proxy, add it to TRUSTED_PROXIES or every caller shares one login rate-limit bucket", peer)
 			})
 		}
 		return peer.String()
@@ -98,7 +98,7 @@ func (r *Resolver) ClientIP(c *fiber.Ctx) string {
 		if ip == nil {
 			// A garbage hop can only have come from the client (a proxy
 			// writes real addresses), so nothing left of it is trustworthy
-			// either — stop here and key on the proxy that handed it over.
+			// either: stop here and key on the proxy that handed it over.
 			break
 		}
 		if !r.Trusted(ip) {

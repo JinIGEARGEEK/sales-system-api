@@ -15,7 +15,7 @@ import (
 // validate against (size, revenue_size, industry, role_title) to external
 // Open API integrators. Before this, those values were only readable via
 // /admin/company-sizes, /admin/revenue-sizes, /admin/job-titles,
-// /admin/industries — all gated behind the staff Bearer-JWT login an
+// /admin/industries: all gated behind the staff Bearer-JWT login an
 // external partner doesn't have, so an integrator's only option was asking
 // an Admin out of band and keeping a manually-synced copy (see
 // docs/OPEN_API_GUIDE.md). Read-only, gated by the same X-API-Key auth as
@@ -52,7 +52,7 @@ type openOptions struct {
 
 // List godoc
 // @Summary List valid option values (Open API)
-// @Description Returns every currently active option value the Open API validates against: industry (free text, shown here as a reference list rather than an enforced one — any value is still accepted), size, revenue_size, role_title, Lead/Prospect sources, Prospect and Deal pipeline stages (in board order), product categories and active tags, plus the fixed project statuses, task priorities, campaign types and lead event types. Lets an external integrator discover valid values without a staff login.
+// @Description Returns every currently active option value the Open API validates against: industry (free text, shown here as a reference list rather than an enforced one, any value is still accepted), size, revenue_size, role_title, Lead/Prospect sources, Prospect and Deal pipeline stages (in board order), product categories and active tags, plus the fixed project statuses, task priorities, campaign types and lead event types. Lets an external integrator discover valid values without a staff login.
 // @Tags open
 // @Security ApiKeyAuth
 // @Produce json
@@ -127,7 +127,7 @@ type openMe struct {
 
 // Me godoc
 // @Summary Describe the calling API key (Open API)
-// @Description Returns the key's id, name, prefix, the staff user it acts as (and that user's role), and its scopes — a quick way for an integration to check its own access.
+// @Description Returns the key's id, name, prefix, the staff user it acts as (and that user's role), and its scopes: a quick way for an integration to check its own access.
 // @Tags open
 // @Security ApiKeyAuth
 // @Produce json

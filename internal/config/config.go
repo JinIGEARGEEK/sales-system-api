@@ -28,7 +28,7 @@ type Config struct {
 	CORSOrigins string // comma-separated allow-list; "*" (default) allows any origin
 
 	// SMTP settings for the Task due-date email reminder feature. SMTPHost empty
-	// means email is not configured — utils.SendMail silently no-ops rather
+	// means email is not configured: utils.SendMail silently no-ops rather
 	// than erroring (utils.LogMailStatus logs that once at startup), so the
 	// app runs fine without these set; alerts still reach people in-app.
 	SMTPHost     string
@@ -42,7 +42,7 @@ type Config struct {
 	// the link when it's unset.
 	AppURL string
 
-	// Object storage backend for Quote/Contract/Attachment uploads — see
+	// Object storage backend for Quote/Contract/Attachment uploads; see
 	// biz_spec/s3-migration-plan.md. "local" (default) writes to disk, fine
 	// for dev/docker-compose but not durable on a stateless deploy platform;
 	// "s3" requires the S3_* fields below.
@@ -55,7 +55,7 @@ type Config struct {
 	S3ForcePathStyle  bool
 
 	// Connection-pool limits for database.Connect. database/sql's own
-	// defaults are unlimited open connections that live forever — a burst
+	// defaults are unlimited open connections that live forever: a burst
 	// can exhaust Postgres' max_connections (Railway's managed Postgres is
 	// small), and a connection dropped server-side (failover, idle reaping)
 	// isn't noticed until a request trips over it. Env-tunable since the
@@ -67,11 +67,11 @@ type Config struct {
 	DBConnMaxIdleTime time.Duration
 
 	// TrustedProxies are the peers (IPs or CIDRs) whose X-Forwarded-For the
-	// login rate limiter believes — see internal/clientip. Empty means trust
+	// login rate limiter believes; see internal/clientip. Empty means trust
 	// nobody: every caller is keyed by its socket address, which is right
 	// for a direct connection but, behind a proxy, puts everyone into the
 	// proxy's single bucket. On Railway it defaults to the private ranges
-	// instead — see defaultTrustedProxies.
+	// instead; see defaultTrustedProxies.
 	TrustedProxies []string
 
 	// InitialAdminEmail is the account seedInitialAdmin (cmd/api/main.go)
@@ -107,7 +107,7 @@ type Config struct {
 	// PasswordLoginEnabled also off leaves no way to sign in (main warns).
 	GoogleClientID string
 	// GoogleHostedDomain is the only Google Workspace domain allowed to sign
-	// in (the token's `hd` claim). Empty allows any Google account — still
+	// in (the token's `hd` claim). Empty allows any Google account, still
 	// only one whose email matches an existing, active user.
 	GoogleHostedDomain string
 	// GoogleCertsURL is where Google's ID-token signing keys are fetched
@@ -214,7 +214,7 @@ func loadTrustedProxies() []string {
 
 // defaultTrustedProxies trusts railwayPrivateRanges when running on Railway
 // (which injects RAILWAY_ENVIRONMENT/RAILWAY_ENVIRONMENT_NAME into every
-// service), and nobody anywhere else — local dev and docker-compose connect
+// service), and nobody anywhere else: local dev and docker-compose connect
 // directly, where honoring X-Forwarded-For would let any caller pick their
 // own rate-limit key.
 func defaultTrustedProxies() []string {

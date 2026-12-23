@@ -7,11 +7,11 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// JobTitleOptionHandler — Admin CRUD for the configurable Contact job-title
+// JobTitleOptionHandler: Admin CRUD for the configurable Contact job-title
 // list (Contact.RoleTitle had no controlled list at all before this).
 // Mirrors LeadSourceHandler's shape: List/Create/Update/Delete, Delete being
 // a soft "is_active: false" flip rather than a hard row delete. CRUD logic
-// itself is OptionHandler (option_crud.go) — this just supplies the model
+// itself is OptionHandler (option_crud.go); this just supplies the model
 // type, messages, and Swagger docs.
 type JobTitleOptionHandler struct {
 	inner *OptionHandler[models.JobTitleOption, *models.JobTitleOption]

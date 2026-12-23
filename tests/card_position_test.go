@@ -183,7 +183,7 @@ func TestCardPosition_ConversionsAppend(t *testing.T) {
 }
 
 // TestBackfillCardPositions: rows at 0 are appended after the lane's existing
-// cards in created_at order, others are untouched, and it runs only once — a
+// cards in created_at order, others are untouched, and it runs only once: a
 // later card legitimately dragged to 0 is never renumbered on a restart.
 func TestBackfillCardPositions(t *testing.T) {
 	_, db := testutil.App(t)

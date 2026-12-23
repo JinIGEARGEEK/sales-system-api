@@ -3,7 +3,7 @@
 // @title Sales System API
 // @version 1.0
 // @description CRM/sales-pipeline API. Covers most staff routes and every
-// @description /open/* (X-API-Key) route — tests/open_api_key_gate_test.go fails
+// @description /open/* (X-API-Key) route: tests/open_api_key_gate_test.go fails
 // @description when an /open route is missing here. biz_spec/api-system-spec.md
 // @description stays the complete contract. Run `go run github.com/swaggo/swag/cmd/swag@v1.16.6
 // @description init -g cmd/api/main.go -o docs --parseDependency --parseInternal` from the
@@ -60,10 +60,10 @@ func main() {
 	cfg := config.Load()
 
 	// An unset APP_ENV defaults to "development" (config.Load), which skips
-	// the production checks below — warn rather than fail, so a deployment
+	// the production checks below: warn rather than fail, so a deployment
 	// that never set it isn't turned into an outage.
 	if _, appEnvSet := os.LookupEnv("APP_ENV"); !appEnvSet {
-		log.Println("WARNING: APP_ENV is not set — defaulting to \"development\", which skips the JWT_SECRET/CORS_ORIGINS production checks below. Set APP_ENV explicitly if this is a real deployment.")
+		log.Println("WARNING: APP_ENV is not set, defaulting to \"development\", which skips the JWT_SECRET/CORS_ORIGINS production checks below. Set APP_ENV explicitly if this is a real deployment.")
 	}
 
 	// Deny-by-default: only the explicit "development" env may run with the
@@ -71,10 +71,10 @@ func main() {
 	// fails closed rather than booting with a guessable JWT secret.
 	if cfg.AppEnv != "development" {
 		if cfg.JWTSecret == "change-me-in-production" {
-			log.Fatal("refusing to start outside development with the default JWT_SECRET — set a real secret")
+			log.Fatal("refusing to start outside development with the default JWT_SECRET: set a real secret")
 		}
 		if cfg.CORSOrigins == "*" {
-			log.Fatal("refusing to start outside development with CORS_ORIGINS=\"*\" — set an explicit allow-list")
+			log.Fatal("refusing to start outside development with CORS_ORIGINS=\"*\": set an explicit allow-list")
 		}
 	}
 
@@ -105,11 +105,11 @@ func main() {
 	}
 
 	// Cancelled on SIGTERM (what Railway sends to stop/replace a deploy) or
-	// SIGINT (Ctrl-C locally) — the start of a graceful shutdown below.
+	// SIGINT (Ctrl-C locally): the start of a graceful shutdown below.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Migrations and seeds under one cross-replica lock — see
+	// Migrations and seeds under one cross-replica lock; see
 	// database.WithBootLock. The ctx only bounds waiting for the lock: a
 	// SIGTERM while another replica holds it aborts this boot.
 	err = database.WithBootLock(ctx, db, func() error {
@@ -135,17 +135,17 @@ func main() {
 	// Background jobs. All safe to run without SMTP configured (see
 	// internal/utils/mailer.go): their in-app work (rule-created Tasks,
 	// notification log, forecast snapshots) runs either way, and email is
-	// skipped silently — LogMailStatus says so once here instead. Each stops
+	// skipped silently: LogMailStatus says so once here instead. Each stops
 	// ticking when ctx is cancelled.
 	utils.LogMailStatus(cfg)
 	notifier.StartTaskDueReminders(ctx, db, cfg)
 	notifier.StartWorkflowRuleReminders(ctx, db, cfg)
-	// Daily forecast-accuracy snapshot — see internal/notifier/forecast_snapshots.go.
+	// Daily forecast-accuracy snapshot; see internal/notifier/forecast_snapshots.go.
 	notifier.StartForecastSnapshots(ctx, db, cfg)
 	notifier.StartWeeklyDigest(ctx, db, cfg)
-	// Lead score refresh — Recency decays daily; see internal/notifier/lead_scores.go.
+	// Lead score refresh: Recency decays daily; see internal/notifier/lead_scores.go.
 	notifier.StartLeadScoreRefresh(ctx, db)
-	// Outbound webhooks — see internal/webhooks and internal/notifier/webhooks.go.
+	// Outbound webhooks; see internal/webhooks and internal/notifier/webhooks.go.
 	notifier.StartWebhookDelivery(ctx, db, cfg)
 
 	listenErr := make(chan error, 1)
@@ -154,17 +154,17 @@ func main() {
 	select {
 	case err := <-listenErr:
 		// Listen only returns on its own (before any shutdown) when it
-		// couldn't bind — nothing to drain.
+		// couldn't bind; nothing to drain.
 		log.Fatalf("server stopped: %v", err)
 	case <-ctx.Done():
 	}
 	// Restore default signal handling: a second SIGTERM/Ctrl-C during the
 	// drain below kills the process immediately, as an operator expects.
 	stop()
-	log.Println("shutdown signal received — draining in-flight requests")
+	log.Println("shutdown signal received, draining in-flight requests")
 
 	// Stop accepting connections and wait for in-flight requests (an upload
-	// or export mid-stream) to finish, up to shutdownTimeout — kept inside
+	// or export mid-stream) to finish, up to shutdownTimeout: kept inside
 	// railway.toml's drainingSeconds so Railway's SIGKILL doesn't land
 	// first. Then give a background job pass already underway a few seconds
 	// to finish (its ticker stopped when ctx was cancelled) before closing
@@ -173,7 +173,7 @@ func main() {
 		log.Printf("http shutdown: %v", err)
 	}
 	if !notifier.Wait(jobShutdownTimeout) {
-		log.Printf("background jobs still running after %s — exiting anyway", jobShutdownTimeout)
+		log.Printf("background jobs still running after %s, exiting anyway", jobShutdownTimeout)
 	}
 	if sqlDB, err := db.DB(); err == nil {
 		_ = sqlDB.Close()
@@ -233,11 +233,11 @@ func missingVars(pairs ...string) []string {
 func signInWarnings(cfg *config.Config) []string {
 	var warnings []string
 	if !cfg.PasswordLoginEnabled && cfg.GoogleClientID == "" {
-		warnings = append(warnings, "WARNING: password sign-in is off and GOOGLE_CLIENT_ID is unset — nobody can sign in. "+
+		warnings = append(warnings, "WARNING: password sign-in is off and GOOGLE_CLIENT_ID is unset: nobody can sign in. "+
 			"Set GOOGLE_CLIENT_ID, or PASSWORD_LOGIN_ENABLED=true as a temporary way back in.")
 	}
 	if cfg.PasswordLoginEnabled && cfg.AppEnv != "development" {
-		warnings = append(warnings, "WARNING: PASSWORD_LOGIN_ENABLED=true outside development — email + password sign-in is ON. "+
+		warnings = append(warnings, "WARNING: PASSWORD_LOGIN_ENABLED=true outside development: email + password sign-in is ON. "+
 			"This is the emergency way back in: unset it as soon as Google sign-in works again.")
 	}
 	return warnings
@@ -246,8 +246,8 @@ func signInWarnings(cfg *config.Config) []string {
 // localStorageWarning is the boot-log line for uploads that won't survive a
 // redeploy: STORAGE_BACKEND=local outside development, with no Railway
 // Volume (RAILWAY_VOLUME_MOUNT_PATH, set by Railway when one is attached)
-// mounted over the upload directory. Not a boot failure — see
-// newStorageBackend — but production lost every uploaded file on each
+// mounted over the upload directory. Not a boot failure; see
+// newStorageBackend, but production lost every uploaded file on each
 // deploy without anyone noticing, so it must at least be loud. "" when fine.
 func localStorageWarning(cfg *config.Config, uploadDir, volumeMount string) string {
 	if (cfg.StorageBackend != "" && cfg.StorageBackend != "local") || cfg.AppEnv == "development" {
@@ -263,12 +263,12 @@ func localStorageWarning(cfg *config.Config, uploadDir, volumeMount string) stri
 			return ""
 		}
 	}
-	return fmt.Sprintf("WARNING: uploaded files are stored on local disk (%s) and are wiped on every redeploy — "+
+	return fmt.Sprintf("WARNING: uploaded files are stored on local disk (%s) and are wiped on every redeploy. "+
 		"set STORAGE_BACKEND=s3 (see biz_spec/s3-migration-plan.md) or mount a Railway Volume at that path", dir)
 }
 
 // seedInitialAdmin creates the first Admin, INITIAL_ADMIN_EMAIL, when the
-// users table is empty — the only way in on a fresh deploy, since Admins
+// users table is empty: the only way in on a fresh deploy, since Admins
 // create every other account. It has no password (an empty hash never
 // matches): that person signs in with Google, so no credential is generated,
 // stored or printed. WithBootLock keeps it to one replica.
@@ -282,7 +282,7 @@ func seedInitialAdmin(db *gorm.DB, cfg *config.Config) {
 	email := strings.ToLower(cfg.InitialAdminEmail)
 	if email == "" {
 		if cfg.AppEnv != "development" { // development gets seedDemoData's Admin
-			log.Printf("WARNING: no users yet and INITIAL_ADMIN_EMAIL is unset — nobody can sign in. " +
+			log.Printf("WARNING: no users yet and INITIAL_ADMIN_EMAIL is unset: nobody can sign in. " +
 				"Set it to your Google Workspace address and restart.")
 		}
 		return
@@ -300,7 +300,7 @@ func seedInitialAdmin(db *gorm.DB, cfg *config.Config) {
 	if err := db.Create(&admin).Error; err != nil {
 		log.Fatalf("failed to seed initial admin user: %v", err)
 	}
-	log.Printf("Seeded initial Admin %s — sign in with Google", email)
+	log.Printf("Seeded initial Admin %s, who can sign in with Google", email)
 }
 
 // seedPipelineConfig inserts the default PipelineStage/LeadSourceOption/...
@@ -457,19 +457,19 @@ func seedAppSettings(db *gorm.DB) {
 func uintPtr(v uint) *uint           { return &v }
 func timePtr(v time.Time) *time.Time { return &v }
 
-// demoPassword is the login for every seedDemoData staff account — fixed
+// demoPassword is the login for every seedDemoData staff account: fixed
 // since the whole point of this dev-only data is fast, frictionless visual
 // checking, not exercising the forced-password-change flow. Never used
-// outside APP_ENV=development — see the guard in main().
+// outside APP_ENV=development; see the guard in main().
 const demoPassword = "Password123!"
 
-// seedDemoData populates a small, realistic chain of sample records —
-// Companies -> Contacts -> Prospects -> Leads -> Deals -> Tasks -> Projects —
+// seedDemoData populates a small, realistic chain of sample records:
+// Companies -> Contacts -> Prospects -> Leads -> Deals -> Tasks -> Projects,
 // so a developer can open any page in the app and see it populated instead
 // of empty, without clicking through the UI by hand first. Development only
 // (see main()'s cfg.AppEnv guard), idempotent same as every seed* function
 // above (skips entirely if any Company already exists), and writes through
-// the real Go structs/GORM rather than raw SQL so the shapes stay honest —
+// the real Go structs/GORM rather than raw SQL so the shapes stay honest,
 // but bypasses the handler layer, so anything the handlers compute
 // server-side (Lead.Score/Classification, auto-assignment) is just given a
 // plausible static value here instead.
@@ -481,7 +481,7 @@ func seedDemoData(db *gorm.DB) {
 	}
 
 	// Staff accounts, so assignee dropdowns/filters have real people spread
-	// across roles to pick from — plus an Admin (last, after the indexed
+	// across roles to pick from, plus an Admin (last, after the indexed
 	// ones below) so development has one without Google sign-in set up.
 	staff := []models.User{
 		{FirstName: "Nina", LastName: "Sales Rep", Email: "sales.rep@igeargeek.com", Role: models.RoleSalesRep},
@@ -537,7 +537,7 @@ func seedDemoData(db *gorm.DB) {
 
 	now := time.Now()
 
-	// Prospects — Marketing's funnel, spanning every status incl. one already
+	// Prospects: Marketing's funnel, spanning every status incl. one already
 	// Converted (with a real Lead behind it, same as a live Convert would leave).
 	prospects := []models.Prospect{
 		{Name: "Napat Wongsawat", Email: "napat@example.com", Phone: "084-100-1001", Source: "Ads", Status: models.ProspectStatusNew, AssignedTo: &marketingID},
@@ -555,7 +555,7 @@ func seedDemoData(db *gorm.DB) {
 	}
 	engagingProspect, nurturingProspect, convertedProspect := prospects[1], prospects[2], prospects[5]
 
-	// Leads — a few created directly, plus the one behind convertedProspect
+	// Leads: a few created directly, plus the one behind convertedProspect
 	// above (ProspectID set, mirroring what POST /prospects/:id/convert does).
 	leads := []models.Lead{
 		{Name: "Nattaya Charoen", CompanyID: uintPtr(blueOcean.ID), Email: "nattaya@blueocean.co.th", Phone: "085-200-2001", Source: models.LeadSourceReferral, Status: models.LeadStatusNew, AssignedTo: &salesRepID},
@@ -576,7 +576,7 @@ func seedDemoData(db *gorm.DB) {
 		log.Printf("seedDemoData: failed to link converted prospect to its lead: %v", err)
 	}
 
-	// Deals — one per pipeline stage, so the Kanban board isn't empty in any column.
+	// Deals: one per pipeline stage, so the Kanban board isn't empty in any column.
 	dealSpecs := []struct {
 		title   string
 		company models.Company
@@ -608,7 +608,7 @@ func seedDemoData(db *gorm.DB) {
 		deals = append(deals, deal)
 	}
 
-	// Tasks — spread across a few different related entities (Deal/Contact/
+	// Tasks: spread across a few different related entities (Deal/Contact/
 	// Company/Prospect), matching the polymorphic related_type/related_id shape.
 	tasks := []models.Task{
 		{RelatedType: models.RelatedTypeDeal, RelatedID: deals[0].ID, Title: "Send ERP proposal draft", DueDate: now.Add(3 * 24 * time.Hour), Priority: models.TaskPriorityMedium, AssignedTo: &salesRepID},

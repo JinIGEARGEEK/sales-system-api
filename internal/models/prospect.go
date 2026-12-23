@@ -7,7 +7,7 @@ import (
 )
 
 // ProspectStatus is a fixed enum, not admin-configurable (mirrors LeadStatus,
-// not PipelineStage) — Marketing's funnel stage is a simple closed set.
+// not PipelineStage): Marketing's funnel stage is a simple closed set.
 type ProspectStatus string
 
 const (
@@ -28,7 +28,7 @@ const (
 // it stays as-is until someone changes it.
 type ProspectSource string
 
-// Prospect — the pre-Lead marketing funnel entity. Marketing works a Prospect
+// Prospect: the pre-Lead marketing funnel entity. Marketing works a Prospect
 // (with an optional linked Company, same nullable-FK shape as Lead.CompanyID)
 // before it's ready to hand off to Sales via Convert, which mirrors
 // LeadHandler.Convert's resolve-or-create-Company/Contact-then-create-target
@@ -42,7 +42,7 @@ type Prospect struct {
 	CompanyID *uint  `gorm:"index" json:"company_id,omitempty"`
 	Email     string `json:"email"`
 	Phone     string `json:"phone"`
-	// LineID — the contact's LINE ID (optional, free text).
+	// LineID: the contact's LINE ID (optional, free text).
 	LineID     *string        `json:"line_id"`
 	Source     ProspectSource `gorm:"type:varchar(64);index" json:"source"`
 	Status     ProspectStatus `gorm:"type:varchar(25);default:'New';index" json:"status"`
@@ -53,13 +53,13 @@ type Prospect struct {
 	// (nil = not yet converted). Prevents double-conversion, same guard as
 	// Lead.ConvertedDealID.
 	ConvertedLeadID *uint `gorm:"index" json:"converted_lead_id"`
-	// BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go) — a
+	// BusinessUnit/BusinessUnitItem mirror Deal's own fields (deal.go): a
 	// lightweight tag of which Project or Product this Prospect is interested
 	// in, not a real FK. Carried over automatically to the Lead on conversion.
 	BusinessUnit     *BusinessUnit `gorm:"type:varchar(16);index" json:"business_unit"`
 	BusinessUnitItem *string       `json:"business_unit_item"`
 	// Position orders this Prospect's Kanban card within its own Status lane
-	// only — see Deal.Position's doc comment (deal.go) for the full scheme;
+	// only; see Deal.Position's doc comment (deal.go) for the full scheme;
 	// mirrored here identically, driven by ProspectHandler.UpdateStatus.
 	Position float64 `gorm:"not null;default:0;index" json:"position"`
 	// When this record entered its current lane; see stage_entered.go.

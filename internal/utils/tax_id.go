@@ -20,7 +20,7 @@ func NormalizeTaxID(v string) string {
 }
 
 // IsValidThaiTaxID reports whether v (already normalized) is a 13-digit Thai
-// tax ID with a correct mod-11 check digit — the same scheme for juristic
+// tax ID with a correct mod-11 check digit: the same scheme for juristic
 // and personal IDs, and the same check as the staff UI's isValidThaiTaxId.
 func IsValidThaiTaxID(v string) bool {
 	if len(v) != 13 {

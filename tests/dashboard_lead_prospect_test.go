@@ -12,7 +12,7 @@ import (
 )
 
 // TestDashboardLeadSummary_CountsByStatus guards LeadSummary's status
-// breakdown/total — new_leads, qualified_leads, disqualified_leads must each
+// breakdown/total: new_leads, qualified_leads, disqualified_leads must each
 // reflect the actual seeded rows, mirroring the shape
 // TestDashboardProspectSummary_CountsByStatus below checks for Prospect.
 func TestDashboardLeadSummary_CountsByStatus(t *testing.T) {
@@ -83,13 +83,13 @@ func TestDashboardProspectSummary_CountsByStatus(t *testing.T) {
 	resp := doJSON(t, app, req, &out)
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	require.Equal(t, int64(3), out.Data.TotalProspects)
-	require.Equal(t, int64(1), out.Data.OpenProspects) // "New" only — Converted/Disqualified are excluded
+	require.Equal(t, int64(1), out.Data.OpenProspects) // "New" only: Converted/Disqualified are excluded
 	require.Equal(t, int64(1), out.Data.ConvertedCount)
 	require.InDelta(t, float64(1)/float64(3)*100, out.Data.ConversionRate, 0.01)
 }
 
 // TestDashboardSummaries_OpenToAnyAuthenticatedRole guards that neither
-// dashboard tab is RequireRoles-gated at the route — the frontend decides
+// dashboard tab is RequireRoles-gated at the route: the frontend decides
 // which role sees which tab, per both handlers' own doc comments.
 func TestDashboardSummaries_OpenToAnyAuthenticatedRole(t *testing.T) {
 	app, db := testutil.App(t)

@@ -12,7 +12,7 @@ type Claims struct {
 	UserID uint        `json:"user_id"`
 	Role   models.Role `json:"role"`
 	// TokenVersion snapshots models.User.TokenVersion at issuance time.
-	// RequireAuth rejects the token once it no longer matches the DB value —
+	// RequireAuth rejects the token once it no longer matches the DB value;
 	// see models.User.TokenVersion's doc for why (logout/forced-logout).
 	TokenVersion int `json:"token_version"`
 	jwt.RegisteredClaims

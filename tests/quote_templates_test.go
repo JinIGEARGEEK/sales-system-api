@@ -12,7 +12,7 @@ import (
 )
 
 // TestQuoteTemplate_CreateListDelete guards QuoteTemplateHandler's minimal
-// Save/List/Delete scope (no Update — see models.QuoteTemplate's own doc).
+// Save/List/Delete scope (no Update; see models.QuoteTemplate's own doc).
 func TestQuoteTemplate_CreateListDelete(t *testing.T) {
 	app, db := testutil.App(t)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
@@ -44,7 +44,7 @@ func TestQuoteTemplate_CreateListDelete(t *testing.T) {
 
 	var count int64
 	db.Model(&models.QuoteTemplate{}).Count(&count)
-	require.Zero(t, count, "Delete is a hard delete — no trash/restore for QuoteTemplate")
+	require.Zero(t, count, "Delete is a hard delete, no trash/restore for QuoteTemplate")
 }
 
 // TestQuoteTemplate_CreateRequiresName guards the "name is required" 422.

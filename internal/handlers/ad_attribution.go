@@ -32,7 +32,7 @@ type attributionForm struct {
 // overridden from form (a sent "" / null clears; strings are trimmed; over
 // maxAttributionLen runes is a 422 on that key), checks a sent,
 // changed ad_campaign_id names a live AdCampaign (422 invalid), then auto-links by
-// utm_campaign (autoLinkAdCampaign). all treats every key as present — a
+// utm_campaign (autoLinkAdCampaign). all treats every key as present: a
 // create, where an omitted key simply means empty. On failure the 422 is
 // written and utils.ErrHandled returned.
 func resolveAttribution(c *fiber.Ctx, db *gorm.DB, form attributionForm, keys bodyFields, all bool, base models.AdAttribution) (models.AdAttribution, error) {

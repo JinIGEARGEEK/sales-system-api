@@ -102,7 +102,7 @@ func TestQuoteLifecycle_ExpiredSentCannotBeAccepted(t *testing.T) {
 
 // TestQuoteLifecycle_AcceptedIsReadOnly: an Accepted quote rejects any
 // field change, accepts a resend of its stored values, and still takes
-// accepted → rejected — with or without the other fields resent.
+// accepted → rejected, with or without the other fields resent.
 func TestQuoteLifecycle_AcceptedIsReadOnly(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

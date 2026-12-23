@@ -67,7 +67,7 @@ func duplicateMatchedFields(normalizedEmail, normalizedPhone, email, phone strin
 // ?allow_duplicate=true skips the check, for a user who has seen the 409 and
 // means to create the record anyway.
 //
-// Returns utils.ErrHandled once a response is written — the caller should
+// Returns utils.ErrHandled once a response is written: the caller should
 // `return nil`, like the validateX helpers.
 func rejectDuplicate(c *fiber.Ctx, db *gorm.DB, model interface{}, noun, email, phone string) error {
 	if c.QueryBool("allow_duplicate") {

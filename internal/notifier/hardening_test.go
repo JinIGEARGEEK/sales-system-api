@@ -62,7 +62,7 @@ func notifiedAt(t *testing.T, db *gorm.DB, id uint) *time.Time {
 }
 
 // Two instances' passes racing over the same due tasks send each reminder
-// exactly once — the conditional claim lets only one of them through.
+// exactly once: the conditional claim lets only one of them through.
 func TestCheckDueTasks_ConcurrentPassesSendOnce(t *testing.T) {
 	_, db := testutil.App(t)
 	sent := captureMail(t, false)
@@ -92,7 +92,7 @@ func TestCheckDueTasks_ConcurrentPassesSendOnce(t *testing.T) {
 
 // The deterministic version of the race above: a second instance acting on
 // its own (now stale) select of the same task loses the claim and sends
-// nothing — send-then-stamp would have emailed twice.
+// nothing: send-then-stamp would have emailed twice.
 func TestNotifyTaskDue_StaleSelectLosesClaim(t *testing.T) {
 	_, db := testutil.App(t)
 	sent := captureMail(t, false)
@@ -107,7 +107,7 @@ func TestNotifyTaskDue_StaleSelectLosesClaim(t *testing.T) {
 }
 
 // A task whose assignee was deleted or deactivated is stamped handled
-// without an email — it used to fail "assignee not found" and be retried
+// without an email; it used to fail "assignee not found" and be retried
 // (and logged) every 15 minutes forever.
 func TestCheckDueTasks_GoneAssigneeStampedNotSent(t *testing.T) {
 	_, db := testutil.App(t)
@@ -227,7 +227,7 @@ func TestContractStuckRule(t *testing.T) {
 }
 
 // failingDealQueries returns a *gorm.DB on the same connection pool whose
-// queries against the deals table fail — a separate gorm instance, so the
+// queries against the deals table fail: a separate gorm instance, so the
 // injected callback can't leak into the shared test DB.
 func failingDealQueries(t *testing.T, db *gorm.DB) *gorm.DB {
 	t.Helper()
@@ -282,7 +282,7 @@ func TestTakeForecastSnapshot_SkipsOnQueryErrorAndUsesLocalDay(t *testing.T) {
 // Truncate(24h) returned the previous (UTC) day there whenever the server's
 // zone is ahead of UTC (Asia/Bangkok: until 07:00). Uses the process's own
 // time.Local (swapping it mid-test races the driver's goroutines), so this
-// only discriminates on a machine east of UTC — as production is.
+// only discriminates on a machine east of UTC, as production is.
 func TestTakeForecastSnapshot_DateAtLocalMidnight(t *testing.T) {
 	_, db := testutil.App(t)
 	now := time.Date(2026, 9, 28, 0, 30, 0, 0, time.Local)

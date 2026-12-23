@@ -12,13 +12,13 @@ import (
 
 // Activity @mentions (FR-CRM-034).
 //
-// Storage format: the note keeps plain, readable text — "@First Last", the
-// teammate's name exactly as GET /team-members gives it — and the client
+// Storage format: the note keeps plain, readable text; "@First Last", the
+// teammate's name exactly as GET /team-members gives it, and the client
 // sends the picked users' ids alongside it as `mentioned_user_ids`. The ids
 // say who (no parsing of names that may repeat or contain spaces), the text
 // keeps the note readable everywhere the notes field already goes (CSV,
 // Open API, webhooks, older clients). An id only counts while its user is
-// active, isn't the author, and "@<their name>" is still in the note — so a
+// active, isn't the author, and "@<their name>" is still in the note, so a
 // mention deleted from the text before saving notifies nobody, and a
 // client can't notify someone the note doesn't mention.
 

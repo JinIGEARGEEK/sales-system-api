@@ -129,7 +129,7 @@ func TestRefreshRegistry_SavesSnapshotThatPutKeeps(t *testing.T) {
 	assert.Equal(t, "PTT", refreshed.Data.Name, "no other field changes")
 	assert.Nil(t, refreshed.Data.LegalName)
 
-	// A full PUT without registry — and one trying to write it — keeps the
+	// A full PUT without registry (and one trying to write it) keeps the
 	// server's snapshot.
 	for _, body := range []map[string]interface{}{
 		{"name": "PTT Public", "tax_id": tax},

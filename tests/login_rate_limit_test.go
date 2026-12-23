@@ -62,7 +62,7 @@ func TestLogin_RateLimit_RotatingXFFFromUntrustedPeerDoesNotBypass(t *testing.T)
 }
 
 // Behind a trusted proxy (app.Test's fake peer is 0.0.0.0) each real client
-// gets its own bucket, keyed on the hop the proxy saw — a client-prepended
+// gets its own bucket, keyed on the hop the proxy saw: a client-prepended
 // entry to its left changes nothing.
 func TestLogin_RateLimit_PerClientBehindTrustedProxy(t *testing.T) {
 	app, db := testutil.AppWithConfig(t, func(c *config.Config) { c.TrustedProxies = []string{"0.0.0.0"} })

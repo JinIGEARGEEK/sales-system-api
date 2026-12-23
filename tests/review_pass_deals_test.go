@@ -138,7 +138,7 @@ func TestDealUpdate_MoveOutOfTerminalStageReopens(t *testing.T) {
 }
 
 // A lost-at-this-stage deal (status lost, open stage, unchanged) keeps
-// status lost on an unrelated edit — the reopen is only on leaving Won/Lost.
+// status lost on an unrelated edit: the reopen is only on leaving Won/Lost.
 func TestDealUpdate_LostAtOpenStageStaysLost(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -317,7 +317,7 @@ func TestProspectConvert_MissingCompanyIs404(t *testing.T) {
 
 // convertConcurrently fires two POSTs to path (a convert endpoint) as user
 // while the test holds row's lock, so both pass the handler's unlocked
-// pre-check before either can convert — then releases it. The
+// pre-check before either can convert, then releases it. The
 // in-transaction locked re-check must turn the second into a 409.
 func convertConcurrently(t *testing.T, app *fiber.App, db *gorm.DB, path string, user *models.User, row interface{}, id uint) []int {
 	t.Helper()

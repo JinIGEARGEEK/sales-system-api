@@ -12,7 +12,7 @@ import (
 )
 
 // TestLeadScoringCriteria_CreateUpdateDelete guards the Admin CRUD for the
-// configurable lead-scoring rule list (FR-CRM-006) — List/Create/Update/
+// configurable lead-scoring rule list (FR-CRM-006): List/Create/Update/
 // Delete, Delete being a soft "is_active: false" flip (not a row delete).
 func TestLeadScoringCriteria_CreateUpdateDelete(t *testing.T) {
 	app, db := testutil.App(t)

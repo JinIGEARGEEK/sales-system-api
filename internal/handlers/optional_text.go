@@ -11,7 +11,7 @@ import (
 
 // optionalText trims an optional free-text value (blank = nil) and caps it
 // at maxLen runes. A longer value writes a 422 {key: too_long} and returns
-// utils.ErrHandled — the caller should `return nil`.
+// utils.ErrHandled: the caller should `return nil`.
 func optionalText(c *fiber.Ctx, key string, v *string, maxLen int) (*string, error) {
 	trimmed := trimmedOptional(v)
 	if trimmed != nil && utf8.RuneCountInString(*trimmed) > maxLen {

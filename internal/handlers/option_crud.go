@@ -9,7 +9,7 @@ import (
 )
 
 // namedOptionModel is satisfied by every Admin-configurable Name/IsActive
-// lookup table — CompanySizeOption, JobTitleOption, ProductCategoryOption,
+// lookup table: CompanySizeOption, JobTitleOption, ProductCategoryOption,
 // RevenueSizeOption, LeadSourceOption, IndustryOption.
 // Their List/Create/Update/Delete handlers used to be 100+ line files that
 // were byte-for-byte identical apart from the model type and a handful of
@@ -28,15 +28,15 @@ type namedOptionModel interface {
 }
 
 // OptionForm is the shared request body shape for every namedOptionModel
-// Create/Update — just Name (required) and an optional IsActive override.
+// Create/Update, just Name (required) and an optional IsActive override.
 type OptionForm struct {
 	Name     string `json:"name"`
 	IsActive *bool  `json:"is_active"`
 }
 
 // OptionMessages carries the per-type strings each option handler previously
-// hardcoded inline (they don't follow a single mechanical template — e.g.
-// "Job title already in use" omits "name" where the others include it — so
+// hardcoded inline (they don't follow a single mechanical template, e.g.
+// "Job title already in use" omits "name" where the others include it, so
 // this stays explicit per type rather than derived from a label).
 type OptionMessages struct {
 	ListFail       string
@@ -47,7 +47,7 @@ type OptionMessages struct {
 }
 
 // OptionHandler is List/Create/Update/Delete for any namedOptionModel T (PT
-// is *T, carrying the pointer-receiver accessor methods — the standard Go
+// is *T, carrying the pointer-receiver accessor methods: the standard Go
 // generics pattern for "a pointer to T implements this interface").
 type OptionHandler[T any, PT interface {
 	*T

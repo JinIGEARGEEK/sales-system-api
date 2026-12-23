@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// MemoryStorage is an in-memory Storage for tests — no real disk or bucket
+// MemoryStorage is an in-memory Storage for tests: no real disk or bucket
 // needed, so the integration suite doesn't depend on filesystem state
 // surviving between runs. testutil.App uses this as the default.
 type MemoryStorage struct {

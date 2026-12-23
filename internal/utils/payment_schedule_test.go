@@ -10,7 +10,7 @@ import (
 )
 
 // statusesForTotal allocates a plain total paid (no installment links, no
-// WHT split) — the shape most of these cases are easiest to state in.
+// WHT split): the shape most of these cases are easiest to state in.
 func statusesForTotal(installments []models.PaymentInstallment, totalPaid float64, now time.Time) []InstallmentStatus {
 	return ComputeInstallmentStatusesFromPayments(installments, []models.Payment{{Amount: totalPaid}}, now)
 }
@@ -74,7 +74,7 @@ func TestComputeInstallmentStatuses_SortsByDueDate(t *testing.T) {
 
 // TestComputeInstallmentStatuses_FullyPaidNotOverdue guards against an
 // installment that's fully covered but past its due date being misclassified
-// as overdue — "paid" always wins regardless of due date.
+// as overdue: "paid" always wins regardless of due date.
 func TestComputeInstallmentStatuses_FullyPaidNotOverdue(t *testing.T) {
 	now := time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC)
 	installments := []models.PaymentInstallment{

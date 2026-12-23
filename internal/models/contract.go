@@ -18,7 +18,7 @@ const (
 )
 
 // ValidContractStatuses/IsValidContractStatus mirror Payment's own
-// ValidPaymentMethods/IsValidPaymentMethod (payment.go) — a fixed enum,
+// ValidPaymentMethods/IsValidPaymentMethod (payment.go): a fixed enum,
 // validated in the handlers. Empty is valid (defaulted or kept).
 var ValidContractStatuses = []ContractStatus{
 	ContractStatusDraft, ContractStatusSent, ContractStatusSigned, ContractStatusExpired,
@@ -36,8 +36,8 @@ func IsValidContractStatus(s ContractStatus) bool {
 	return false
 }
 
-// Contract — api-system-spec.md §8.1. QuoteID links back to the Quote a
-// Contract's PDF pulls line items/total from (optional — a Contract can be
+// Contract: api-system-spec.md §8.1. QuoteID links back to the Quote a
+// Contract's PDF pulls line items/total from (optional: a Contract can be
 // drafted before a Quote is finalized).
 type Contract struct {
 	HardDeleteModel
@@ -52,7 +52,7 @@ type Contract struct {
 	EndDate *time.Time `gorm:"type:date;index" json:"end_date"`
 	// EffectiveStatus is the read-derived status to display: "expired" once a
 	// Signed contract's EndDate has passed, else Status. Never stored or
-	// accepted on write — Status stays "signed", so the Won gate
+	// accepted on write: Status stays "signed", so the Won gate
 	// (validateContractSignedBeforeWon, the frontend's useContractGate) keeps
 	// counting it, and a client that saves Status back never turns a
 	// lapsed-but-signed contract into a stored "expired" one. Filled by the
@@ -64,7 +64,7 @@ func (Contract) TableName() string { return "contracts" }
 
 // EffectiveStatusAt is ContractStatusExpired when the contract is Signed and
 // now's server-local calendar day is past EndDate (its last day in force,
-// a date column), otherwise the stored Status — mirroring
+// a date column), otherwise the stored Status, mirroring
 // Quote.EffectiveStatusAt. A Draft/Sent contract past its end date was never
 // in force, so it keeps its own status.
 func (c *Contract) EffectiveStatusAt(now time.Time) ContractStatus {

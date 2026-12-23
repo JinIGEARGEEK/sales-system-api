@@ -8,11 +8,11 @@ import (
 
 // QuoteTotals is the fully-computed breakdown behind a Quote's summary block
 // (both the quotation-builder edit page's live display and QuoteHandler.
-// ExportPDF's totals section must agree with this — see ComputeQuoteTotals).
+// ExportPDF's totals section must agree with this; see ComputeQuoteTotals).
 type QuoteTotals struct {
 	Subtotal      float64 `json:"subtotal"`
 	DiscountTotal float64 `json:"discount_total"`
-	// TaxableAmount is always the pre-VAT amount (what counts as revenue) —
+	// TaxableAmount is always the pre-VAT amount (what counts as revenue),
 	// for an incl_tax quote it's the item prices with VAT backed out.
 	TaxableAmount float64 `json:"taxable_amount"`
 	Vat           float64 `json:"vat"`
@@ -20,12 +20,12 @@ type QuoteTotals struct {
 	GrandTotal    float64 `json:"grand_total"`
 }
 
-// VATPercent is Thailand's statutory VAT rate — fixed, not configurable
+// VATPercent is Thailand's statutory VAT rate: fixed, not configurable
 // per quote (see Quote.VatEnabled's doc comment).
 const VATPercent = 7.0
 
 // RoundSatang rounds a baht amount to whole satang (2 decimals), half up
-// toward +Inf (floor(x*100 + 0.5)) — exactly like the frontend's roundSatang
+// toward +Inf (floor(x*100 + 0.5)): exactly like the frontend's roundSatang
 // (Math.round(x*100)/100), negatives included, which Go's math.Round (half
 // away from zero) would not match. The float64() conversion stops the
 // compiler fusing x*100+0.5 into one FMA instruction (allowed on arm64),
@@ -45,17 +45,17 @@ func RoundSatang(v float64) float64 { return math.Floor(float64(v*100)+0.5) / 10
 //     - excl_tax (prices exclude VAT): TaxableAmount = Net,
 //     Vat = roundSatang(TaxableAmount * 7 / 100)
 //     - incl_tax (prices already include VAT): VAT is backed out, never
-//     added on top — TaxableAmount = roundSatang(Net * 100 / 107),
+//     added on top: TaxableAmount = roundSatang(Net * 100 / 107),
 //     Vat = roundSatang(Net - TaxableAmount), so TaxableAmount + Vat is
 //     exactly Net (what the customer was quoted)
 //     With VAT off, TaxableAmount = Net for either price type.
-//  4. Wht = roundSatang(TaxableAmount * whtRate / 100), only if whtEnabled —
+//  4. Wht = roundSatang(TaxableAmount * whtRate / 100), only if whtEnabled,
 //     always on the pre-VAT amount, and withheld from (not added to) what
 //     the customer actually pays
 //  5. GrandTotal = roundSatang(TaxableAmount + Vat - Wht)
 //
 // The frontend mirrors this exact formula, operation for operation, in
-// composables/utils/useQuoteTotals.ts — kept side-by-side commented on both
+// composables/utils/useQuoteTotals.ts: kept side-by-side commented on both
 // ends specifically so the two can't silently drift apart.
 func ComputeQuoteTotals(items []models.QuoteItem, discountTotal float64, priceType models.QuotePriceType, vatEnabled bool, whtEnabled bool, whtRate float64) QuoteTotals {
 	var subtotal float64
@@ -91,7 +91,7 @@ func ComputeQuoteTotals(items []models.QuoteItem, discountTotal float64, priceTy
 }
 
 // QuoteLineTotal is one line item's amount after its own discount, rounded
-// to satang — the figure ComputeQuoteTotals sums and the PDF prints.
+// to satang: the figure ComputeQuoteTotals sums and the PDF prints.
 func QuoteLineTotal(item models.QuoteItem) float64 {
 	lineTotal := item.Qty * item.Price
 	if item.DiscountPercent > 0 {
@@ -106,13 +106,13 @@ func QuoteTotalsOf(q *models.Quote) QuoteTotals {
 }
 
 // ReceivableAmount is what the customer is invoiced for a Quote: the taxable
-// amount after discounts plus VAT — before withholding tax, because WHT is
+// amount after discounts plus VAT, before withholding tax, because WHT is
 // still owed to us; the customer just pays that part to the Revenue
 // Department instead (recorded as Payment.WhtAmount). GrandTotal is the net
 // cash expected, so it would count WHT as never owed.
 func (t QuoteTotals) ReceivableAmount() float64 { return t.TaxableAmount + t.Vat }
 
-// DealReceivable is what the customer owes on a Deal — the Outstanding
+// DealReceivable is what the customer owes on a Deal: the Outstanding
 // Balance rule: the latest Accepted Quote's ReceivableAmount, rounded to
 // satang, when that Quote has priced line items; else the Deal value (no
 // Accepted Quote, or one with nothing priced, e.g. an uploaded PDF whose

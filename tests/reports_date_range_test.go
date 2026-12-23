@@ -32,7 +32,7 @@ func setCreatedAt(t *testing.T, db *gorm.DB, model interface{}, id uint, at time
 }
 
 // setWonAt backdates when a Deal became Won (and, like a real move into the
-// Won lane, its stage_entered_at) — what every "won this period" figure
+// Won lane, its stage_entered_at): what every "won this period" figure
 // counts by. A map/column update doesn't run Deal's BeforeSave hook, so a
 // test that wins a Deal that way must stamp won_at itself.
 func setWonAt(t *testing.T, db *gorm.DB, id uint, at time.Time) {

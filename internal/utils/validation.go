@@ -11,7 +11,7 @@ import (
 const AllowedEmailDomain = "igeargeek.com"
 
 // isValidEmailAddress reports whether email parses as a single syntactically
-// valid RFC 5322 address with nothing else attached — mail.ParseAddress alone
+// valid RFC 5322 address with nothing else attached: mail.ParseAddress alone
 // would also accept "Display Name <addr>" or trailing garbage it silently
 // discards, so this additionally requires the parsed address to equal the
 // input verbatim. Shared by IsValidCompanyEmail (which layers the

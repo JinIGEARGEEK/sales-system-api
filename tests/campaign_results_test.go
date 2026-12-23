@@ -80,7 +80,7 @@ func TestTaskToggle_RecordsOutcome(t *testing.T) {
 
 // TestCampaignProgress_OutcomesAndDealValue guards the results half of
 // GET /campaigns/:id/progress: outcome tallies, and pipeline/won value from
-// Deals the targets opened since the campaign started — each Deal once even
+// Deals the targets opened since the campaign started; each Deal once even
 // when two targets (a Company and its Contact) lead to it, and excluding
 // older, lost and trashed Deals.
 func TestCampaignProgress_OutcomesAndDealValue(t *testing.T) {

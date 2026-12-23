@@ -24,13 +24,13 @@ func NewUserHandler(db *gorm.DB, cfg *config.Config) *UserHandler {
 }
 
 // rejectPasswordWhileDisabled writes a 422 and returns utils.ErrHandled when
-// an Admin sends a password while PASSWORD_LOGIN_ENABLED is off — it could
+// an Admin sends a password while PASSWORD_LOGIN_ENABLED is off; it could
 // never be used, so storing it would only be one more secret to leak.
 func (h *UserHandler) rejectPasswordWhileDisabled(c *fiber.Ctx, password string) error {
 	if password == "" || h.Cfg.PasswordLoginEnabled {
 		return nil
 	}
-	msg := "Password sign-in is turned off — users sign in with Google"
+	msg := "Password sign-in is turned off. Users sign in with Google."
 	_ = utils.ValidationError(c, msg, map[string][]string{"password": {msg}})
 	return utils.ErrHandled
 }
@@ -111,7 +111,7 @@ type userForm struct {
 
 // Create godoc
 // @Summary Create a user (Admin only)
-// @Description Admin only. Creates a user account; email must be on the allowed company domain. If password is omitted, a temporary password is generated and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false) a password is refused with 422 and the account gets none — it signs in with Google. The response never includes password_hash (excluded via json:"-").
+// @Description Admin only. Creates a user account; email must be on the allowed company domain. If password is omitted, a temporary password is generated and must_change_password is forced true. While password sign-in is off (PASSWORD_LOGIN_ENABLED=false) a password is refused with 422 and the account gets none; it signs in with Google. The response never includes password_hash (excluded via json:"-").
 // @Tags users
 // @Security BearerAuth
 // @Accept json
@@ -144,7 +144,7 @@ func (h *UserHandler) Create(c *fiber.Ctx) error {
 	}
 	// No password at all while password sign-in is off: an empty hash never
 	// matches (utils.CheckPassword), so nothing can sign in with one even if
-	// it's turned back on — an Admin then sets one through Update.
+	// it's turned back on: an Admin then sets one through Update.
 	hash, mustChange := "", false
 	if h.Cfg.PasswordLoginEnabled {
 		password := form.Password
@@ -350,7 +350,7 @@ func (h *UserHandler) Update(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to update user")
 	}
 	middleware.InvalidateMustChangePassword(user.ID)
-	// is_active, role, or token_version may have just changed — drop the
+	// is_active, role, or token_version may have just changed: drop the
 	// cached auth state so RequireAuth re-reads it on this user's very next
 	// request rather than up to authCacheTTL later.
 	middleware.InvalidateAuthCache(user.ID)
@@ -373,7 +373,7 @@ type userDeleteForm struct {
 	ReassignTo *uint `json:"reassign_to"`
 }
 
-// userDeleteResponse is DELETE /users/:id's response — see Delete's doc.
+// userDeleteResponse is DELETE /users/:id's response; see Delete's doc.
 type userDeleteResponse struct {
 	ID          uint             `json:"id"`
 	OpenRecords openRecordCounts `json:"open_records"`
@@ -642,7 +642,7 @@ func (h *UserHandler) Trash(c *fiber.Ctx) error {
 
 // Restore godoc
 // @Summary Restore a deleted user (Admin only)
-// @Description Admin only. Restores a soft-deleted user. Leaves is_active false — an Admin re-activates separately via Update.
+// @Description Admin only. Restores a soft-deleted user. Leaves is_active false: an Admin re-activates separately via Update.
 // @Tags users
 // @Security BearerAuth
 // @Produce json
@@ -665,7 +665,7 @@ type teamMember struct {
 
 // TeamMembers godoc
 // @Summary List team members (any authenticated role)
-// @Description Any authenticated role — not Admin-restricted, §2.2. Lightweight active-user list (id, name, email, role) for assignee dropdowns; role lets a picker offer only the sales-pipeline roles (Admin, Sales Rep, Sales Manager, Marketing) that assigned_to accepts.
+// @Description Any authenticated role, not Admin-restricted, §2.2. Lightweight active-user list (id, name, email, role) for assignee dropdowns; role lets a picker offer only the sales-pipeline roles (Admin, Sales Rep, Sales Manager, Marketing) that assigned_to accepts.
 // @Tags users
 // @Security BearerAuth
 // @Produce json

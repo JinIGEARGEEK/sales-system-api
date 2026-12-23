@@ -17,17 +17,17 @@ import (
 const IdempotencyKeyHeader = "Idempotency-Key"
 
 // idempotencyKeyWindow bounds how long a key stays live for replay/conflict
-// checking — generous enough to cover any realistic client retry loop
+// checking: generous enough to cover any realistic client retry loop
 // without treating a value reused months later as still "the same request".
 // There's no garbage collector for rows older than this yet (nice-to-have,
-// doesn't affect correctness — see the `created_at` bound in every lookup
+// doesn't affect correctness; see the `created_at` bound in every lookup
 // below); it just stops old rows from being treated as live.
 const idempotencyKeyWindow = 24 * time.Hour
 
 // LocalIdempotentReplay marks c.Locals when RequireIdempotency served a
 // cached response instead of running the handler. LogOpenAPIWrites
-// (open_api_log.go) checks this so a client's retry — the exact case
-// idempotency exists to make a no-op — doesn't show up as a second,
+// (open_api_log.go) checks this so a client's retry: the exact case
+// idempotency exists to make a no-op: doesn't show up as a second,
 // indistinguishable write in that key's request-log history.
 const LocalIdempotentReplay = "idempotency_replayed"
 
@@ -40,11 +40,11 @@ const LocalIdempotentReplay = "idempotency_replayed"
 // silently honoring whichever request happened to be stored first.
 //
 // Absent header = opt-out: existing integrations that don't send one behave
-// exactly as before this existed. Must run after RequireAPIKey — it needs
+// exactly as before this existed. Must run after RequireAPIKey; it needs
 // CurrentAPIKeyID to scope the key per API key, not globally.
 //
 // Concurrency: the very first thing this does is INSERT a placeholder row
-// keyed on (api_key_id, key) — the DB's unique index is what actually
+// keyed on (api_key_id, key): the DB's unique index is what actually
 // prevents two simultaneous retries from both reaching the handler and both
 // creating a row; the in-memory checks below only handle the cases the
 // insert alone can't (mismatched body, still-in-flight, already-completed).
@@ -56,7 +56,7 @@ func RequireIdempotency(db *gorm.DB) fiber.Handler {
 		}
 		apiKeyID, ok := CurrentAPIKeyID(c)
 		if !ok {
-			// Shouldn't happen behind RequireAPIKey — fail open rather than
+			// Shouldn't happen behind RequireAPIKey: fail open rather than
 			// crash; the request just proceeds without idempotency.
 			return c.Next()
 		}
@@ -69,8 +69,8 @@ func RequireIdempotency(db *gorm.DB) fiber.Handler {
 			RequestHash: bodyHash,
 		}
 		if err := db.Create(&claim).Error; err != nil {
-			// Most likely the unique index rejecting a repeat (api_key_id, key)
-			// — look up what's already there rather than assuming which case
+			// Most likely the unique index rejecting a repeat (api_key_id, key):
+			// look up what's already there rather than assuming which case
 			// this is.
 			var existing models.IdempotencyKey
 			loadErr := db.Where("api_key_id = ? AND key = ? AND created_at >= ?", apiKeyID, key, cutoff).
@@ -91,7 +91,7 @@ func RequireIdempotency(db *gorm.DB) fiber.Handler {
 		}
 
 		if err := c.Next(); err != nil {
-			// The handler errored before producing a real response — release
+			// The handler errored before producing a real response: release
 			// the claim so a corrected retry isn't blocked by this failed one.
 			db.Where("id = ?", claim.ID).Delete(&models.IdempotencyKey{})
 			return err
@@ -104,7 +104,7 @@ func RequireIdempotency(db *gorm.DB) fiber.Handler {
 				Updates(map[string]interface{}{"response_status": status, "response_body": body})
 		} else {
 			// Don't cache a failed attempt (a 422 from a typo the caller then
-			// fixes, say) — release the key instead of permanently wedging it
+			// fixes, say): release the key instead of permanently wedging it
 			// to that one failure.
 			db.Where("id = ?", claim.ID).Delete(&models.IdempotencyKey{})
 		}

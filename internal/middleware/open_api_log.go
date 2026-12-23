@@ -14,10 +14,10 @@ import (
 )
 
 // LogOpenAPIWrites records every mutating call an /open/* API key makes into
-// models.OpenAPIRequestLog — see that model's doc for why this exists
+// models.OpenAPIRequestLog; see that model's doc for why this exists
 // alongside AuditLogEntry. Read-only calls (GET) aren't logged; they don't
 // change data, and logging every list/get would dwarf the write log with no
-// real benefit. Must run after RequireAPIKey (needs CurrentAPIKeyID) — and,
+// real benefit. Must run after RequireAPIKey (needs CurrentAPIKeyID), and,
 // for the replay check below, after RequireIdempotency too (it must be the
 // group-level middleware wrapping that route-level one, so this resumes
 // after RequireIdempotency has already decided whether it replayed).
@@ -26,7 +26,7 @@ import (
 // Project/Product's Open API Update added PATCH to the mix): every /open/*
 // route is one of GET/POST/PUT/PATCH/DELETE, so "not GET" is the correct, and only,
 // generalization that doesn't need a third method name added by hand the
-// next time a new resource picks yet another write verb — POST/PUT/PATCH all
+// next time a new resource picks yet another write verb: POST/PUT/PATCH all
 // mutate and all deserve an audit-log entry.
 //
 // Best-effort: the DB write happens in a goroutine after the response is
@@ -43,7 +43,7 @@ func LogOpenAPIWrites(db *gorm.DB) fiber.Handler {
 
 		if replayed, _ := c.Locals(LocalIdempotentReplay).(bool); replayed {
 			// This response is Idempotency-Key replaying a prior attempt's
-			// result verbatim, not a new write — that attempt was already
+			// result verbatim, not a new write; that attempt was already
 			// logged once; logging it again would show a single logical
 			// operation as two separate writes in this key's history.
 			return err
@@ -52,7 +52,7 @@ func LogOpenAPIWrites(db *gorm.DB) fiber.Handler {
 		keyID, _ := CurrentAPIKeyID(c)
 		ownerID := CurrentUserID(c)
 		// Method/Path are zero-copy strings backed by fasthttp's request
-		// buffer (see fiber.Ctx.Method/Path) — that buffer gets reused for
+		// buffer (see fiber.Ctx.Method/Path); that buffer gets reused for
 		// the next request on this connection as soon as this handler
 		// returns, so it must be copied before it can be read from the
 		// goroutine below, which outlives the request. Everything else on

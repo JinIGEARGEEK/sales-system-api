@@ -1,7 +1,7 @@
 package models
 
 // DocumentSequence backs utils.NextDocumentNumber's race-safe per-prefix
-// counter (e.g. one row per "QT202608") — see internal/utils/document_number.go
+// counter (e.g. one row per "QT202608"); see internal/utils/document_number.go
 // for the atomic increment. Deliberately minimal: no audit/soft-delete
 // fields, since these rows are pure counters, never shown to a user or
 // edited directly.

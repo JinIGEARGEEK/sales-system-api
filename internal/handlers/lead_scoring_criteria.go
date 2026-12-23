@@ -14,7 +14,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// LeadScoringCriteriaHandler — Admin CRUD for the configurable lead-scoring
+// LeadScoringCriteriaHandler: Admin CRUD for the configurable lead-scoring
 // rule list (FR-CRM-006). Mirrors PipelineStageHandler/LeadSourceHandler:
 // List/Create/Update/Delete, Delete being a soft "is_active: false" flip.
 type LeadScoringCriteriaHandler struct {
@@ -25,8 +25,8 @@ func NewLeadScoringCriteriaHandler(db *gorm.DB) *LeadScoringCriteriaHandler {
 	return &LeadScoringCriteriaHandler{DB: db}
 }
 
-// List — GET /admin/lead-scoring-criteria. Always returns every row (active
-// + inactive) — the admin config page needs to manage both.
+// List: GET /admin/lead-scoring-criteria. Always returns every row (active
+// + inactive): the admin config page needs to manage both.
 func (h *LeadScoringCriteriaHandler) List(c *fiber.Ctx) error {
 	var criteria []models.LeadScoringCriterion
 	if err := h.DB.Order("id ASC").Find(&criteria).Error; err != nil {
@@ -46,7 +46,7 @@ type leadScoringCriterionForm struct {
 	IsActive   *bool                    `json:"is_active"`
 }
 
-// Create — POST /admin/lead-scoring-criteria.
+// Create: POST /admin/lead-scoring-criteria.
 func (h *LeadScoringCriteriaHandler) Create(c *fiber.Ctx) error {
 	var form leadScoringCriterionForm
 	if err := c.BodyParser(&form); err != nil {
@@ -76,7 +76,7 @@ func (h *LeadScoringCriteriaHandler) Create(c *fiber.Ctx) error {
 	return utils.Created(c, criterion)
 }
 
-// Update — PATCH /admin/lead-scoring-criteria/:id.
+// Update: PATCH /admin/lead-scoring-criteria/:id.
 func (h *LeadScoringCriteriaHandler) Update(c *fiber.Ctx) error {
 	var criterion models.LeadScoringCriterion
 	if err := utils.FindByID(c, h.DB, &criterion, "Lead scoring criterion not found"); err != nil {
@@ -109,7 +109,7 @@ func (h *LeadScoringCriteriaHandler) Update(c *fiber.Ctx) error {
 	return utils.OK(c, criterion)
 }
 
-// Delete — DELETE /admin/lead-scoring-criteria/:id. Soft-delete (is_active:
+// Delete: DELETE /admin/lead-scoring-criteria/:id. Soft-delete (is_active:
 // false) rather than a hard row delete, same convention as PipelineStage.
 func (h *LeadScoringCriteriaHandler) Delete(c *fiber.Ctx) error {
 	var criterion models.LeadScoringCriterion
@@ -128,7 +128,7 @@ func (h *LeadScoringCriteriaHandler) Delete(c *fiber.Ctx) error {
 
 // validateCriterionForm checks the field is one of models.LeadScoringFields
 // and fills/validates the rest against it: match_value (required where the
-// field compares against one — an event type must be a known one — and
+// field compares against one (an event type must be a known one) and
 // cleared otherwise), threshold (0 where unused), category (defaults to the
 // field's first allowed one) and track (defaults by field/event type when
 // omitted; "" is an explicit "no track"). Writes the 422 itself and returns

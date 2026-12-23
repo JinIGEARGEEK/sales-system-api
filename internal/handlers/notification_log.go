@@ -11,7 +11,7 @@ import (
 )
 
 // NotificationLogHandler surfaces recent NotificationRule firings in-app
-// (dashboard "Recent Alerts" widget) — previously email-only, so a rep with
+// (dashboard "Recent Alerts" widget): previously email-only, so a rep with
 // no/misconfigured SMTP had zero visibility that anything fired at all.
 type NotificationLogHandler struct {
 	DB *gorm.DB
@@ -22,7 +22,7 @@ func NewNotificationLogHandler(db *gorm.DB) *NotificationLogHandler {
 }
 
 // notificationLogListLimit caps the response, not the initial DB fetch below
-// (which over-fetches on purpose — see List's comment).
+// (which over-fetches on purpose; see List's comment).
 const notificationLogListLimit = 20
 
 type notificationFiringRow struct {
@@ -31,20 +31,20 @@ type notificationFiringRow struct {
 	EntityType string `json:"entity_type"`
 	DealID     uint   `json:"deal_id,omitempty"`
 	DealTitle  string `json:"deal_title,omitempty"`
-	// ProspectID/ProspectName — added 2026-09-03 alongside the "prospect"
+	// ProspectID/ProspectName: added 2026-09-03 alongside the "prospect"
 	// entity type (FR-CRM-107). Kept as separate, additive fields rather
 	// than renaming DealID/DealTitle to something generic, so existing
 	// Deal/Quote/Contract consumers (the dashboard's Recent Alerts widget)
 	// are untouched.
 	ProspectID   uint   `json:"prospect_id,omitempty"`
 	ProspectName string `json:"prospect_name,omitempty"`
-	// CompanyID/CompanyName — added alongside the "company" entity type
+	// CompanyID/CompanyName: added alongside the "company" entity type
 	// (dormant-customer / upsell-targeting feature), same additive pattern as
 	// ProspectID/ProspectName above.
 	CompanyID   uint      `json:"company_id,omitempty"`
 	CompanyName string    `json:"company_name,omitempty"`
 	NotifiedAt  time.Time `json:"notified_at"`
-	// EntityID/Context — the raw NotificationLog key: the id of the rule's
+	// EntityID/Context: the raw NotificationLog key: the id of the rule's
 	// own entity type (e.g. a payment_installment or customer_product id,
 	// which DealID/CompanyID above resolve up from) and the dedupe context
 	// (a Deal stage, a Company tier, or a renewal/end date).
@@ -52,7 +52,7 @@ type notificationFiringRow struct {
 	Context  string `json:"context"`
 }
 
-// List — GET /notification-log. Any authenticated role — scoping happens
+// List: GET /notification-log. Any authenticated role: scoping happens
 // per-row via CanWrite rather than a RequireRoles route gate: a Sales Rep
 // only sees firings for Deals they own, Admin/Sales Manager see everything.
 // This approximates workflow_rules.go's recipientEmails() owner/
@@ -90,7 +90,7 @@ func (h *NotificationLogHandler) List(c *fiber.Ctx) error {
 		}
 		rule, ok := ruleByID[l.RuleID]
 		if !ok {
-			continue // rule since deleted — DELETE on NotificationRule is soft (is_active), so this shouldn't happen, but don't crash on it
+			continue // rule since deleted: DELETE on NotificationRule is soft (is_active), so this shouldn't happen, but don't crash on it
 		}
 
 		switch rule.EntityType {
@@ -117,11 +117,11 @@ func (h *NotificationLogHandler) List(c *fiber.Ctx) error {
 				continue
 			}
 			// Same most-recent-Deal-owner resolution as
-			// checkCompanyDormantRule (internal/notifier/workflow_rules.go) —
+			// checkCompanyDormantRule (internal/notifier/workflow_rules.go):
 			// nil when the Company has no Deals at all (resolved.companyDealOwner
 			// simply has no entry). Passed straight into CanWrite unchanged,
 			// exactly like a Deal's own AssignedTo below (also nilable for an
-			// unassigned Deal) — CanWrite's existing assignedTo == nil rule
+			// unassigned Deal): CanWrite's existing assignedTo == nil rule
 			// already governs that case identically, no special-casing needed.
 			ownerID := resolved.companyDealOwner[company.ID]
 			if !CanWrite(c, ownerID) {
@@ -150,7 +150,7 @@ func (h *NotificationLogHandler) List(c *fiber.Ctx) error {
 
 // resolvedEntities holds every entity List's row-building loop needs,
 // batch-loaded once up front instead of one query per log row (the previous
-// approach could issue 200-400+ queries for a single request — up to two
+// approach could issue 200-400+ queries for a single request: up to two
 // sequential lookups per row, times up to 200 over-fetched rows). ownerID for
 // each Deal/Quote/Contract firing is resolved by id lookup in dealFor;
 // Quote/Contract rows are pre-resolved down to their owning Deal ID during
@@ -170,7 +170,7 @@ type resolvedEntities struct {
 
 // dealFor resolves a NotificationRule firing (a Deal, Quote, or Contract id
 // depending on entityType) down to the Deal it belongs to, purely from the
-// maps resolveEntities already populated — Quote/Contract firings both need
+// maps resolveEntities already populated: Quote/Contract firings both need
 // one extra hop via their own DealID, same logical resolution
 // checkQuoteExpiringRule/checkContractStuckRule (internal/notifier/
 // workflow_rules.go) perform, just pre-batched instead of per-row.
@@ -206,7 +206,7 @@ func (r resolvedEntities) dealFor(entityType models.NotificationEntityType, enti
 }
 
 // dealIDsFor batch-loads T by id (via one `IN (...)` query, or none at all
-// if ids is empty) and returns id -> DealID via getIDAndDealID — the shared
+// if ids is empty) and returns id -> DealID via getIDAndDealID: the shared
 // "resolve down to the owning Deal ID" shape behind Quote/Contract in
 // resolveEntities below, which otherwise differ only by model type.
 func dealIDsFor[T any](db *gorm.DB, ids []uint, getIDAndDealID func(T) (id, dealID uint)) map[uint]uint {
@@ -265,7 +265,7 @@ func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, 
 		companyIDForCustomerProduct: companyIDForCustomerProduct,
 		// dealIDForQuote/dealIDForContract are assigned below via
 		// dealIDsFor, which returns a non-nil map (empty when there's
-		// nothing to resolve) — no need to pre-initialize them here too.
+		// nothing to resolve): no need to pre-initialize them here too.
 	}
 
 	if len(prospectIDs) > 0 {
@@ -290,7 +290,7 @@ func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, 
 		// LIMIT 1` query per Company row. `id DESC` breaks a created_at tie
 		// (e.g. Deals bulk-imported/seeded in the same transaction, so their
 		// timestamps are identical) the same deterministic way the old
-		// per-Company query already did — Postgres' own row order for equal
+		// per-Company query already did: Postgres' own row order for equal
 		// ORDER BY keys isn't otherwise guaranteed to stay stable between
 		// this batched query and that one.
 		var recentDeals []models.Deal
@@ -303,7 +303,7 @@ func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, 
 	}
 
 	// Quote/Contract both resolve down to their owning Deal via one extra
-	// id hop (Quote.DealID/Contract.DealID) — dealIDsFor shares that "batch-
+	// id hop (Quote.DealID/Contract.DealID): dealIDsFor shares that "batch-
 	// load by id, extract a DealID per row" shape between them instead of
 	// two near-identical copies of the same loop.
 	resolved.dealIDForQuote = dealIDsFor(h.DB, quoteIDs, func(q models.Quote) (uint, uint) { return q.ID, q.DealID })

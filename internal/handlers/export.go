@@ -17,11 +17,11 @@ import (
 // exportBatchSize bounds how many rows ExportHandler loads into memory at
 // once. Each export streams the response page by page + a chunked HTTP
 // body instead of Find()-ing the entire (unbounded, filterable) table into a
-// single slice — a company/deal/contact table with a six-figure row count
+// single slice: a company/deal/contact table with a six-figure row count
 // would otherwise risk an OOM or request-timeout on every export click.
 const exportBatchSize = 500
 
-// ExportHandler serves GET /{resource}/export CSV downloads — Admin/Sales
+// ExportHandler serves GET /{resource}/export CSV downloads: Admin/Sales
 // Manager only (route-gated). Each export reuses its List handler's filter
 // query params but skips pagination entirely so the file always covers the
 // full (non-deleted) dataset, unlike the 200-row-capped List responses.
@@ -35,9 +35,9 @@ func NewExportHandler(db *gorm.DB) *ExportHandler {
 
 // streamCSV writes the CSV header immediately and then streams rows to the
 // client as they're produced by writeRows, instead of buffering the whole
-// file in memory first — bounded memory regardless of how many rows the
+// file in memory first: bounded memory regardless of how many rows the
 // query matches. Once this starts, the 200 status and headers are effectively
-// committed (fasthttp writes them to begin the chunked body) — a failure
+// committed (fasthttp writes them to begin the chunked body): a failure
 // inside writeRows can only be logged and the stream cut short, it can no
 // longer turn into an HTTP error response. exportStream below exists
 // specifically to keep that window as small as possible.
@@ -60,8 +60,8 @@ func streamCSV(c *fiber.Ctx, filename string, header []string, writeRows func(w 
 	return nil
 }
 
-// exportStream fetches query's first page synchronously — before calling
-// streamCSV / committing to a 200 response — so a failure that would hit on
+// exportStream fetches query's first page synchronously, before calling
+// streamCSV / committing to a 200 response, so a failure that would hit on
 // the very first batch (bad connection, a malformed filter producing invalid
 // SQL, a permissions error) surfaces as a normal 500 with an error body
 // instead of a misleadingly-200'd response that silently truncates to just
@@ -71,7 +71,7 @@ func streamCSV(c *fiber.Ctx, filename string, header []string, writeRows func(w 
 //
 // This can't close the window entirely: once the first page succeeds and
 // streaming begins, a failure on some later page (row 50,001 of a 100,000-row
-// export, say) can only be logged server-side and cut the stream short — the
+// export, say) can only be logged server-side and cut the stream short: the
 // 200 and everything already flushed can't be un-sent. That's an inherent
 // limit of any streamed HTTP response, not something to solve here; this
 // function just makes sure the overwhelmingly common failure mode (the query
@@ -108,7 +108,7 @@ func exportStream[T any](c *fiber.Ctx, query *gorm.DB, filename string, header [
 // csvFormulaPrefixes are the leading characters spreadsheet software (Excel,
 // Google Sheets, LibreOffice) treats as the start of a formula. Every export
 // in this package (and reports_export.go) writes free-text, user-controlled
-// fields — company/contact/deal names, notes, etc. — straight from the
+// fields (company/contact/deal names, notes, etc.) straight from the
 // database. Without this guard, a value like `=HYPERLINK("http://evil","x")`
 // typed into any such field by any authenticated role executes as a live
 // formula the moment an Admin/Sales Manager opens the CSV in a spreadsheet
@@ -118,7 +118,7 @@ func exportStream[T any](c *fiber.Ctx, query *gorm.DB, filename string, header [
 // writeCSVRow below rather than calling w.Write directly.
 //
 // '+'/'-' are handled separately in sanitizeCSVField below, not via this
-// list — a bare leading '+'/'-' is exactly as likely to be a legitimate
+// list: a bare leading '+'/'-' is exactly as likely to be a legitimate
 // negative number (OutstandingAmount, Value, a discount, ...) as it is a
 // formula, and this package's own numeric columns are rendered with a
 // leading '-' via strconv.FormatFloat for any negative value.
@@ -138,7 +138,7 @@ func sanitizeCSVField(s string) string {
 	}
 	if s[0] == '+' || s[0] == '-' {
 		// Guard a leading +/- only when the field ISN'T a plain signed
-		// number — a real attack payload here ("-2+3+cmd|'/C calc'!A0",
+		// number: a real attack payload here ("-2+3+cmd|'/C calc'!A0",
 		// "+HYPERLINK(...)") deliberately looks numeric-ish at a glance but
 		// fails to parse as one; an actually-negative Value/
 		// OutstandingAmount/etc. column (this package's own strconv.
@@ -161,7 +161,7 @@ func sanitizeCSVRow(fields []string) []string {
 }
 
 // writeCSVRow sanitizes fields for formula injection (see
-// sanitizeCSVRow/csvFormulaPrefixes) before writing — every export handler
+// sanitizeCSVRow/csvFormulaPrefixes) before writing; every export handler
 // in this package writes rows through this instead of calling w.Write
 // directly. Header rows are exempt (streamCSV writes those itself) since
 // they're static strings, never user-controlled data.
@@ -336,7 +336,7 @@ func (h *ExportHandler) Projects(c *fiber.Ctx) error {
 	})
 }
 
-// companyNamesFor loads Company.Name for a set of ids — the join pattern
+// companyNamesFor loads Company.Name for a set of ids: the join pattern
 // ProjectHandler.List / ProductHandler.ListForCompany already use.
 func (h *ExportHandler) companyNamesFor(ids []uint) map[uint]string {
 	out := make(map[uint]string, len(ids))

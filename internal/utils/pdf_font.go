@@ -7,9 +7,9 @@ import (
 )
 
 // PDFFont is the font family every generated PDF (Quote, Contract) uses:
-// Sarabun, a Thai + Latin face (SIL Open Font License 1.1 — fonts/OFL.txt),
+// Sarabun, a Thai + Latin face (SIL Open Font License 1.1: fonts/OFL.txt),
 // embedded in the binary. fpdf's core fonts (Arial etc.) are cp1252 only, so
-// any Thai text — company names, addresses, scope of work — used to come out
+// any Thai text (company names, addresses, scope of work) used to come out
 // as garbage.
 const PDFFont = "Sarabun"
 

@@ -8,7 +8,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// dashboard_lead.go — Lead stats for the dashboard's Sales tab, mirroring
+// dashboard_lead.go: Lead stats for the dashboard's Sales tab, mirroring
 // dashboard_prospect.go's Marketing-tab pattern exactly (own filter/handler,
 // SourceBreakdown reused from the existing lead-source-conversion report).
 
@@ -26,7 +26,7 @@ type LeadDashboardSummary struct {
 	SourceBreakdown   []leadSourceConversion `json:"source_breakdown"`
 }
 
-// leadSummaryFilter — same date_from/date_to/assigned_to params as
+// leadSummaryFilter, same date_from/date_to/assigned_to params as
 // GET /reports/lead-source-conversion (fetchLeadSourceConversion, reused
 // directly below for SourceBreakdown). Returns a fresh query each call so
 // each aggregate below applies its own filter without the others bleeding in.
@@ -39,8 +39,8 @@ func (h *DashboardHandler) leadSummaryFilter(c *fiber.Ctx, window utils.DateRang
 	return window.Apply(query, "created_at")
 }
 
-// LeadSummary — GET /dashboard/lead-summary?assigned_to=&date_from=&date_to=
-// Not RequireRoles-gated at the route — any authenticated role, same
+// LeadSummary: GET /dashboard/lead-summary?assigned_to=&date_from=&date_to=
+// Not RequireRoles-gated at the route: any authenticated role, same
 // openness as GET /dashboard/summary and /dashboard/prospect-summary; the
 // frontend decides which role sees which dashboard tab.
 func (h *DashboardHandler) LeadSummary(c *fiber.Ctx) error {
@@ -59,7 +59,7 @@ func (h *DashboardHandler) LeadSummary(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to compute lead status breakdown")
 	}
 
-	// By meaning, not name — statuses are Admin-configurable (LeadStage).
+	// By meaning, not name: statuses are Admin-configurable (LeadStage).
 	newStage := string(utils.DefaultLeadStage(h.DB))
 	qualifiedStage := string(utils.QualifiedLeadStage(h.DB))
 	disqualifiedStage := string(utils.DisqualifiedLeadStage(h.DB))

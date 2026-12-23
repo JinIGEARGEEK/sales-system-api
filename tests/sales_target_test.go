@@ -13,7 +13,7 @@ import (
 )
 
 // TestSalesTarget_RBAC guards /admin/sales-targets' Admin-only gate (matches
-// PipelineStage/LeadSource's adminOnly pattern) — a Sales Manager, despite
+// PipelineStage/LeadSource's adminOnly pattern): a Sales Manager, despite
 // having broader read access elsewhere in the system, must not manage
 // per-quarter targets.
 func TestSalesTarget_RBAC(t *testing.T) {
@@ -61,11 +61,11 @@ func TestSalesTargetCreate_ValidatesFields(t *testing.T) {
 }
 
 // TestSalesTargetCreate_RejectsDuplicatePeriod guards the one-row-per-(year,
-// quarter) uniqueness check — a second Create for an already-targeted period
+// quarter) uniqueness check: a second Create for an already-targeted period
 // must 422 pointing the caller at PATCHing the existing row instead.
 // Cleans up its own row: sales_targets, like app_settings, is never
 // truncated between tests (or even between separate test-binary runs against
-// the same persistent test DB) — an arbitrary far-future year avoids
+// the same persistent test DB): an arbitrary far-future year avoids
 // colliding with the "current quarter" tests below, but a second run of this
 // same test without cleanup would collide with itself.
 func TestSalesTargetCreate_RejectsDuplicatePeriod(t *testing.T) {
@@ -85,7 +85,7 @@ func TestSalesTargetCreate_RejectsDuplicatePeriod(t *testing.T) {
 // TestSalesTargetUpdate_RejectsCollidingPeriod guards the same uniqueness
 // check on Update: moving an existing row's (year, quarter) onto another
 // row's period must 422 rather than silently creating two rows for one
-// period. Cleans up both rows it creates — see the comment on
+// period. Cleans up both rows it creates; see the comment on
 // TestSalesTargetCreate_RejectsDuplicatePeriod above for why.
 func TestSalesTargetUpdate_RejectsCollidingPeriod(t *testing.T) {
 	app, db := testutil.App(t)
@@ -111,14 +111,14 @@ func TestSalesTargetUpdate_RejectsCollidingPeriod(t *testing.T) {
 
 // TestSalesTargetCreate_WritesAuditLogAndInvalidatesDashboardCache guards two
 // things a plain db.Create() wouldn't give for free: an audit-log entry
-// (entity_type=sales_target, action=created), and — since a SalesTarget row
+// (entity_type=sales_target, action=created), and, since a SalesTarget row
 // changes what GET /dashboard/summary's pipeline_coverage_ratio resolves to
-// for its period without touching the deals table at all — that Summary's
+// for its period without touching the deals table at all; that Summary's
 // response cache gets invalidated so the change is visible immediately.
 //
 // Cleans up its own row at the end: sales_targets, like app_settings, is
-// never truncated between tests, and this test — needing to exercise the
-// real current (year, quarter) currentQuarterTarget resolves against — can't
+// never truncated between tests, and this test: needing to exercise the
+// real current (year, quarter) currentQuarterTarget resolves against: can't
 // dodge collisions with other current-quarter tests the way
 // TestSalesTargetCreate_RejectsDuplicatePeriod does (picking an arbitrary
 // far-future year instead).
@@ -170,7 +170,7 @@ func TestSalesTargetDelete_RevertsToFlatFallback(t *testing.T) {
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 
 	// Known baseline for the flat fallback (app_settings is a singleton row
-	// not truncated between tests — see settings_test.go's comment on this).
+	// not truncated between tests; see settings_test.go's comment on this).
 	patchSettings := testutil.AuthRequest(t, http.MethodPatch, "/api/v1/admin/settings", map[string]interface{}{
 		"quarterly_sales_target": 8000000, "annual_revenue_goal": 20000000,
 	}, admin.ID, admin.Role)

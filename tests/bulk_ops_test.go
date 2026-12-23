@@ -14,7 +14,7 @@ import (
 )
 
 // TestBulkReassign_DealLeadProspect guards bulkReassignEntity (shared by
-// Deal/Lead/Prospect's own BulkReassign — see bulk_ops.go) across all three
+// Deal/Lead/Prospect's own BulkReassign; see bulk_ops.go) across all three
 // resources: reassigning to a new owner in one call.
 func TestBulkReassign_DealLeadProspect(t *testing.T) {
 	app, db := testutil.App(t)
@@ -109,7 +109,7 @@ func TestBulkTag_DealLeadProspect(t *testing.T) {
 }
 
 // TestBulkArchive_DealLeadProspect guards bulkArchiveEntity's soft-delete
-// across all three resources — same effect as each one's own single-record
+// across all three resources, same effect as each one's own single-record
 // Delete, in one transaction.
 func TestBulkArchive_DealLeadProspect(t *testing.T) {
 	app, db := testutil.App(t)
@@ -120,7 +120,7 @@ func TestBulkArchive_DealLeadProspect(t *testing.T) {
 	prospect := seedProspect(t, db, nil)
 
 	// Deals answer 200 with the archived/skipped ids (protected Won Deals
-	// are skipped — see won_deal_protection_test.go); the others stay 204.
+	// are skipped; see won_deal_protection_test.go); the others stay 204.
 	cases := []struct {
 		name   string
 		path   string
@@ -150,7 +150,7 @@ func TestBulkArchive_DealLeadProspect(t *testing.T) {
 }
 
 // TestBulkOps_RequireIDs guards the "ids is required" validation shared by
-// all three bulk endpoints on all three resources — a quick sweep rather
+// all three bulk endpoints on all three resources: a quick sweep rather
 // than repeating the full body for every combination.
 func TestBulkOps_RequireIDs(t *testing.T) {
 	app, db := testutil.App(t)

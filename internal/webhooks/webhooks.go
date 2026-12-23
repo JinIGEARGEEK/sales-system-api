@@ -50,7 +50,7 @@ func Emit(db *gorm.DB, event string, data interface{}) {
 	}
 }
 
-// EmitTo queues event for one subscription only, whatever its event list —
+// EmitTo queues event for one subscription only, whatever its event list:
 // the Admin "send test" button.
 func EmitTo(db *gorm.DB, subscriptionID uint, event string, data interface{}) error {
 	return emit(db, event, data, subscriptionID)

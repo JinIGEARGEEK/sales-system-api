@@ -74,8 +74,8 @@ var attachmentParents = map[models.AttachmentRelatedType]attachmentParent{
 }
 
 // attachmentParentAccess checks the record an attachment hangs off exists
-// and that the caller may read it (write=false) or attach to it (write=true)
-// — see attachmentParents. Returns errUnknownRelatedType, errForbidden, or
+// and that the caller may read it (write=false) or attach to it (write=true);
+// see attachmentParents. Returns errUnknownRelatedType, errForbidden, or
 // the gorm not-found error for respondAttachmentParentErr.
 func attachmentParentAccess(c *fiber.Ctx, db *gorm.DB, relatedType models.AttachmentRelatedType, relatedID uint, write bool) error {
 	parent, known := attachmentParents[relatedType]
@@ -111,7 +111,7 @@ func respondAttachmentParentErr(c *fiber.Ctx, err error) error {
 	return utils.Internal(c, "Failed to load related record")
 }
 
-// isHTTPURL reports whether raw is an absolute http:// or https:// URL —
+// isHTTPURL reports whether raw is an absolute http:// or https:// URL:
 // external_url is rendered as a link, so anything else (javascript:, data:,
 // file:) is rejected rather than handed to the frontend.
 func isHTTPURL(raw string) bool {
@@ -293,7 +293,7 @@ func (h *AttachmentHandler) Create(c *fiber.Ctx) error {
 	return utils.Created(c, attachment)
 }
 
-// Delete — DELETE /attachments/:id (hard delete of the metadata row only —
+// Delete: DELETE /attachments/:id (hard delete of the metadata row only:
 // the file itself is left in object storage, no orphan-cleanup job in v1).
 func (h *AttachmentHandler) Delete(c *fiber.Ctx) error {
 	var attachment models.Attachment

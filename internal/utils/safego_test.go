@@ -20,7 +20,7 @@ func TestSafeGo_RecoversPanicWithoutCrashing(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatal("goroutine never reached its deferred close(done) — panic wasn't recovered as expected")
+		t.Fatal("goroutine never reached its deferred close(done): panic wasn't recovered as expected")
 	}
 }
 

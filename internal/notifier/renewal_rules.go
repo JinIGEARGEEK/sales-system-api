@@ -1,4 +1,4 @@
-// renewal_rules.go — the customer_product_renewal and contract_expiry
+// renewal_rules.go: the customer_product_renewal and contract_expiry
 // NotificationRule types: date-driven reminders for packaged Products, which
 // are charged via Contracts and renew on a cycle (custom Projects are quoted
 // and don't renew). Evaluated by checkWorkflowRules alongside the others.
@@ -60,7 +60,7 @@ func whenLabel(days int) string {
 	}
 }
 
-// checkCustomerProductRenewalRule — Active CustomerProducts whose
+// checkCustomerProductRenewalRule: Active CustomerProducts whose
 // renewal_date is inside the window (renewalWindow). The owner is the
 // source Deal's assignee when source_deal_id is set, else the Company's most
 // recent Deal's assignee (the same fallback checkCompanyDormantRule uses).
@@ -82,7 +82,7 @@ func checkCustomerProductRenewalRule(db *gorm.DB, cfg *config.Config, rule model
 
 		var company models.Company
 		if err := db.First(&company, cp.CompanyID).Error; err != nil {
-			continue // company deleted — nobody to renew with
+			continue // company deleted: nobody to renew with
 		}
 		var product models.Product
 		productName := fmt.Sprintf("Product #%d", cp.ProductID)
@@ -115,14 +115,14 @@ func checkCustomerProductRenewalRule(db *gorm.DB, cfg *config.Config, rule model
 
 		fireRule(db, cfg, rule, ruleFiring{
 			EntityID: cp.ID, Context: context, OwnerID: ownerID,
-			Subject:     fmt.Sprintf("Renewal due %s: %s — %s", context, productName, company.Name),
+			Subject:     fmt.Sprintf("Renewal due %s: %s (%s)", context, productName, company.Name),
 			Body:        body,
 			RelatedType: models.RelatedTypeCompany, RelatedID: company.ID,
 		}, now)
 	}
 }
 
-// checkContractExpiryRule — Signed Contracts whose end_date is inside the
+// checkContractExpiryRule: Signed Contracts whose end_date is inside the
 // window. Owned by the Deal's assignee; the Task relates to the Deal.
 func checkContractExpiryRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
 	var contracts []models.Contract
@@ -150,7 +150,7 @@ func checkContractExpiryRule(db *gorm.DB, cfg *config.Config, rule models.Notifi
 		fireRule(db, cfg, rule, ruleFiring{
 			EntityID: contract.ID, Context: context, OwnerID: deal.AssignedTo,
 			Subject: fmt.Sprintf("Contract %s %s: %s", verb, context, deal.Title),
-			Body: fmt.Sprintf("Reminder: a signed contract %s %s — time to talk renewal.\n\nDeal: %s\nEnd date: %s\n",
+			Body: fmt.Sprintf("Reminder: a signed contract %s %s. Time to talk renewal.\n\nDeal: %s\nEnd date: %s\n",
 				verb, whenLabel(days), deal.Title, context),
 			RelatedType: models.RelatedTypeDeal, RelatedID: deal.ID,
 		}, now)

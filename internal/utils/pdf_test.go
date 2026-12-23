@@ -39,7 +39,7 @@ func TestCompanyPartyLines(t *testing.T) {
 // TestNewPDF_RendersThai guards the embedded font: a Thai string must go
 // through a document built by NewPDF without fpdf erroring, and the font
 // must actually be embedded in the output (core Arial can't encode Thai at
-// all — it used to print mojibake).
+// all; it used to print mojibake).
 func TestNewPDF_RendersThai(t *testing.T) {
 	pdf := NewPDF()
 	pdf.AddPage()
@@ -47,7 +47,7 @@ func TestNewPDF_RendersThai(t *testing.T) {
 	pdf.Cell(0, 10, "ใบเสนอราคา บริษัท ตัวอย่าง จำกัด (สำนักงานใหญ่)")
 	pdf.Ln(10)
 	pdf.SetFont(PDFFont, "", 10)
-	pdf.MultiCell(0, 5, "ขอบเขตงาน: พัฒนาระบบ CRM — Phase 1", "", "L", false)
+	pdf.MultiCell(0, 5, "ขอบเขตงาน: พัฒนาระบบ CRM: Phase 1", "", "L", false)
 	pdf.SetFont(PDFFont, "I", 10)
 	pdf.Cell(0, 6, "italic maps to regular")
 	RenderLineItemsTable(pdf, []models.QuoteItem{{Description: "ค่าบริการรายปี", Qty: 1, Price: 12000}})

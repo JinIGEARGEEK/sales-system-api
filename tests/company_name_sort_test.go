@@ -83,7 +83,7 @@ func TestLeadProspectSearch_KeepsSortOrder(t *testing.T) {
 		ids  []uint
 	}{{"/api/v1/leads", leadIDs}, {"/api/v1/prospects", prospectIDs}} {
 		// Same created_at to the second is likely here, so the id
-		// tie-breaker decides — newest (highest id) first by default.
+		// tie-breaker decides: newest (highest id) first by default.
 		assert.Equal(t, []uint{tc.ids[2], tc.ids[1], tc.ids[0]}, listIDs(t, app, tc.base+"?search=jordan", admin.ID, admin.Role), tc.base+" default")
 		assert.Equal(t, tc.ids, listIDs(t, app, tc.base+"?search=jordan&sort=created_at", admin.ID, admin.Role), tc.base+" created_at")
 	}

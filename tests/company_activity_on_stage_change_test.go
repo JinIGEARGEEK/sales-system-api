@@ -37,7 +37,7 @@ func TestDealStageChange_LogsCompanyActivity(t *testing.T) {
 }
 
 // TestLeadStatusChange_LogsCompanyActivity mirrors the Deal case for Lead
-// Update — same company-scoped Activity, gated on Status actually changing.
+// Update, same company-scoped Activity, gated on Status actually changing.
 func TestLeadStatusChange_LogsCompanyActivity(t *testing.T) {
 	app, db := testutil.App(t)
 	rep := testutil.CreateUser(t, db, models.RoleSalesRep)

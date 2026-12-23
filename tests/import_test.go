@@ -130,7 +130,7 @@ func TestImportContacts_DedupesByEmailWithinSameFile(t *testing.T) {
 }
 
 // TestImportCompanies_RejectsOversizedRowCount guards the new maxImportRows
-// cap — a file with more rows than the limit must be rejected outright
+// cap: a file with more rows than the limit must be rejected outright
 // rather than processed (which used to mean an unbounded number of
 // sequential DB round trips inside one request).
 func TestImportCompanies_RejectsOversizedRowCount(t *testing.T) {

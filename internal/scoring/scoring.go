@@ -11,14 +11,14 @@
 // DecayPeriodDays. Recency is a step table of days since the last
 // engagement (within 1 day 100, 7 days 75, …). The weights sum to 100.
 //
-// The total then falls in a band — Cold / Warm / MQL / SQL / Hot by
-// default, or grades A–D — and the engagement points are also split by
+// The total then falls in a band: Cold / Warm / MQL / SQL / Hot by
+// default, or grades A–D, and the engagement points are also split by
 // track into a Marketing Score and a Sales Score (each clamped 0–100).
 //
-// Everything that changes a Lead's inputs calls into here — Lead
+// Everything that changes a Lead's inputs calls into here: Lead
 // create/update/status moves, bulk tagging, Prospect→Lead conversion,
 // logging or deleting an activity or a lead event, a Company edit, a
-// criteria or model change — and a daily background pass
+// criteria or model change, and a daily background pass
 // (notifier.StartLeadScoreRefresh) keeps Recency and decay current. Keep
 // composables/utils/useLeadScoring.ts and pages/crm/lead-scoring.vue in
 // sales-system in step with this file.
@@ -102,7 +102,7 @@ type Signals struct {
 	CompanyLeadCount int
 }
 
-// engagementActivityTypes count as engaging with the lead — a Note is
+// engagementActivityTypes count as engaging with the lead: a Note is
 // internal, so it neither earns points nor resets Recency.
 var engagementActivityTypes = []models.ActivityType{models.ActivityTypeCall, models.ActivityTypeEmail, models.ActivityTypeMeeting}
 
@@ -431,7 +431,7 @@ func Apply(lead *models.Lead, r Result) {
 }
 
 // Score loads everything a Lead's score needs, computes it and applies it in
-// memory — the caller saves the Lead. Works for an unsaved Lead (ID 0).
+// memory: the caller saves the Lead. Works for an unsaved Lead (ID 0).
 func Score(db *gorm.DB, lead *models.Lead, now time.Time) (Result, error) {
 	m, err := LoadModel(db)
 	if err != nil {
@@ -589,7 +589,7 @@ func RefreshWhere(db *gorm.DB, scope func(*gorm.DB) *gorm.DB, now time.Time) (in
 	return changed, err
 }
 
-// RefreshAll recomputes every not-yet-converted Lead — after a criteria or
+// RefreshAll recomputes every not-yet-converted Lead, after a criteria or
 // model change, and daily for Recency and decay. A converted Lead keeps the
 // score it had when it became a Deal.
 func RefreshAll(db *gorm.DB, now time.Time) (int, error) {

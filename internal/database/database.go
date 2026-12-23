@@ -19,7 +19,7 @@ import (
 
 func Connect(cfg *config.Config) (*gorm.DB, error) {
 	// Railway/Heroku/Render-style platforms inject a single DATABASE_URL for their
-	// managed Postgres add-on rather than discrete DB_HOST/DB_PORT/etc — prefer it
+	// managed Postgres add-on rather than discrete DB_HOST/DB_PORT/etc: prefer it
 	// when present instead of requiring the platform's env vars to be remapped.
 	dsn := cfg.DatabaseURL
 	if dsn == "" {
@@ -31,7 +31,7 @@ func Connect(cfg *config.Config) (*gorm.DB, error) {
 
 	// Never fully silent: a Silent logger means real production DB failures
 	// (constraint violations, connection drops) leave no server-side trace at
-	// all — the handler layer already returns opaque "Failed to X" messages
+	// all: the handler layer already returns opaque "Failed to X" messages
 	// to the client, so this is the only place they'd be visible.
 	logLevel := logger.Error
 	if cfg.AppEnv == "development" {
@@ -45,7 +45,7 @@ func Connect(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("connect to database: %w", err)
 	}
 
-	// Bound the pool — see config.Config's DBMaxOpenConns doc for why the
+	// Bound the pool; see config.Config's DBMaxOpenConns doc for why the
 	// database/sql defaults (unlimited, forever) don't suit a small managed
 	// Postgres. ConnMaxLifetime/IdleTime also recycle connections a
 	// failover or server-side idle reaper has silently killed, instead of
@@ -62,7 +62,7 @@ func Connect(cfg *config.Config) (*gorm.DB, error) {
 	return db, nil
 }
 
-// bootLockKey is the advisory-lock key WithBootLock holds — any constant
+// bootLockKey is the advisory-lock key WithBootLock holds: any constant
 // nothing else in this database uses (testutil's testDBLockKey differs).
 const bootLockKey = 4217350
 
@@ -113,7 +113,7 @@ func AdvisoryLock(ctx context.Context, sqlDB *sql.DB, key int64) (release func()
 // list (rather than reflection over a registry) so adding a resource is a one-line diff.
 func AutoMigrate(db *gorm.DB) error {
 	// GORM's AutoMigrate never drops columns (by design, to avoid accidental data
-	// loss), so the retired `username` column — NOT NULL on existing databases —
+	// loss), so the retired `username` column, NOT NULL on existing databases:
 	// has to be dropped explicitly or every insert against models.User fails.
 	if db.Migrator().HasColumn(&models.User{}, "username") {
 		if err := db.Migrator().DropColumn(&models.User{}, "username"); err != nil {
@@ -239,7 +239,7 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := backfillCompanyDomains(db); err != nil {
 		return err
 	}
-	// Must run after backfillCompanyDomains — it needs Domain already
+	// Must run after backfillCompanyDomains; it needs Domain already
 	// populated on every pre-existing row to check for real conflicts.
 	if err := ensureCompanyDomainUniqueIndex(db); err != nil {
 		return err
@@ -259,7 +259,7 @@ func AutoMigrate(db *gorm.DB) error {
 		return fmt.Errorf("create ad_campaigns utm_campaign unique index: %w", err)
 	}
 
-	// Lead.CompanyID (FK) replaces the old free-text CompanyName column —
+	// Lead.CompanyID (FK) replaces the old free-text CompanyName column:
 	// backfill every existing Lead's link from that text BEFORE dropping the
 	// column, same ordering constraint as the username/sku drops above (this
 	// one just can't happen at the top since it needs the data first).
@@ -357,7 +357,7 @@ var inclTaxFixMergedAt = time.Date(2026, 10, 1, 4, 43, 48, 0, time.UTC)
 // sent to anyone and keep the corrected tax-inclusive calculation.
 //
 // A Deal whose value is linked to one of these quotes (value_quote_id) is
-// unlinked and its value left as it is — the boot never rewrites revenue
+// unlinked and its value left as it is: the boot never rewrites revenue
 // (same rule as BackfillDealValueQuotes); it is linked again the next time one
 // of its quotes is accepted. No audit rows: nothing a user did. Runs once
 // (runOnce), so a quote made tax-inclusive after the fix is never touched.
@@ -395,7 +395,7 @@ const dealValueQuotesBackfill = "deal_value_quotes_backfill"
 // has priced items: when the Deal's value already equals the value that
 // quote syncs (utils.DealValueFromQuote, to within utils.MoneyEpsilon), set
 // value_quote_id to it and value to that exact rounded amount. A Deal whose
-// value differs is left untouched — the boot never rewrites revenue — and
+// value differs is left untouched (the boot never rewrites revenue) and
 // only counted in the log: it stays unlinked, so its value stays editable
 // as before, and is linked the next time one of its quotes is accepted. No
 // audit rows: nothing a user did. Runs once (runOnce): afterwards the quote handlers
@@ -448,7 +448,7 @@ const installmentAlertContextsBackfill = "installment_alert_contexts_backfill"
 // rows have context "", so without this every installment already alerted
 // would alert again under its new key. Each row gets the state it fired in:
 // "overdue" if the installment was already past due when notified, else
-// "due_soon" — so a due-soon alert still gets its overdue follow-up later.
+// "due_soon", so a due-soon alert still gets its overdue follow-up later.
 // Runs once (runOnce): "" is never written for this rule type afterwards.
 func BackfillInstallmentAlertContexts(db *gorm.DB) error {
 	return runOnce(db, installmentAlertContextsBackfill, func(tx *gorm.DB) error {
@@ -576,7 +576,7 @@ func BackfillStageEnteredAt(db *gorm.DB) error {
 		// in from their next move. Only touches rows still NULL.
 		//
 		// Driven from the NULL deals, one entity_id-indexed lookup each,
-		// rather than a DISTINCT ON over every deal's stage_changed rows —
+		// rather than a DISTINCT ON over every deal's stage_changed rows;
 		// that scanned and sorted the whole audit log on every boot to find
 		// the handful of rows (usually none) left to fill. Kept re-runnable
 		// rather than runOnce: a stage move made by an instance still on the
@@ -614,7 +614,7 @@ func BackfillStageEnteredAt(db *gorm.DB) error {
 // models.Deal.WonAt) in line with status for rows written before it existed,
 // or by an instance still on older code mid rolling deploy:
 //   - a won Deal with no won_at gets the best evidence of when it became
-//     Won: stage_entered_at (when it entered its current — Won — lane),
+//     Won: stage_entered_at (when it entered its current, Won, lane),
 //     else updated_at. A Deal won at an open stage (status won without a
 //     stage move) can only be dated that way approximately.
 //   - a Deal that isn't won but still has a won_at (reopened by old code,
@@ -638,7 +638,7 @@ func BackfillDealWonAt(db *gorm.DB) error {
 }
 
 // runOnce runs fn and records name in data_migrations in one transaction,
-// or does nothing if name is already recorded — for data migrations whose
+// or does nothing if name is already recorded, for data migrations whose
 // "already done" state can't be read back off the data itself.
 func runOnce(db *gorm.DB, name string, fn func(tx *gorm.DB) error) error {
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -701,7 +701,7 @@ func BackfillCardPositions(db *gorm.DB) error {
 
 // backfillCompanyDomains populates the new Company.Domain column (added
 // alongside the indexed-domain-lookup optimization in ImportCompanies) for
-// any pre-existing row AutoMigrate didn't/couldn't set — the column is new,
+// any pre-existing row AutoMigrate didn't/couldn't set: the column is new,
 // so every row created before this migration has it blank. Idempotent and
 // cheap to re-run: it only touches rows where domain is still empty.
 func backfillCompanyDomains(db *gorm.DB) error {
@@ -794,7 +794,7 @@ func ensureDealValueQuoteFK(db *gorm.DB) error {
 }
 
 // ensureCompanyDomainUniqueIndex backs conflictingCompanyDomain's app-level
-// pre-check (companies.go) with a real DB constraint — that check alone is a
+// pre-check (companies.go) with a real DB constraint; that check alone is a
 // check-then-act race: two concurrent Creates for the same domain can both
 // pass it before either commits. This partial unique index (excluding blank
 // domains and soft-deleted rows) is what actually makes the second one fail,
@@ -811,14 +811,14 @@ func ensureCompanyDomainUniqueIndex(db *gorm.DB) error {
 		ON companies (domain) WHERE domain <> '' AND deleted_at IS NULL
 	`).Error
 	if err != nil {
-		log.Printf("database: could not create unique company domain index (likely pre-existing duplicate domains — needs manual cleanup): %v", err)
+		log.Printf("database: could not create unique company domain index (likely pre-existing duplicate domains, needs manual cleanup): %v", err)
 	}
 	return nil
 }
 
 // BackfillLowercaseTags normalizes every Company/Contact Tags array to
-// lowercase/trimmed/deduplicated — what normalizeTags (handlers/companies.go)
-// applies on every write — so the case-insensitive `?tag=` filter can stay a
+// lowercase/trimmed/deduplicated: what normalizeTags (handlers/companies.go)
+// applies on every write, so the case-insensitive `?tag=` filter can stay a
 // plain `= ANY(tags)` the GIN index serves. Only rewrites rows that need it
 // (tagsNeedNormalizing), so on clean data it writes nothing; kept
 // re-runnable rather than runOnce to heal rows a non-normalizing writer
@@ -849,15 +849,15 @@ const tagsNeedNormalizing = `(
 // company_name to a real Company via the new CompanyID column, run once
 // (per row) as part of the 2026-08-24 migration off free-text company_name
 // entirely. Reads company_name via raw SQL rather than models.Lead, since
-// that field no longer exists on the struct by the time this runs — the
+// that field no longer exists on the struct by the time this runs: the
 // column itself is still physically present (AutoMigrate never drops
 // columns, so it's there to read right up until the DropColumn call after
-// this) — but couldn't be read through GORM's usual model-scan path.
+// this), but couldn't be read through GORM's usual model-scan path.
 // Idempotent and cheap to re-run: WHERE company_id IS NULL means every row
 // this successfully processes drops out of the query on the next run.
 func backfillLeadCompanyIDs(db *gorm.DB) error {
 	if !db.Migrator().HasColumn(&models.Lead{}, "company_name") {
-		return nil // already dropped by a prior run — nothing left to read
+		return nil // already dropped by a prior run; nothing left to read
 	}
 
 	type leadCompanyName struct {
@@ -875,7 +875,7 @@ func backfillLeadCompanyIDs(db *gorm.DB) error {
 	for _, row := range rows {
 		var company models.Company
 		// Same case/whitespace-insensitive match as stores/companies.ts's
-		// findByName getter on the frontend — reuse an existing Company
+		// findByName getter on the frontend: reuse an existing Company
 		// rather than creating a near-duplicate for a differently-cased or
 		// padded spelling of the same name.
 		err := db.Where("LOWER(TRIM(name)) = LOWER(TRIM(?))", row.CompanyName).First(&company).Error

@@ -9,7 +9,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// NotificationRuleHandler — Admin CRUD for the configurable workflow
+// NotificationRuleHandler: Admin CRUD for the configurable workflow
 // notification rule list (FR-CRM-100/101/102). Mirrors PipelineStageHandler/
 // LeadScoringCriteriaHandler: List/Create/Update/Delete, Delete being a soft
 // "is_active: false" flip.
@@ -21,8 +21,8 @@ func NewNotificationRuleHandler(db *gorm.DB) *NotificationRuleHandler {
 	return &NotificationRuleHandler{DB: db}
 }
 
-// List — GET /admin/notification-rules. Always returns every row (active +
-// inactive) — the admin config page needs to manage both.
+// List: GET /admin/notification-rules. Always returns every row (active +
+// inactive): the admin config page needs to manage both.
 // List godoc
 // @Summary List notification rules (Admin only)
 // @Description Every workflow notification rule, active and inactive, ordered by id. FR-CRM-100/101/102.
@@ -45,7 +45,7 @@ type notificationRuleForm struct {
 	ThresholdDays int                              `json:"threshold_days"`
 	RecipientRole models.NotificationRecipientRole `json:"recipient_role"`
 	IsActive      *bool                            `json:"is_active"`
-	// CreateTask — optional; defaults to true on Create, unchanged on Update
+	// CreateTask: optional; defaults to true on Create, unchanged on Update
 	// when omitted.
 	CreateTask *bool `json:"create_task"`
 }
@@ -70,7 +70,7 @@ func validateNotificationRuleForm(c *fiber.Ctx, form notificationRuleForm) bool 
 	return true
 }
 
-// Create — POST /admin/notification-rules.
+// Create: POST /admin/notification-rules.
 // Create godoc
 // @Summary Create a notification rule (Admin only)
 // @Description name, entity_type (deal|quote|contract|prospect|company|payment_installment|customer_product_renewal|contract_expiry), threshold_days (> 0) and recipient_role (owner|owner_and_managers) are required. is_active and create_task are optional and default to true; an explicit false is kept. create_task makes each firing also create a Task for the record's active owner (the in-app alert; the only one when SMTP is off).
@@ -108,7 +108,7 @@ func (h *NotificationRuleHandler) Create(c *fiber.Ctx) error {
 	return utils.Created(c, rule)
 }
 
-// Update — PATCH /admin/notification-rules/:id.
+// Update: PATCH /admin/notification-rules/:id.
 // Update godoc
 // @Summary Update a notification rule (Admin only)
 // @Description Despite PATCH, name/entity_type/threshold_days/recipient_role are validated as on Create and always replaced; is_active and create_task keep their stored value when omitted.
@@ -153,7 +153,7 @@ func (h *NotificationRuleHandler) Update(c *fiber.Ctx) error {
 	return utils.OK(c, rule)
 }
 
-// Delete — DELETE /admin/notification-rules/:id. Soft-delete (is_active:
+// Delete: DELETE /admin/notification-rules/:id. Soft-delete (is_active:
 // false) rather than a hard row delete, same convention as PipelineStage.
 // Delete godoc
 // @Summary Deactivate a notification rule (Admin only)

@@ -119,7 +119,7 @@ func TestPaymentsExport_BadFilters(t *testing.T) {
 
 // TestPaymentsExport_PagesNeitherSkipNorRepeatRows: an export longer than
 // one page (exportBatchSize = 500) holds every payment exactly once, in
-// paid_at then id order — paid_at runs against id order here.
+// paid_at then id order: paid_at runs against id order here.
 func TestPaymentsExport_PagesNeitherSkipNorRepeatRows(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

@@ -1,13 +1,13 @@
 package models
 
-// PipelineStage is an Admin-configurable pipeline stage — replaces the
+// PipelineStage is an Admin-configurable pipeline stage: replaces the
 // previously hardcoded DealStage enum as the source of truth for what stages
 // exist, while DealStage itself stays as a plain string type (no Go-level
 // enum to keep in sync) for backward compatibility with existing Deal rows.
 //
 // IsWonStage/IsLostStage drive status transitions (DealHandler.UpdateStage)
 // and Kanban/badge coloring for custom stages that aren't the hardcoded
-// "Won"/"Lost" names — a stage doesn't have to be named exactly "Won" to
+// "Won"/"Lost" names: a stage doesn't have to be named exactly "Won" to
 // behave like one.
 type PipelineStage struct {
 	AuditedModel
@@ -25,7 +25,7 @@ type PipelineStage struct {
 	// Kanban lanes (Admin-set; nil = the app's built-in text, if any).
 	Description *string `json:"description"`
 	// DefaultProbability is the win probability a Deal entering this stage
-	// gets when none is given (utils.DefaultProbabilityFor) — derived from
+	// gets when none is given (utils.DefaultProbabilityFor): derived from
 	// the flags and the stage's place in the funnel, never stored. Filled on
 	// every /admin/pipeline-stages response so the frontend prefills the
 	// server's number rather than keeping a table of its own.
@@ -38,7 +38,7 @@ const DefaultStaleDays = 14
 
 func (PipelineStage) TableName() string { return "pipeline_stages" }
 
-// LeadSourceOption is an Admin-configurable lead/deal acquisition source —
+// LeadSourceOption is an Admin-configurable lead/deal acquisition source:
 // replaces the hardcoded LeadSource enum as the source of truth for what
 // sources exist (LeadSource itself stays a plain string type for backward
 // compatibility, shared by Lead.source and Deal.channel).
@@ -50,7 +50,7 @@ type LeadSourceOption struct {
 
 func (LeadSourceOption) TableName() string { return "lead_source_options" }
 
-// LeadSourceOption accessor methods — implement handlers.namedOptionModel so
+// LeadSourceOption accessor methods: implement handlers.namedOptionModel so
 // OptionHandler[T, PT] (internal/handlers/option_crud.go) can generically
 // Create/Update/Delete it without a per-type struct literal.
 func (o *LeadSourceOption) GetName() string      { return o.Name }
@@ -61,16 +61,16 @@ func (o *LeadSourceOption) SetCreatedBy(v *uint) { o.CreatedBy = v }
 func (o *LeadSourceOption) SetUpdatedBy(v *uint) { o.UpdatedBy = v }
 func (o *LeadSourceOption) SetDeletedBy(v *uint) { o.DeletedBy = v }
 
-// ProspectStage is an Admin-configurable Prospect funnel stage — replaces
+// ProspectStage is an Admin-configurable Prospect funnel stage: replaces
 // the previously hardcoded ProspectStatus enum as the source of truth for
 // the *working* stages (New/Engaging/Nurturing/Disqualified by default, plus
 // whatever an Admin adds/renames/reorders). "Converted" is deliberately NOT
 // a row here: it's a system-set terminal status (see ProspectStatus's own
 // doc and ProspectHandler.Convert), never chosen by a user, so it stays a
-// hardcoded literal outside this table — same reason it isn't a Kanban drop
+// hardcoded literal outside this table, same reason it isn't a Kanban drop
 // target on the frontend today.
 //
-// IsDisqualifiedStage mirrors PipelineStage's IsWonStage/IsLostStage —
+// IsDisqualifiedStage mirrors PipelineStage's IsWonStage/IsLostStage:
 // frontend code (the "Convert to Lead" button/action's visibility, the
 // status badge color) needs to know which configured stage means
 // "disqualified" without hardcoding the literal name "Disqualified", since
@@ -81,15 +81,15 @@ type ProspectStage struct {
 	SortOrder           int    `gorm:"not null;default:0;index" json:"sort_order"`
 	IsActive            bool   `gorm:"not null;default:true;index" json:"is_active"`
 	IsDisqualifiedStage bool   `gorm:"not null;default:false" json:"is_disqualified_stage"`
-	// StaleDays — same as PipelineStage.StaleDays, for Prospects.
+	// StaleDays, same as PipelineStage.StaleDays, for Prospects.
 	StaleDays *int `json:"stale_days"`
-	// Description — same as PipelineStage.Description, for Prospects.
+	// Description, same as PipelineStage.Description, for Prospects.
 	Description *string `json:"description"`
 }
 
 func (ProspectStage) TableName() string { return "prospect_stages" }
 
-// LeadStage is an Admin-configurable Lead status — replaces the hardcoded
+// LeadStage is an Admin-configurable Lead status: replaces the hardcoded
 // LeadStatus enum as the source of truth (New/Contacted/Qualified/Nurturing/
 // Disqualified by default, plus whatever an Admin adds, renames, reorders or
 // deactivates). Leads store the status by name (leads.status, varchar(16)),
@@ -100,7 +100,7 @@ func (ProspectStage) TableName() string { return "prospect_stages" }
 //   - IsQualifiedStage: where Convert moves a Lead, and what reports count as
 //     qualified (at most one stage).
 //   - IsDisqualifiedStage: closed / lost (at most one stage).
-//   - IsParkedStage: not active work — e.g. Nurturing — so it doesn't count
+//   - IsParkedStage: not active work, e.g. Nurturing, so it doesn't count
 //     toward a rep's open-Lead load (any number of stages).
 //
 // "Converted" is reserved: the Overview Pipeline's derived lane for Leads
@@ -129,7 +129,7 @@ var DefaultLeadStages = []LeadStage{
 	{Name: string(LeadStatusDisqualified), SortOrder: 4, IsActive: true, IsDisqualifiedStage: true},
 }
 
-// DefaultPipelineStages is the hardcoded stage list being retired — seeded
+// DefaultPipelineStages is the hardcoded stage list being retired: seeded
 // verbatim (same order, same names) on first run so existing Deals validate
 // unchanged. Kept here (not in database package) so handlers/seed code share
 // one definition.
@@ -142,7 +142,7 @@ var DefaultPipelineStages = []PipelineStage{
 	{Name: string(DealStageLost), SortOrder: 5, IsActive: true, IsLostStage: true},
 }
 
-// DefaultLeadSourceOptions is the hardcoded LeadSource list being retired —
+// DefaultLeadSourceOptions is the hardcoded LeadSource list being retired:
 // seeded verbatim on first run so existing Leads/Deals validate unchanged.
 var DefaultLeadSourceOptions = []LeadSourceOption{
 	{Name: string(LeadSourceReferral), IsActive: true},
@@ -153,7 +153,7 @@ var DefaultLeadSourceOptions = []LeadSourceOption{
 }
 
 // DefaultProspectStages is the hardcoded ProspectStatus working-stage list
-// being retired — seeded verbatim (same order, same names) on first run so
+// being retired: seeded verbatim (same order, same names) on first run so
 // existing Prospect rows validate unchanged. "Converted" is excluded on
 // purpose (see ProspectStage's own doc).
 var DefaultProspectStages = []ProspectStage{

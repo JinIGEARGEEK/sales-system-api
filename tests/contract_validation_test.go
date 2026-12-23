@@ -12,7 +12,7 @@ import (
 )
 
 // TestContractCreate_RejectsInvalidStatus guards the new enum-membership
-// check on Create — previously any string was accepted with no validation
+// check on Create: previously any string was accepted with no validation
 // at all.
 func TestContractCreate_RejectsInvalidStatus(t *testing.T) {
 	app, db := testutil.App(t)
@@ -27,7 +27,7 @@ func TestContractCreate_RejectsInvalidStatus(t *testing.T) {
 }
 
 // TestContractCreate_AllowsEmptyStatus confirms the new check doesn't make
-// status required — it still defaults to draft when omitted.
+// status required; it still defaults to draft when omitted.
 func TestContractCreate_AllowsEmptyStatus(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
@@ -58,7 +58,7 @@ func TestContractUpdate_RejectsInvalidStatus(t *testing.T) {
 }
 
 // TestContractCreate_RejectsQuoteFromAnotherDeal guards the new existence +
-// ownership check on quote_id — previously any quote_id (even one belonging
+// ownership check on quote_id: previously any quote_id (even one belonging
 // to a different Deal entirely, or a nonexistent id) was accepted unchecked.
 func TestContractCreate_RejectsQuoteFromAnotherDeal(t *testing.T) {
 	app, db := testutil.App(t)
@@ -76,7 +76,7 @@ func TestContractCreate_RejectsQuoteFromAnotherDeal(t *testing.T) {
 }
 
 // TestContractCreate_RejectsNonexistentQuote guards the existence half of
-// the same check — a quote_id that doesn't exist at all.
+// the same check: a quote_id that doesn't exist at all.
 func TestContractCreate_RejectsNonexistentQuote(t *testing.T) {
 	app, db := testutil.App(t)
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)

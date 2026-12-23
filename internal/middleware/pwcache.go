@@ -8,7 +8,7 @@ import (
 // mustChangeCacheTTL bounds how stale a cached must_change_password flag can
 // get across instances (e.g. a multi-replica deploy where the password-change
 // request lands on a different instance than a subsequent read). Same-instance
-// reads are exact — see Invalidate below — this TTL is only a cross-instance
+// reads are exact (see Invalidate below) this TTL is only a cross-instance
 // safety net.
 const mustChangeCacheTTL = 30 * time.Second
 
@@ -22,10 +22,10 @@ type mustChangeCacheEntry struct {
 // `Pluck` per request). Invalidate is called synchronously wherever the flag
 // changes so the common single-instance case never serves a stale value.
 //
-// Keyed by plain userID — fine for production, where user IDs are never
+// Keyed by plain userID: fine for production, where user IDs are never
 // reused. The integration test suite truncates its tables with RESTART
 // IDENTITY between tests, though, which *does* reuse IDs across otherwise
-// unrelated tests sharing one process-lifetime cache — see ResetForTests.
+// unrelated tests sharing one process-lifetime cache; see ResetForTests.
 var mustChangeCache sync.Map // map[uint]mustChangeCacheEntry
 
 func mustChangeCacheGet(userID uint) (bool, bool) {
@@ -45,7 +45,7 @@ func mustChangeCacheSet(userID uint, value bool) {
 }
 
 // InvalidateMustChangePassword drops any cached must_change_password value for
-// a user — call this wherever the flag is written (password change, admin
+// a user: call this wherever the flag is written (password change, admin
 // reset, account creation) so the next request re-reads the DB instead of a
 // stale cached value.
 func InvalidateMustChangePassword(userID uint) {
@@ -54,7 +54,7 @@ func InvalidateMustChangePassword(userID uint) {
 
 // ResetForTests clears the entire cache. The integration suite's shared test
 // DB gets TRUNCATE ... RESTART IDENTITY'd between tests (see
-// testutil.TruncateAll), which reuses primary keys across tests — without
+// testutil.TruncateAll), which reuses primary keys across tests, without
 // this, a must_change_password value cached for e.g. userID 1 in one test
 // would leak into an unrelated later test whose own userID-1 user has a
 // different value. Not for production use.

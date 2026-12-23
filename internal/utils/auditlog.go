@@ -6,7 +6,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// WriteAuditLog inserts an append-only AuditLogEntry — api-system-spec.md §8.5.
+// WriteAuditLog inserts an append-only AuditLogEntry: api-system-spec.md §8.5.
 func WriteAuditLog(db *gorm.DB, entityType string, entityID uint, action string, before, after models.JSONMap, actorID uint) error {
 	entry := models.AuditLogEntry{
 		EntityType: entityType,
@@ -20,7 +20,7 @@ func WriteAuditLog(db *gorm.DB, entityType string, entityID uint, action string,
 }
 
 // SaveWithAudit runs save inside a transaction and, when audit is true, writes
-// a WriteAuditLog entry in the same transaction — the "persist a change, then
+// a WriteAuditLog entry in the same transaction: the "persist a change, then
 // record it" shape repeated across deals/products/projects status & reassign
 // updates. Pass audit as e.g. `oldStatus != newStatus` for a conditional entry,
 // or `true` for one that should always be written (e.g. a reassignment).

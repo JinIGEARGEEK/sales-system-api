@@ -60,7 +60,7 @@ func (h *ProspectHandler) List(c *fiber.Ctx) error {
 // rejectManualConvertedStatus enforces models.ProspectStatusConverted's own
 // doc comment: that status is set automatically by Convert (which also
 // creates the Lead and stamps ConvertedLeadID) and must never be settable
-// directly through Create/Update — otherwise a client could flip a Prospect
+// directly through Create/Update: otherwise a client could flip a Prospect
 // to "Converted" with no Lead ever created behind it. current is the
 // pre-request status ("" for Create, which has none yet); a client
 // harmlessly re-submitting an already-Converted record's unchanged status
@@ -92,7 +92,7 @@ type prospectForm struct {
 	Notes      string                `json:"notes"`
 	AssignedTo *uint                 `json:"assigned_to"`
 	// Tags is settable directly here (unlike Lead's own leadForm, which only
-	// exposes tags via bulk-tag) — mirrors Contact's simpler pattern instead,
+	// exposes tags via bulk-tag): mirrors Contact's simpler pattern instead,
 	// since Marketing editing a single Prospect's tags one at a time from its
 	// detail page is a real, expected workflow.
 	Tags             []string             `json:"tags"`
@@ -258,7 +258,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return nil
 	}
-	// Only a changed owner is checked — see LeadHandler.Update.
+	// Only a changed owner is checked; see LeadHandler.Update.
 	if !utils.UintPtrEqual(form.AssignedTo, prospect.AssignedTo) {
 		if err := validateAssignee(h.DB, form.AssignedTo); err != nil {
 			return respondAssigneeErr(c, err)
@@ -266,7 +266,7 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	}
 
 	// oldStatus captured ahead of the mutation below, mirroring Deal's
-	// oldStage pattern (deals.go Update) — the only reliable way to tell the
+	// oldStage pattern (deals.go Update): the only reliable way to tell the
 	// rep actually changed status on this save, since the form resubmits the
 	// Prospect's full state every time.
 	oldStatus := prospect.Status
@@ -285,12 +285,12 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 	prospect.AdAttribution = attribution
 	if oldStatus != prospect.Status {
 		prospect.MarkStageEntered(string(oldStatus))
-		// No drag geometry on the edit form — append to the new lane's end.
+		// No drag geometry on the edit form: append to the new lane's end.
 		prospect.Position = prospectLanes.next(h.DB, prospect.Status)
 	}
 
 	// Logs a company-scoped Activity when the stage actually changed, so
-	// Company.last_activity_at reflects that the customer was contacted —
+	// Company.last_activity_at reflects that the customer was contacted:
 	// a stage move (including into Disqualified) is treated as real contact.
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&prospect).Error; err != nil {
@@ -312,14 +312,14 @@ type prospectStatusForm struct {
 	Status models.ProspectStatus `json:"status"`
 	// Position is the Kanban drag-drop's computed insertion point within the
 	// destination Status lane (a pointer so an omitted field, e.g. the mobile
-	// dropdown-move, is distinguishable from an explicit 0) — see
+	// dropdown-move, is distinguishable from an explicit 0); see
 	// Prospect.Position's doc comment (models/prospect.go).
 	Position *float64 `json:"position"`
 }
 
 // UpdateStatus godoc
 // @Summary Move a potential customer to a new status (Kanban drag-and-drop) (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move — unlike the full-record `PUT /prospects/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. status "Converted" still cannot be set directly (only via POST /prospects/:id/convert). Mirrors DealHandler.UpdateStage/LeadHandler.UpdateStatus.
+// @Description Dedicated narrow-PATCH endpoint for the Kanban drag-and-drop quick-move: unlike the full-record `PUT /prospects/:id`, this only ever touches status/position, so a drag-move never risks blanking out the rest of the record. status "Converted" still cannot be set directly (only via POST /prospects/:id/convert). Mirrors DealHandler.UpdateStage/LeadHandler.UpdateStatus.
 // @Tags prospects
 // @Security BearerAuth
 // @Accept json
@@ -327,7 +327,7 @@ type prospectStatusForm struct {
 // @Param id path int true "Prospect ID"
 // @Param body body prospectStatusForm true "New status/position"
 // @Success 200 {object} models.Prospect
-// @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n — refetch the lane, its other cards' positions changed"
+// @Header 200 {string} X-Lane-Rebalanced "\"true\" when the destination lane was renumbered to 1..n: refetch the lane, its other cards' positions changed"
 // @Failure 400 {object} map[string]interface{} "status is required, or an attempted manual transition into Converted"
 // @Failure 403 {object} map[string]interface{} "Not authorized to update this potential customer"
 // @Failure 404 {object} map[string]interface{} "Potential Customer not found"
@@ -389,7 +389,7 @@ func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Delete a potential customer (Admin/Marketing/Sales Manager/Sales Rep)
-// @Description Soft-deletes a Potential Customer (AuditedModel) — recoverable via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may only delete their own potential customers.
+// @Description Soft-deletes a Potential Customer (AuditedModel): recoverable via GET /prospects/trash and POST /prospects/:id/restore. A Sales Rep may only delete their own potential customers.
 // @Tags prospects
 // @Security BearerAuth
 // @Param id path int true "Prospect ID"
@@ -490,7 +490,7 @@ func (h *ProspectHandler) BulkArchive(c *fiber.Ctx) error {
 
 type prospectConvertRequest struct {
 	CompanyID *uint `json:"company_id"`
-	// CompanyName — see convertRequest.CompanyName.
+	// CompanyName; see convertRequest.CompanyName.
 	CompanyName string `json:"company_name"`
 	ContactID   *uint  `json:"contact_id"`
 	Lead        struct {
@@ -525,7 +525,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 	if !CanWrite(c, prospect.AssignedTo) {
 		return utils.Forbidden(c, "Not authorized to convert this potential customer")
 	}
-	// Fast path only — the authoritative check is the locked re-read inside
+	// Fast path only: the authoritative check is the locked re-read inside
 	// the transaction below.
 	if prospect.ConvertedLeadID != nil {
 		return utils.Conflict(c, "Potential Customer has already been converted")
@@ -545,7 +545,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 	var lead models.Lead
 
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
-		// Locked re-read + re-check — see LeadHandler.Convert.
+		// Locked re-read + re-check; see LeadHandler.Convert.
 		if err := lockForConvert(tx, &prospect, prospect.ID); err != nil {
 			return err
 		}
@@ -576,7 +576,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 			ContactID: &contact.ID,
 			// The person's marketing consent follows them to the Lead.
 			ConsentFields: prospect.ConsentFields,
-			// Carried over as-is, same reasoning as Source above — this
+			// Carried over as-is, same reasoning as Source above; this
 			// Convert takes no per-call Deal-style payload for these (unlike
 			// Lead→Deal's Convert, which lets the frontend form override
 			// them), so the Prospect's own tag just passes straight through.
@@ -597,7 +597,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 
 		// Carry any Prospect attachments over to the new Lead rather than
 		// leaving them stranded on a Prospect that's no longer actively
-		// worked once converted — same reasoning as FR-CRM-090's Lead→Deal
+		// worked once converted, same reasoning as FR-CRM-090's Lead→Deal
 		// carry-over.
 		if err := tx.Model(&models.Attachment{}).
 			Where("related_type = ? AND related_id = ?", models.AttachmentRelatedProspect, prospect.ID).

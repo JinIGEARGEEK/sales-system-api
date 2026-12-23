@@ -1,4 +1,4 @@
-// workflow_rules.go — the background checker for Admin-configurable
+// workflow_rules.go: the background checker for Admin-configurable
 // NotificationRule rows (FR-CRM-100/101/102). Runs on its own ticker (same
 // interval as task_reminders.go's due-task checker, kept as a separate
 // goroutine/ticker rather than folded into checkDueTasks so a bug in one
@@ -62,7 +62,7 @@ func checkWorkflowRules(db *gorm.DB, cfg *config.Config) {
 	}
 }
 
-// alreadyNotified — the (rule_id, entity_id, context)
+// alreadyNotified: the (rule_id, entity_id, context)
 // idempotency check shared by every condition type. alreadyNotified is a
 // cheap pre-check that skips building a firing; the authoritative dedupe is
 // fireRule's conflict-safe insert. See
@@ -135,7 +135,7 @@ func sendRuleNotification(cfg *config.Config, emails []string, subject, body str
 type ruleFiring struct {
 	EntityID uint
 	Context  string
-	// OwnerID is who the Task is assigned to — the same person the email's
+	// OwnerID is who the Task is assigned to: the same person the email's
 	// "owner" recipient resolves to (for owner_and_managers, only the owner
 	// gets a Task; managers see it through the task list / notification log).
 	OwnerID *uint
@@ -154,7 +154,7 @@ type ruleFiring struct {
 // The NotificationLog row is the dedupe key (unique on rule_id, entity_id,
 // context). It is inserted first with ON CONFLICT DO NOTHING, in the same
 // transaction as the Task, so only the firing that actually writes the log
-// row creates a Task — two overlapping ticks (or two API instances) can't
+// row creates a Task: two overlapping ticks (or two API instances) can't
 // both create one, and a failed Task insert rolls the log row back so the
 // next tick retries. Emails go out after commit, best-effort as before.
 //
@@ -162,7 +162,7 @@ type ruleFiring struct {
 // deactivated or deleted owner gets no Task and no email, same as an
 // unowned entity. When there is then nobody to alert at all (no recipient
 // email and no Task assignee) nothing is recorded, so the firing happens
-// later once the entity is reassigned to an active rep — the same "skip,
+// later once the entity is reassigned to an active rep: the same "skip,
 // don't record" the email-only version did. With owner_and_managers the
 // managers' emails still count as recipients, so the firing is logged and
 // won't produce a Task after a later reassignment.
@@ -231,9 +231,9 @@ func fireRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, f r
 	}
 }
 
-// checkDealIdleRule — FR-CRM-100. An open Deal (not yet Won/Lost) whose
+// checkDealIdleRule: FR-CRM-100. An open Deal (not yet Won/Lost) whose
 // current stage has held for at least rule.ThresholdDays, measured from its
-// most recent "stage_changed" audit entry (deals.go's UpdateStage — the only
+// most recent "stage_changed" audit entry (deals.go's UpdateStage: the only
 // writer of that action) or Deal.CreatedAt if it never changed stage.
 func checkDealIdleRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
 	var deals []models.Deal
@@ -288,7 +288,7 @@ func checkDealIdleRule(db *gorm.DB, cfg *config.Config, rule models.Notification
 	}
 }
 
-// checkQuoteExpiringRule — FR-CRM-101, same definition as the Quotes
+// checkQuoteExpiringRule: FR-CRM-101, same definition as the Quotes
 // Expiring Soon report (FR-CRM-096): a Sent Quote whose validity_date falls
 // within rule.ThresholdDays from now.
 func checkQuoteExpiringRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
@@ -328,7 +328,7 @@ func checkQuoteExpiringRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 	}
 }
 
-// checkContractStuckRule — FR-CRM-101, same definition as the Contracts
+// checkContractStuckRule: FR-CRM-101, same definition as the Contracts
 // Stuck report (FR-CRM-097): a Draft/Sent Contract unsigned for at least
 // rule.ThresholdDays since creation.
 func checkContractStuckRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
@@ -382,9 +382,9 @@ func installmentAlertContext(status string) string {
 	return installmentContextDueSoon
 }
 
-// checkPaymentInstallmentDueRule — fires for each non-fully-paid
+// checkPaymentInstallmentDueRule: fires for each non-fully-paid
 // PaymentInstallment whose due date falls within rule.ThresholdDays from now
-// (covers both "coming due soon" and "already overdue" in one condition —
+// (covers both "coming due soon" and "already overdue" in one condition;
 // see NotificationRule's own doc comment): at most once while it's due soon
 // and once more when it becomes overdue (installmentAlertContext). Status is derived the same way
 // the Payment Schedule UI and the Outstanding Balance report do
@@ -411,7 +411,7 @@ func checkPaymentInstallmentDueRule(db *gorm.DB, cfg *config.Config, rule models
 
 	// One grouped query for every Deal's total paid at once, instead of a
 	// separate `SUM(amount) WHERE deal_id = ?` per Deal inside the loop
-	// below — same batching reasoning as reports.go's
+	// below, same batching reasoning as reports.go's
 	// applyOutstandingBalanceAging, just for Payments instead of
 	// Installments. This runs on a 15-minute ticker rather than a live
 	// request, so the previous per-Deal query wasn't urgent, but there's no
@@ -453,10 +453,10 @@ func checkPaymentInstallmentDueRule(db *gorm.DB, cfg *config.Config, rule models
 				}
 				deal = &d
 			}
-			title := fmt.Sprintf("Payment due %s: %s — installment %d", s.Installment.DueDate.Format("2006-01-02"), deal.Title, i+1)
+			title := fmt.Sprintf("Payment due %s: %s (installment %d)", s.Installment.DueDate.Format("2006-01-02"), deal.Title, i+1)
 			priority := models.TaskPriorityMedium
 			if s.Status == utils.InstallmentStatusOverdue {
-				title = fmt.Sprintf("Overdue payment: %s — installment %d", deal.Title, i+1)
+				title = fmt.Sprintf("Overdue payment: %s (installment %d)", deal.Title, i+1)
 				priority = models.TaskPriorityHigh
 			}
 			fireRule(db, cfg, rule, ruleFiring{
@@ -473,18 +473,18 @@ func checkPaymentInstallmentDueRule(db *gorm.DB, cfg *config.Config, rule models
 	}
 }
 
-// checkProspectStaleRule — FR-CRM-107. A Prospect still
+// checkProspectStaleRule: FR-CRM-107. A Prospect still
 // actively being worked (status not yet Converted/Disqualified) that has
 // gone at least rule.ThresholdDays with no update. Uses UpdatedAt rather
 // than a stage-transition audit lookup like checkDealIdleRule, since
-// Prospect.Status changes aren't separately audited the way Deal.Stage is —
+// Prospect.Status changes aren't separately audited the way Deal.Stage is:
 // UpdatedAt is the closest available "last touched" signal (any field edit
 // bumps it, not just a status change).
 //
 // The "disqualified" exclusion resolves the ProspectStage flagged
 // IsDisqualifiedStage, since stages are Admin-renamable, falling back to the
 // literal name if no row is flagged (like utils.LookupStageFlags).
-// "Converted" stays a literal check — it's never a ProspectStage row.
+// "Converted" stays a literal check; it's never a ProspectStage row.
 func checkProspectStaleRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
 	disqualifiedStageName := string(models.ProspectStatusDisqualified)
 	var disqualifiedStage models.ProspectStage
@@ -506,7 +506,7 @@ func checkProspectStaleRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 		}
 
 		// context = current status, same reasoning as checkDealIdleRule's
-		// stage context — re-idling after a status change (e.g. New ->
+		// stage context: re-idling after a status change (e.g. New ->
 		// Engaging, then stuck again) can re-fire instead of being
 		// permanently suppressed by one earlier notification.
 		context := string(prospect.Status)
@@ -533,20 +533,20 @@ func checkProspectStaleRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 // rule.ThresholdDays is the floor below which nothing fires at all.
 var companyDormantTiers = []int{60, 90, 120}
 
-// checkCompanyDormantRule — dormant-customer / upsell-targeting feature. An
+// checkCompanyDormantRule: dormant-customer / upsell-targeting feature. An
 // active Company with no Activity logged directly against it (related_type =
 // "company", same company-scoped-only definition as
-// internal/handlers/company_activity.go's withLastActivityAt — deliberately
+// internal/handlers/company_activity.go's withLastActivityAt: deliberately
 // NOT rolled up from that Company's Deals/Contacts) for at least
 // rule.ThresholdDays. The LEFT JOIN subquery below duplicates that handler's
 // SQL rather than importing it, mirroring how checkDealIdleRule already
 // builds its own raw audit_log_entries query instead of reaching into the
-// handlers package — this notifier package stays self-contained.
+// handlers package; this notifier package stays self-contained.
 //
 // Idempotency context is the coarse stale tier ("60"/"90"/"120", whichever
 // boundary the Company just crossed) rather than a fixed value, so escalating
 // into a worse tier can re-fire even though an earlier, milder tier already
-// logged a notification — same reasoning as checkDealIdleRule's stage-as-
+// logged a notification, same reasoning as checkDealIdleRule's stage-as-
 // context. A Company with no Activity at all is always treated as the most
 // stale tier (120).
 func checkCompanyDormantRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
@@ -577,7 +577,7 @@ func checkCompanyDormantRule(db *gorm.DB, cfg *config.Config, rule models.Notifi
 			continue
 		}
 
-		// The tier just crossed — the largest boundary daysSince has reached,
+		// The tier just crossed: the largest boundary daysSince has reached,
 		// falling back to the smallest if it hasn't reached any (still ≥
 		// rule.ThresholdDays, which may be below companyDormantTiers[0]).
 		tier := companyDormantTiers[0]
@@ -592,7 +592,7 @@ func checkCompanyDormantRule(db *gorm.DB, cfg *config.Config, rule models.Notifi
 		}
 
 		// ownerID resolves to the company's most-recent Deal's AssignedTo, nil
-		// if the Company has no Deals at all — recipientEmails' existing
+		// if the Company has no Deals at all: recipientEmails' existing
 		// nil-ownerID behavior (only adds an owner email when ownerID != nil)
 		// already gives the desired "falls back to whatever RecipientRole
 		// broadcasts to" behavior with no special-casing needed here.
@@ -606,7 +606,7 @@ func checkCompanyDormantRule(db *gorm.DB, cfg *config.Config, rule models.Notifi
 			EntityID: row.ID, Context: context, OwnerID: ownerID,
 			Subject: fmt.Sprintf("Company gone quiet: %s", row.Name),
 			Body: fmt.Sprintf(
-				"Reminder: the following company has had no logged activity in %d+ days — a possible upsell/renewal target worth reaching out to.\n\nCompany: %s\n",
+				"Reminder: the following company has had no logged activity in %d+ days and is a possible upsell/renewal target worth reaching out to.\n\nCompany: %s\n",
 				tier, row.Name,
 			),
 			TaskTitle:   fmt.Sprintf("Company quiet %d+ days: %s", tier, row.Name),

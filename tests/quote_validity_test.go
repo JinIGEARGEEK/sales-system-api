@@ -14,7 +14,7 @@ import (
 
 // TestQuote_ValidThroughItsLastLocalDay guards a Sent quote staying Sent
 // all through its validity date (server-local), and the expiring-soon
-// report listing it that day — not expiring at 07:00 Bangkok, the UTC
+// report listing it that day, not expiring at 07:00 Bangkok, the UTC
 // midnight a bare date parses to.
 func TestQuote_ValidThroughItsLastLocalDay(t *testing.T) {
 	app, db := testutil.App(t)
@@ -54,6 +54,6 @@ func TestQuote_ValidThroughItsLastLocalDay(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Len(t, soon.Data, 1, "today's quote listed, yesterday's not")
 	assert.Equal(t, today, soon.Data[0].ValidityDate)
-	// (2 × 50 × 90% − 10) × 1.07 — the PDF's grand total, not raw qty × price.
+	// (2 × 50 × 90% − 10) × 1.07: the PDF's grand total, not raw qty × price.
 	assert.InDelta(t, 85.6, soon.Data[0].TotalValue, 0.001)
 }

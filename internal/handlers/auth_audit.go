@@ -11,7 +11,7 @@ import (
 
 // Sign-in audit entries: entity_type "user", entity_id the account signed
 // in to (0 when the attempt matched no account), and the details in
-// `after` — so "was this account used from somewhere odd?" and "is someone
+// `after`, so "was this account used from somewhere odd?" and "is someone
 // guessing passwords?" can be answered from Admin → Audit log.
 const (
 	actionSignedIn     = "signed_in"

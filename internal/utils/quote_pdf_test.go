@@ -18,13 +18,13 @@ func strPtr(s string) *string { return &s }
 // enough items to run onto a second page.
 func sampleQuotePDFInput() QuotePDFInput {
 	items := []models.QuoteItem{
-		{Description: "ค่าพัฒนาระบบ CRM — Phase 1 (วิเคราะห์ระบบ ออกแบบ UX/UI และพัฒนาโมดูลลูกค้าเป้าหมาย ดีล ใบเสนอราคา)", Qty: 1, Price: 350000},
+		{Description: "ค่าพัฒนาระบบ CRM: Phase 1 (วิเคราะห์ระบบ ออกแบบ UX/UI และพัฒนาโมดูลลูกค้าเป้าหมาย ดีล ใบเสนอราคา)", Qty: 1, Price: 350000},
 		{Description: "ค่าบริการดูแลระบบรายเดือนพร้อมสำรองข้อมูลอัตโนมัติและรายงานสรุปประจำเดือนส่งให้ผู้บริหารทางอีเมล", Qty: 12, Price: 15000, DiscountPercent: 10},
 		{Description: "Cloud hosting (AWS ap-southeast-1)\nรวมค่า SSL และโดเมน", Qty: 12, Price: 4500},
 		{Description: "อบรมการใช้งานระบบ", Qty: 2.5, Price: 8000, DiscountPercent: 5},
 	}
 	for i := 0; i < 14; i++ {
-		items = append(items, models.QuoteItem{Description: "รายการเพิ่มเติม — ปรับแต่งรายงานตามความต้องการของฝ่ายขาย", Qty: 1, Price: 2500})
+		items = append(items, models.QuoteItem{Description: "รายการเพิ่มเติม: ปรับแต่งรายงานตามความต้องการของฝ่ายขาย", Qty: 1, Price: 2500})
 	}
 	return QuotePDFInput{
 		Quote: models.Quote{
@@ -42,7 +42,7 @@ func sampleQuotePDFInput() QuotePDFInput {
 			DiscountTotal:   5000,
 			ScopeOfWork:     "ออกแบบและพัฒนาระบบบริหารงานขาย (CRM) สำหรับทีมขาย 25 คน ครอบคลุมการจัดการลูกค้าเป้าหมาย ดีล ใบเสนอราคา สัญญา และการชำระเงิน พร้อมรายงานสำหรับผู้บริหาร",
 			Notes:           strPtr("ชำระเงินงวดที่ 1 จำนวน 50% เมื่อลงนามสัญญา งวดที่ 2 จำนวน 50% เมื่อส่งมอบงาน"),
-			InternalNotes:   strPtr("INTERNAL ONLY — margin 40%"),
+			InternalNotes:   strPtr("INTERNAL ONLY: margin 40%"),
 			Items:           items,
 		},
 		Deal: models.Deal{Title: "ระบบ CRM สำหรับฝ่ายขาย"},

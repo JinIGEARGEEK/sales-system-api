@@ -7,11 +7,11 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// RevenueSizeOptionHandler — Admin CRUD for the configurable Company revenue
+// RevenueSizeOptionHandler: Admin CRUD for the configurable Company revenue
 // bucket list (RevenueSize had no controlled list at all before this). Mirrors
 // LeadSourceHandler's shape: List/Create/Update/Delete, Delete being a soft
 // "is_active: false" flip rather than a hard row delete. CRUD logic itself
-// is OptionHandler (option_crud.go) — this just supplies the model type,
+// is OptionHandler (option_crud.go); this just supplies the model type,
 // messages, and Swagger docs.
 type RevenueSizeOptionHandler struct {
 	inner *OptionHandler[models.RevenueSizeOption, *models.RevenueSizeOption]

@@ -13,7 +13,7 @@ import (
 )
 
 // TestSettingsUpdate_RequiresBothFields guards PATCH /admin/settings' "both
-// fields required on every PATCH" convention (settings.go's settingsForm) —
+// fields required on every PATCH" convention (settings.go's settingsForm):
 // a body missing either quarterly_sales_target or annual_revenue_goal must
 // 422, not silently zero out the omitted field.
 func TestSettingsUpdate_RequiresBothFields(t *testing.T) {
@@ -59,7 +59,7 @@ func TestSettingsUpdate_RejectsNegativeValues(t *testing.T) {
 // TestSettingsUpdate_WritesAuditLog guards against a missing audit trail on
 // PATCH /admin/settings: a real change to either the quarterly quota or the
 // annual goal must produce an audit_log_entries row (entity_type=settings,
-// action=updated) recording the before/after values and the acting Admin —
+// action=updated) recording the before/after values and the acting Admin;
 // this is the one Admin-configurable resource that previously saved with a
 // plain db.Save(), unlike deals/projects/products' SaveWithAudit pattern.
 func TestSettingsUpdate_WritesAuditLog(t *testing.T) {
@@ -82,7 +82,7 @@ func TestSettingsUpdate_WritesAuditLog(t *testing.T) {
 
 // TestSettingsUpdate_NoAuditLogWhenUnchanged guards the "only audit a real
 // change" half of that same conditional (mirrors deals.go's stage_changed
-// entry, which is also conditional on oldStage != newStage) — PATCHing with
+// entry, which is also conditional on oldStage != newStage): PATCHing with
 // the exact same values that are already stored must not write a second
 // entry. Note app_settings is a singleton row that (like PipelineStage/
 // LeadSourceOption) is never truncated between tests, so this deliberately
@@ -132,7 +132,7 @@ func TestSettingsUpdate_SetsUpdatedAt(t *testing.T) {
 
 // TestSettingsUpdate_RequireSignedContractBeforeWon guards FR-CRM-045's
 // toggle: it's optional on PATCH (same convention as
-// lead_scoring_mql_threshold — added after quarterly_sales_target/
+// lead_scoring_mql_threshold: added after quarterly_sales_target/
 // annual_revenue_goal were already an established "both required" pair), a
 // real change writes an audit entry, and omitting it on a later PATCH leaves
 // the current value in place rather than silently resetting it to false.
@@ -141,7 +141,7 @@ func TestSettingsUpdate_RequireSignedContractBeforeWon(t *testing.T) {
 	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 
 	// app_settings is a singleton row never truncated between tests (see
-	// TestSettingsUpdate_NoAuditLogWhenUnchanged's comment) — another test in
+	// TestSettingsUpdate_NoAuditLogWhenUnchanged's comment): another test in
 	// this suite (including deal_contract_gate_test.go's raw-DB toggles) may
 	// have already left require_signed_contract_before_won at either value,
 	// so force a known false baseline first rather than assuming the PATCH
@@ -149,7 +149,7 @@ func TestSettingsUpdate_RequireSignedContractBeforeWon(t *testing.T) {
 	require.NoError(t, db.Model(&models.AppSettings{}).Where("id = 1").
 		Update("require_signed_contract_before_won", false).Error)
 	// This test deliberately leaves the toggle enabled to verify it persists
-	// across an omitted-field PATCH — restore it afterward so it doesn't leak
+	// across an omitted-field PATCH: restore it afterward so it doesn't leak
 	// into whatever test runs next in this same suite binary.
 	t.Cleanup(func() {
 		require.NoError(t, db.Model(&models.AppSettings{}).Where("id = 1").
@@ -176,7 +176,7 @@ func TestSettingsUpdate_RequireSignedContractBeforeWon(t *testing.T) {
 	require.Len(t, entries, 1)
 	assert.EqualValues(t, true, entries[0].After["require_signed_contract_before_won"])
 
-	// Omit it on a follow-up PATCH — must stay true, not reset to false.
+	// Omit it on a follow-up PATCH: must stay true, not reset to false.
 	omit := testutil.AuthRequest(t, http.MethodPatch, "/api/v1/admin/settings", map[string]interface{}{
 		"quarterly_sales_target": 6432100,
 		"annual_revenue_goal":    21123400,
@@ -189,7 +189,7 @@ func TestSettingsUpdate_RequireSignedContractBeforeWon(t *testing.T) {
 // TestDashboardSummary_AnnualRevenueProgressRatio guards
 // annual_revenue_progress_ratio's derivation (annual_revenue_actual ÷
 // annual_revenue_goal) and that annual_revenue_actual only counts Won Deal
-// value from the current calendar year — a Won Deal backdated to last year
+// value from the current calendar year: a Won Deal backdated to last year
 // must not count toward this year's goal.
 func TestDashboardSummary_AnnualRevenueProgressRatio(t *testing.T) {
 	app, db := testutil.App(t)
@@ -267,13 +267,13 @@ func TestDashboardSummary_AnnualRevenueTrendCumulatesByMonth(t *testing.T) {
 // TestSettingsUpdate_InvalidatesDashboardCache guards against Summary's 30s
 // response cache (dashboard.go's summaryCache) serving a stale
 // quarterly_sales_target/annual_revenue_goal after an Admin changes them via
-// the real API — unlike a Deal/Company write, a settings PATCH never touches
+// the real API: unlike a Deal/Company write, a settings PATCH never touches
 // the deals table, so nothing else would invalidate that cache for these two
 // fields specifically without SettingsHandler.Update calling
 // InvalidateDashboardCache itself.
 //
 // app_settings is a singleton row that (like PipelineStage/LeadSourceOption)
-// is never truncated between tests — mirrors
+// is never truncated between tests: mirrors
 // TestSettingsUpdate_NoAuditLogWhenUnchanged's approach of establishing its
 // own known baseline via a first PATCH rather than assuming
 // DefaultAppSettings/a prior test's value is still in place.
@@ -308,13 +308,13 @@ func TestSettingsUpdate_InvalidatesDashboardCache(t *testing.T) {
 	assert.Equal(t, 99000000.0, getGoal(), "dashboard summary must reflect the new goal immediately, not the cached pre-PATCH value")
 }
 
-// TestSettingsGet_SMTPConfiguredReflectsConfig guards smtp_configured — a
+// TestSettingsGet_SMTPConfiguredReflectsConfig guards smtp_configured: a
 // read-only, never-persisted field (models.AppSettings.SMTPConfigured,
 // gorm:"-") derived from config.Config.SMTPHost at request time, closing an
 // otherwise total lack of Admin-facing visibility into whether Task due-date
 // email reminders (internal/notifier/internal/utils/mailer.go) can actually
 // send anything. testCfg never sets SMTP_HOST, so this only guards the
-// "unconfigured" branch — there's no per-test config override to also cover
+// "unconfigured" branch; there's no per-test config override to also cover
 // the true branch.
 func TestSettingsGet_SMTPConfiguredReflectsConfig(t *testing.T) {
 	app, db := testutil.App(t)

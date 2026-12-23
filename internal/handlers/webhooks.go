@@ -92,7 +92,7 @@ func (h *WebhookHandler) validate(c *fiber.Ctx, form *webhookForm, partial bool)
 
 // Create godoc
 // @Summary Create a webhook subscription (Admin only)
-// @Description Registers url to receive events (names from GET /admin/webhooks/events, or "*" for all). url must be https outside development. Returns the signing secret in "secret" — shown only here and on rotate.
+// @Description Registers url to receive events (names from GET /admin/webhooks/events, or "*" for all). url must be https outside development. Returns the signing secret in "secret": shown only here and on rotate.
 // @Tags admin
 // @Security BearerAuth
 // @Accept json

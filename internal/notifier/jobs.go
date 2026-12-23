@@ -1,4 +1,4 @@
-// jobs.go — the loop every background job runs on: one immediate pass,
+// jobs.go: the loop every background job runs on: one immediate pass,
 // then one per tick until ctx is cancelled, each pass panic-isolated.
 package notifier
 
@@ -12,7 +12,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// sendMail is what every job here sends email through — a variable so tests
+// sendMail is what every job here sends email through: a variable so tests
 // can capture sends without an SMTP server (same seam as digest.SendMail).
 var sendMail = utils.SendMail
 
@@ -22,7 +22,7 @@ var running sync.WaitGroup
 // runEvery runs tick once now and then every interval, in its own
 // goroutine, until ctx is cancelled (cmd/api/main.go cancels it on
 // SIGTERM). Cancellation stops the ticker and lets an in-flight pass finish
-// rather than aborting it midway — a pass that dies between claiming a row
+// rather than aborting it midway: a pass that dies between claiming a row
 // and acting on it is exactly the half-done state the claim/log schemes
 // here try to avoid.
 func runEvery(ctx context.Context, name string, interval time.Duration, tick func()) {
@@ -44,7 +44,7 @@ func runEvery(ctx context.Context, name string, interval time.Duration, tick fun
 
 // safeTick runs one pass, turning a panic into a log line. Without it a
 // panic in any pass (a nil pointer on an unexpected row, say) crashed the
-// whole process — every in-flight HTTP request with it — and a panic in
+// whole process (every in-flight HTTP request with it) and a panic in
 // just this goroutine can't be caught anywhere else. The job carries on at
 // its next tick.
 func safeTick(name string, tick func()) {

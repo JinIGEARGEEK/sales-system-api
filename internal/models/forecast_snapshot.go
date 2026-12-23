@@ -3,7 +3,7 @@ package models
 import "time"
 
 // ForecastSnapshot is a daily point-in-time capture of the weighted forecast
-// for one (Year, Quarter) period — the raw material for a "forecast accuracy"
+// for one (Year, Quarter) period: the raw material for a "forecast accuracy"
 // history: once a quarter closes, ActualWonToDate on its final snapshots can
 // be compared against WeightedForecast/the per-category splits to see how
 // close the forecast actually came. Populated by
@@ -24,12 +24,12 @@ type ForecastSnapshot struct {
 	// rather than computed on read so a snapshot row is a fully self-contained
 	// historical record even if the split formula changes later.
 	WeightedForecast float64 `json:"weighted_forecast"`
-	// SalesTarget is this (Year, Quarter)'s target at snapshot time — see
+	// SalesTarget is this (Year, Quarter)'s target at snapshot time; see
 	// SalesTarget.TargetValue, falling back to AppSettings.QuarterlySalesTarget/4
 	// the same way dashboard.go's currentQuarterTarget does.
 	SalesTarget float64 `json:"sales_target"`
 	// ActualWonToDate is the sum of Won Deal value with expected_close_date in
-	// (Year, Quarter), as of SnapshotDate — this grows across the quarter and
+	// (Year, Quarter), as of SnapshotDate; this grows across the quarter and
 	// its value on the last snapshot before the quarter ends is the "actual"
 	// side of the forecast-vs-actual comparison.
 	ActualWonToDate float64   `json:"actual_won_to_date"`

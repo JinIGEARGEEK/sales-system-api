@@ -102,10 +102,10 @@ var (
 
 // LeadScoringFields is the closed set of criterion Fields. Create/Update
 // reject any other Field, or a Category the field doesn't allow.
-// "has_company_name" checks Lead.CompanyID — the key predates the switch to
+// "has_company_name" checks Lead.CompanyID: the key predates the switch to
 // a Company FK and is kept so existing rows keep matching.
 var LeadScoringFields = map[string]LeadScoringFieldSpec{
-	// Fit — who the lead is.
+	// Fit, who the lead is.
 	"source":            {Categories: fitOnly, NeedsMatchValue: true},
 	"has_company_name":  {Categories: fitOnly},
 	"has_phone":         {Categories: fitOnly},
@@ -119,13 +119,13 @@ var LeadScoringFields = map[string]LeadScoringFieldSpec{
 	"decision_maker":    {Categories: fitOnly},
 	"location":          {Categories: fitOnly, NeedsMatchValue: true},
 	"budget_identified": {Categories: fitOnly},
-	// Behavior — what they (and we) did.
+	// Behavior: what they (and we) did.
 	"activity_call":    {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeCall, DefaultTrack: LeadScoreTrackSales},
 	"activity_email":   {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeEmail, DefaultTrack: LeadScoreTrackSales},
 	"activity_meeting": {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeMeeting, DefaultTrack: LeadScoreTrackSales},
 	"event":            {Categories: []LeadScoreCategory{LeadScoreBehavior, LeadScoreIntent}, NeedsMatchValue: true, Threshold: ThresholdOccurrences},
 	"no_activity_days": {Categories: behaviorOnly, Threshold: ThresholdDays, MinThreshold: 1},
-	// Intent — buying signals.
+	// Intent: buying signals.
 	"status":             {Categories: intentOnly, NeedsMatchValue: true, DefaultTrack: LeadScoreTrackSales},
 	"has_interest_item":  {Categories: intentOnly, DefaultTrack: LeadScoreTrackSales},
 	"company_lead_count": {Categories: intentOnly, Threshold: ThresholdPeople, MinThreshold: 2, DefaultTrack: LeadScoreTrackSales},
@@ -142,7 +142,7 @@ func DefaultTrackFor(field, matchValue string) LeadScoreTrack {
 
 // ── Lead events ─────────────────────────────────────────────────────
 
-// LeadEventType is a marketing/buying signal recorded against a Lead —
+// LeadEventType is a marketing/buying signal recorded against a Lead:
 // logged by hand from the Lead page, or sent in by a website/marketing tool
 // through the Open API (POST /open/leads/:id/events). The CRM tracks no
 // web or email activity itself; these are how those signals get in.
@@ -235,7 +235,7 @@ const (
 	BandStyleGrades = "grades"
 )
 
-// DefaultLeadScoringCriteria is seeded on first run — a starting point an
+// DefaultLeadScoringCriteria is seeded on first run: a starting point an
 // Admin is expected to tune (the B2B benchmark this feature was specified
 // from), not a fixed business rule. On an existing install,
 // seedLeadScoringCriteria adds a category's rows only when that category has
@@ -276,7 +276,7 @@ var DefaultLeadScoringCriteria = []LeadScoringCriterion{
 }
 
 // Normalize fills a criterion's defaults (Category, Track, IsActive for a
-// seed) — used by the seed and by Create.
+// seed): used by the seed and by Create.
 func (c *LeadScoringCriterion) Normalize() {
 	if c.Category == "" {
 		if spec, ok := LeadScoringFields[c.Field]; ok {

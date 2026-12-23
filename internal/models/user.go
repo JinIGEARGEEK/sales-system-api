@@ -31,7 +31,7 @@ const (
 	RoleOperation Role = "Operation"
 )
 
-// ValidRoles is every Role — the set RequireRoles gates are written against.
+// ValidRoles is every Role: the set RequireRoles gates are written against.
 var ValidRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
 
 func IsValidRole(r Role) bool {
@@ -39,7 +39,7 @@ func IsValidRole(r Role) bool {
 }
 
 // SalesPipelineRoles may work Leads, Deals and Prospects (and their
-// attachments) — every role but Production.
+// attachments); every role but Production.
 var SalesPipelineRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing}
 
 // ProjectFieldLimitedRoles may update only a Project's status and
@@ -72,7 +72,7 @@ var TaskAssigneeRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMa
 // Project (attachments.go's Create checks related_type).
 var AttachmentUploadRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
 
-// User is the staff account model — api-system-spec.md §2.1.
+// User is the staff account model: api-system-spec.md §2.1.
 type User struct {
 	AuditedModel
 	FirstName         string `gorm:"not null" json:"first_name"`
@@ -86,13 +86,13 @@ type User struct {
 	IsActive          bool   `gorm:"default:true" json:"is_active"`
 	// MustChangePassword is set whenever an Admin assigns this account's password
 	// (creation or reset) and cleared once the holder sets their own via
-	// POST /auth/change-password — see middleware.RequirePasswordChanged.
+	// POST /auth/change-password; see middleware.RequirePasswordChanged.
 	MustChangePassword bool       `gorm:"default:false;not null" json:"must_change_password"`
 	LatestLogin        *time.Time `json:"latest_login"`
 	// TokenVersion is embedded in every JWT issued to this user (see
 	// utils.GenerateToken/Claims) and compared against the DB value on every
-	// request (middleware.RequireAuth). Bumping it — on logout, or an Admin
-	// forcing one — instantly invalidates every previously-issued token for
+	// request (middleware.RequireAuth). Bumping it, on logout, or an Admin
+	// forcing one: instantly invalidates every previously-issued token for
 	// this user without needing a server-side token blocklist.
 	TokenVersion int `gorm:"default:0;not null" json:"-"`
 }

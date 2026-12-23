@@ -19,12 +19,12 @@ import (
 // export handler duplicated its List handler's filter block near-verbatim,
 // and the two had already drifted (e.g. Deals export was missing List's
 // assigned_to=unassigned special case, Companies export's search didn't
-// cover website like List's did) — a filter added to one silently wouldn't
+// cover website like List's did): a filter added to one silently wouldn't
 // apply to the other. Single source of truth per resource fixes that for good.
 
 // tagFilter matches a row whose Tags array contains v, case-insensitively.
 // Lowercasing v (rather than unnest+LOWER()-ing every row's tags) is what
-// keeps this a plain `= ANY(tags)` lookup — usable by the GIN tags index —
+// keeps this a plain `= ANY(tags)` lookup: usable by the GIN tags index,
 // instead of a per-row scan; it's safe because normalizeTags (companies.go)
 // already lowercases every tag at write time, and database.go's
 // backfillLowercaseTags normalized every pre-existing row the same way.
@@ -71,7 +71,7 @@ func applyCompanyFilters(query *gorm.DB, c *fiber.Ctx) (*gorm.DB, error) {
 		}
 		query = query.Where(clause, args...)
 	}
-	// tax_id/branch_code — exact match, for integrations that identify a
+	// tax_id/branch_code: exact match, for integrations that identify a
 	// Company by its tax ID + branch rather than by name. tax_id is
 	// normalized like stored values, so "0-1055-55555-55-5" still matches.
 	// A value with nothing left after that ("-", " ") matches no Company
@@ -86,7 +86,7 @@ func applyCompanyFilters(query *gorm.DB, c *fiber.Ctx) (*gorm.DB, error) {
 	if v := strings.TrimSpace(c.Query("branch_code")); v != "" {
 		query = query.Where("companies.branch_code = ?", v)
 	}
-	// updated_since (inclusive, RFC 3339 or YYYY-MM-DD) — lets a sync pull
+	// updated_since (inclusive, RFC 3339 or YYYY-MM-DD): lets a sync pull
 	// only the Companies changed since its last run.
 	if v := c.Query("updated_since"); v != "" {
 		t, err := parseTimeBound(v)
@@ -95,7 +95,7 @@ func applyCompanyFilters(query *gorm.DB, c *fiber.Ctx) (*gorm.DB, error) {
 		}
 		query = query.Where("companies.updated_at >= ?", t)
 	}
-	// stale_days — only companies with no company-scoped Activity (see
+	// stale_days, only companies with no company-scoped Activity (see
 	// company_activity.go's withLastActivityAt for the same "related_type =
 	// 'company'" definition) at or after the cutoff, i.e. last_activity_at is
 	// NULL or older than stale_days. Expressed as a NOT EXISTS rather than
@@ -111,7 +111,7 @@ func applyCompanyFilters(query *gorm.DB, c *fiber.Ctx) (*gorm.DB, error) {
 			)
 		}
 	}
-	// has_won_deal — "true"/"false" string param; only companies with (or
+	// has_won_deal: "true"/"false" string param; only companies with (or
 	// without) at least one live (not trashed) Deal at status = 'won'.
 	if v := c.Query("has_won_deal"); v != "" {
 		if hasWonDeal, err := strconv.ParseBool(v); err == nil {
@@ -180,7 +180,7 @@ func consentFilter(query *gorm.DB, c *fiber.Ctx, table string) *gorm.DB {
 	case "unknown":
 		return query.Where(table + ".marketing_consent IS NULL")
 	case "not_declined":
-		// Agreed or never asked — everyone except an explicit opt-out
+		// Agreed or never asked: everyone except an explicit opt-out
 		// (campaign audiences default to this).
 		return query.Where(table + ".marketing_consent IS DISTINCT FROM false")
 	}
@@ -233,7 +233,7 @@ func applyProductFilters(query *gorm.DB, c *fiber.Ctx) *gorm.DB {
 
 // relatedRecordNameMatch is a WHERE fragment matching a row whose
 // polymorphic (related_type, related_id) pair points at a record whose
-// display name ILIKEs the bound pattern — the same label the frontend shows
+// display name ILIKEs the bound pattern: the same label the frontend shows
 // in a Task/Activity row's "Related" column (Deal title; Contact/Company/
 // Prospect/Lead name). Needs the pattern bound five times, once per
 // subquery; see relatedRecordNameArgs. `table` qualifies the outer row's
@@ -258,7 +258,7 @@ func relatedRecordNameArgs(like string) []interface{} {
 // parseTimeBound accepts either a full RFC 3339 timestamp (what the Tasks
 // page sends: the viewer's local midnight, with offset, so "today" means the
 // viewer's today rather than the server's) or a bare YYYY-MM-DD date, read
-// as server-local midnight (calendar.ParseLocalMidnight) — the same reading
+// as server-local midnight (calendar.ParseLocalMidnight): the same reading
 // as the reports' date_from/date_to (utils.ParseDateRange).
 func parseTimeBound(v string) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339, v); err == nil {
@@ -268,7 +268,7 @@ func parseTimeBound(v string) (time.Time, error) {
 }
 
 // dateRangeQuery reads ?date_from=&date_to= (or the from/to aliases),
-// YYYY-MM-DD, both inclusive server-local days — the one parser every
+// YYYY-MM-DD, both inclusive server-local days: the one parser every
 // report, dashboard and the audit log filter created_at through, via
 // DateRange.Apply. A bad range is a *utils.DateRangeError, which a fetch
 // function shared by a JSON and a CSV handler hands back like any other
@@ -305,7 +305,7 @@ func reportError(c *fiber.Ctx, err error, internalMsg string) error {
 //   - business_unit: tasks whose linked Deal/Prospect/Lead has that
 //     business unit (Contact/Company-linked tasks never match);
 //   - due_from (inclusive) / due_before (exclusive): RFC 3339 or YYYY-MM-DD
-//     bounds on due_date — the Tasks page's Overdue/Today/Upcoming groups.
+//     bounds on due_date: the Tasks page's Overdue/Today/Upcoming groups.
 //
 // status=pending must keep working without related_type/related_id for the
 // dashboard widget. Returns a non-nil error (a 400 for the caller) only for
@@ -372,7 +372,7 @@ func applyProjectFilters(query *gorm.DB, c *fiber.Ctx) *gorm.DB {
 
 // applyLeadLikeFilters applies the status/source/assigned_to/company_id/
 // search/exclude_converted filter block shared by LeadHandler.List and
-// ProspectHandler.List — both resources have an identical filter shape;
+// ProspectHandler.List, both resources have an identical filter shape;
 // only the table name (needed for the company_id column-qualification and
 // the Company-name join/sort helpers below) and the "already converted"
 // column name differ between them. Returns the query plus whether a Company
@@ -382,7 +382,7 @@ func applyProjectFilters(query *gorm.DB, c *fiber.Ctx) *gorm.DB {
 // Every filter column is qualified with table: status collides with
 // Company's own `status` column once utils.ApplyNullableCompanySearch LEFT
 // JOINs companies (search or a company_name sort), and an unqualified
-// `status = ?` alongside that join is ambiguous to Postgres — a 500 on
+// `status = ?` alongside that join is ambiguous to Postgres: a 500 on
 // e.g. `?status=New&search=acme`. The other columns don't collide today,
 // but qualifying them the same way keeps it that way.
 func applyLeadLikeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConvertedColumn string) (*gorm.DB, bool, string) {
@@ -393,7 +393,7 @@ func applyLeadLikeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConvertedC
 }
 
 // applyLeadLikeScopeFilters is applyLeadLikeFilters without the status
-// filter — every other filter, for a per-status breakdown under the same
+// filter; every other filter, for a per-status breakdown under the same
 // view (LeadHandler.StatusCounts).
 func applyLeadLikeScopeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConvertedColumn string) (*gorm.DB, bool, string) {
 	query = consentFilter(query, c, table)
@@ -410,12 +410,12 @@ func applyLeadLikeScopeFilters(query *gorm.DB, c *fiber.Ctx, table, excludeConve
 	}
 	query = applyAdCampaignFilter(query, c, table)
 	// Unlike Company/Contact tags (tagFilter), Lead/Prospect tags aren't
-	// lowercased on write, so match case-insensitively row by row — fine at
+	// lowercased on write, so match case-insensitively row by row: fine at
 	// this table size, and it's an opt-in filter.
 	if v := c.Query("tag"); v != "" {
 		query = query.Where("EXISTS (SELECT 1 FROM unnest("+table+".tags) AS tag WHERE LOWER(tag) = LOWER(?))", v)
 	}
-	// score_band=hot or a comma list (hot,sql) — Leads only, Prospects
+	// score_band=hot or a comma list (hot,sql): Leads only, Prospects
 	// aren't scored. Values are whatever ScoreBand holds for the configured
 	// band style (cold…hot or a–d); unknown values simply match nothing.
 	if v := c.Query("score_band"); v != "" && table == "leads" {
@@ -446,9 +446,9 @@ func applyLeadLikeSort(query *gorm.DB, c *fiber.Ctx, table string, needsCompanyJ
 	if sortField == "company_name" {
 		return query
 	}
-	// sort=status groups Leads by their workflow order — the Admin-configured
+	// sort=status groups Leads by their workflow order: the Admin-configured
 	// LeadStage sort order (New, Contacted, Qualified, Nurturing, Disqualified
-	// by default; reversed for -status), a status with no stage row last —
+	// by default; reversed for -status), a status with no stage row last:
 	// newest first within each group. Not alphabetical: "Contacted" would
 	// come before "New".
 	if sort := c.Query("sort"); table == "leads" && (sort == "status" || sort == "-status") {

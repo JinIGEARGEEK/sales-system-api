@@ -6,10 +6,10 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
-// merge_refs.go — the re-pointing half of a Company/Contact merge (merge.go).
+// merge_refs.go: the re-pointing half of a Company/Contact merge (merge.go).
 //
 // Every reference to a Company:
-//   - contacts.company_id                      (moved first — see merge.go's lock order)
+//   - contacts.company_id                      (moved first; see merge.go's lock order)
 //   - deals.company_id
 //   - leads.company_id
 //   - prospects.company_id

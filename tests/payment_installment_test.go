@@ -14,7 +14,7 @@ import (
 )
 
 // TestPaymentInstallmentCreate_RoundTrips guards the basic Create -> List
-// round trip, and that List returns a derived status (not a stored one —
+// round trip, and that List returns a derived status (not a stored one;
 // see PaymentInstallment's own doc comment).
 func TestPaymentInstallmentCreate_RoundTrips(t *testing.T) {
 	app, db := testutil.App(t)
@@ -122,7 +122,7 @@ func TestPaymentInstallmentDelete_RemovesRow(t *testing.T) {
 
 // TestPaymentInstallmentCreate_RejectsWrongOwner guards the same
 // dealForSubResource/CanWrite RBAC every other Deal-sub-resource handler
-// enforces — a Sales Rep who doesn't own the Deal can't add an installment.
+// enforces: a Sales Rep who doesn't own the Deal can't add an installment.
 func TestPaymentInstallmentCreate_RejectsWrongOwner(t *testing.T) {
 	app, db := testutil.App(t)
 	owner := testutil.CreateUser(t, db, models.RoleSalesRep)
@@ -183,7 +183,7 @@ func TestPaymentInstallmentBulkCreate_RejectsEmptyList(t *testing.T) {
 }
 
 // TestPaymentInstallmentBulkCreate_RejectsInvalidRow guards that per-row
-// validation (amount>0, due_date required) still applies inside the batch —
+// validation (amount>0, due_date required) still applies inside the batch:
 // one bad row fails the whole request rather than silently skipping it.
 func TestPaymentInstallmentBulkCreate_RejectsInvalidRow(t *testing.T) {
 	app, db := testutil.App(t)

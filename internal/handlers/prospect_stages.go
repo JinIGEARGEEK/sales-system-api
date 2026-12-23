@@ -11,7 +11,7 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// ProspectStageHandler — Admin CRUD for the configurable Prospect funnel
+// ProspectStageHandler: Admin CRUD for the configurable Prospect funnel
 // stage list (see ProspectStage's own doc for why "Converted" is reserved
 // and excluded). Mirrors PipelineStageHandler's shape: List/Create/Update/
 // Delete, Delete being a soft "is_active: false" flip rather than a hard row
@@ -62,7 +62,7 @@ func (f *prospectStageForm) validate() (map[string][]string, string) {
 }
 
 // clearOtherDisqualifiedStage unsets is_disqualified_stage on every other row
-// when this save claims it — at most one stage may carry the flag, since
+// when this save claims it, at most one stage may carry the flag, since
 // checkProspectStaleRule (internal/notifier/workflow_rules.go) resolves "the"
 // disqualified stage with a single `.First()` lookup and would otherwise pick
 // whichever row Postgres happens to return first. excludeID is 0 on Create
@@ -173,7 +173,7 @@ func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 		if err := tx.Save(&stage).Error; err != nil {
 			return err
 		}
-		// Prospects store their status by name — carry them along on a rename.
+		// Prospects store their status by name: carry them along on a rename.
 		return renameStageReferences(tx, &models.Prospect{}, "status", oldName, stage.Name)
 	})
 	if err != nil {
@@ -184,7 +184,7 @@ func (h *ProspectStageHandler) Update(c *fiber.Ctx) error {
 
 // Delete godoc
 // @Summary Deactivate a Potential Customer stage
-// @Description Admin-only. Soft-delete (is_active: false) — existing Potential Customers may still reference the name.
+// @Description Admin-only. Soft-delete (is_active: false); existing Potential Customers may still reference the name.
 // @Tags admin/prospect-stages
 // @Security BearerAuth
 // @Param id path int true "Prospect stage ID"

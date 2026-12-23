@@ -37,11 +37,11 @@ type QuoteSummaryRow struct {
 }
 
 // QuoteSummaryRows lays out the totals block from ComputeQuoteTotals' figures
-// alone — nothing is recomputed here, so the PDF can never disagree with the
+// alone; nothing is recomputed here, so the PDF can never disagree with the
 // edit page's live totals or the Deal's receivable:
 //
 //	Subtotal, Discount (if any), Amount before VAT + VAT (if VAT is on;
-//	"included" for incl_tax prices), Total incl. VAT + WHT (if WHT is on —
+//	"included" for incl_tax prices), Total incl. VAT + WHT (if WHT is on:
 //	WHT is withheld from what's paid, so it reads as a deduction), then
 //	Grand Total (= QuoteTotals.GrandTotal, what BahtText spells out).
 func QuoteSummaryRows(q *models.Quote) []QuoteSummaryRow {
@@ -155,7 +155,7 @@ func (d *quoteDoc) keepStyle() func() {
 
 // text prints one line in a w-wide, h-high cell at (x, y), aligned "L",
 // "C" or "R" with the cell's inner margin and vertically centred exactly
-// as fpdf's CellFormat would — but through ThaiText, so stacked Thai marks
+// as fpdf's CellFormat would, but through ThaiText, so stacked Thai marks
 // render.
 func (d *quoteDoc) text(x, y, w, h float64, s, align string) {
 	if s == "" {

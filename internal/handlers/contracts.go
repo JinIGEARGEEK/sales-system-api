@@ -44,7 +44,7 @@ func (h *ContractHandler) List(c *fiber.Ctx) error {
 type contractForm struct {
 	Status  models.ContractStatus `json:"status"`
 	QuoteID *uint                 `json:"quote_id"`
-	// EndDate — the term's end, YYYY-MM-DD or RFC 3339, stored as a date.
+	// EndDate: the term's end, YYYY-MM-DD or RFC 3339, stored as a date.
 	// On Update, omitted keeps the stored value and null/"" clears it.
 	EndDate *string `json:"end_date"`
 }
@@ -64,7 +64,7 @@ func applyContractEndDate(c *fiber.Ctx, contract *models.Contract, endDate *stri
 
 // parseOptionalCalendarDate parses an optional date-column field (Contract
 // end_date, CustomerProduct renewal_date) with calendar.Parse: nil
-// or "" is (nil, true) — clear it — and an unparseable value writes the 422
+// or "" is (nil, true) (clear it) and an unparseable value writes the 422
 // for field and returns ok=false.
 func parseOptionalCalendarDate(c *fiber.Ctx, field string, v *string) (*time.Time, bool) {
 	if v == nil || *v == "" {
@@ -107,7 +107,7 @@ func hasSignedDocument(contract models.Contract) bool {
 }
 
 // requireSignedDocument is the 422 for setting status signed by hand on a
-// contract without hasSignedDocument — signed comes from POST
+// contract without hasSignedDocument: signed comes from POST
 // /contracts/:id/upload. Writes the response itself and returns false.
 func requireSignedDocument(c *fiber.Ctx, contract models.Contract, to models.ContractStatus) bool {
 	if to != models.ContractStatusSigned || hasSignedDocument(contract) {
@@ -232,7 +232,7 @@ func (h *ContractHandler) Create(c *fiber.Ctx) error {
 
 // Update godoc
 // @Summary Update a contract
-// @Description Updates status, quote_id and/or end_date (YYYY-MM-DD; omitted keeps it, null clears it — drives the contract_expiry notification rule). status signed needs an uploaded signed document and signed_date (422 otherwise). A contract whose stored status is signed is locked: any change is a 409 (resending the stored values is not). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §8.1.
+// @Description Updates status, quote_id and/or end_date (YYYY-MM-DD; omitted keeps it, null clears it: drives the contract_expiry notification rule). status signed needs an uploaded signed document and signed_date (422 otherwise). A contract whose stored status is signed is locked: any change is a 409 (resending the stored values is not). Status changes are audited. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may update. api-system-spec.md §8.1.
 // @Tags contracts
 // @Security BearerAuth
 // @Accept json
@@ -291,7 +291,7 @@ func (h *ContractHandler) Update(c *fiber.Ctx) error {
 
 // Upload godoc
 // @Summary Upload a signed contract document
-// @Description Uploads the signed document, sets signed_file_url/signed_date, and sets status to Signed (audited). A contract already signed is a 409 — its signed document isn't replaced; add further files as Attachments. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §8.1.
+// @Description Uploads the signed document, sets signed_file_url/signed_date, and sets status to Signed (audited). A contract already signed is a 409: its signed document isn't replaced; add further files as Attachments. Only the parent Deal's assigned Sales Rep (or Admin/Sales Manager) may upload. api-system-spec.md §8.1.
 // @Tags contracts
 // @Security BearerAuth
 // @Accept multipart/form-data
@@ -414,7 +414,7 @@ func (h *ContractHandler) ExportPDF(c *fiber.Ctx) error {
 		pdf.Ln(16)
 	} else {
 		pdf.SetFont(utils.PDFFont, "I", 10)
-		pdf.Cell(0, 6, "No linked quote — pricing not included.")
+		pdf.Cell(0, 6, "No linked quote: pricing not included.")
 		pdf.Ln(16)
 	}
 

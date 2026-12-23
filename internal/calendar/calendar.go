@@ -1,8 +1,8 @@
 // Package calendar holds the calendar-day helpers: the one place day
 // differences are computed.
 //
-// A "day" here is a Y-M-D pinned to UTC midnight — the shape Postgres hands
-// a `type:date` column back in — and days are compared by calendar date,
+// A "day" here is a Y-M-D pinned to UTC midnight: the shape Postgres hands
+// a `type:date` column back in, and days are compared by calendar date,
 // never by elapsed hours, so the server's TZ can't shift them. "Local" means
 // the server's zone (time.Local; TZ=Asia/Bangkok in production).
 package calendar
@@ -40,7 +40,7 @@ func QuarterStart(day time.Time) time.Time {
 }
 
 // DaysUntil counts whole calendar days from `from` to `to`, each read as the
-// Y-M-D in its own location — for date values (date columns, parsed
+// Y-M-D in its own location, for date values (date columns, parsed
 // YYYY-MM-DD strings). Negative when `to` is earlier.
 func DaysUntil(from, to time.Time) int {
 	return int(Day(to).Sub(Day(from)).Hours() / 24)
@@ -69,7 +69,7 @@ func Parse(s string) (time.Time, error) {
 
 // ParseLocalDay is Parse for fields a server-local day is read from
 // (Deal.ExpectedCloseDate, Quote.ValidityDate): a bare date is taken as-is,
-// but a timestamp is read in server-local time rather than its own offset —
+// but a timestamp is read in server-local time rather than its own offset:
 // the frontend stores a picked day as a JS Date, e.g.
 // "2026-08-31T17:00:00.000Z" for 1 September in Bangkok.
 func ParseLocalDay(s string) (day time.Time, ok bool) {
@@ -82,7 +82,7 @@ func ParseLocalDay(s string) (day time.Time, ok bool) {
 	return time.Time{}, false
 }
 
-// ParseLocalMidnight reads a bare "2006-01-02" as server-local midnight —
+// ParseLocalMidnight reads a bare "2006-01-02" as server-local midnight:
 // the instant a date filter on a timestamp column starts at (time.Parse
 // would give UTC midnight, 07:00 in Bangkok).
 func ParseLocalMidnight(s string) (time.Time, error) {

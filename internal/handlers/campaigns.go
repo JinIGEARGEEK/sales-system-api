@@ -21,7 +21,7 @@ func NewCampaignHandler(db *gorm.DB) *CampaignHandler {
 	return &CampaignHandler{DB: db}
 }
 
-// List — GET /campaigns. Newest first.
+// List: GET /campaigns. Newest first.
 func (h *CampaignHandler) List(c *fiber.Ctx) error {
 	page, perPage, offset := utils.Pagination(c)
 	query := h.DB.Model(&models.Campaign{})
@@ -45,7 +45,7 @@ type campaignForm struct {
 	Type models.CampaignType `json:"type"`
 }
 
-// Create — POST /campaigns.
+// Create: POST /campaigns.
 func (h *CampaignHandler) Create(c *fiber.Ctx) error {
 	var form campaignForm
 	if err := c.BodyParser(&form); err != nil {
@@ -68,7 +68,7 @@ func (h *CampaignHandler) Create(c *fiber.Ctx) error {
 }
 
 // campaignTargetForm is one (related_type, related_id) pair this campaign's
-// Tasks should be created against — Company, Lead, or Contact (see
+// Tasks should be created against: Company, Lead, or Contact (see
 // models.ValidCampaignTargetTypes; Deal/Prospect aren't valid targets).
 type campaignTargetForm struct {
 	RelatedType models.ActivityRelatedType `json:"related_type"`
@@ -85,7 +85,7 @@ type campaignBulkCreateTasksForm struct {
 }
 
 // dedupeCampaignTargets drops duplicate (related_type, related_id) pairs,
-// preserving first-seen order — same rationale as utils.DedupeUints, but
+// preserving first-seen order, same rationale as utils.DedupeUints, but
 // keyed on the composite pair since a Lead and a Company can legitimately
 // share a numeric id.
 func dedupeCampaignTargets(targets []campaignTargetForm) []campaignTargetForm {
@@ -132,10 +132,10 @@ func (h *CampaignHandler) withoutOptedOut(targets []campaignTargetForm) ([]campa
 	return out, nil
 }
 
-// BulkCreateTasks — POST /campaigns/:id/tasks. Creates one Task per target,
+// BulkCreateTasks: POST /campaigns/:id/tasks. Creates one Task per target,
 // tagged with this campaign, in a single batch insert. Works identically
 // whether :id is a campaign just created for this call or an existing one
-// with tasks already on it — that's how "add to existing campaign" works,
+// with tasks already on it; that's how "add to existing campaign" works,
 // no separate endpoint needed. Writes one summary audit-log entry for the
 // whole batch rather than one per task, since these tasks don't exist yet
 // for a per-row before/after diff.
@@ -214,7 +214,7 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 	}
 	err = h.DB.Transaction(func(tx *gorm.DB) error {
 		// Single batch insert (GORM batches a slice Create into one/few
-		// statements) instead of one round trip per target — matters once a
+		// statements) instead of one round trip per target: matters once a
 		// campaign targets hundreds of records.
 		if err := tx.Create(&tasks).Error; err != nil {
 			return err
@@ -228,12 +228,12 @@ func (h *CampaignHandler) BulkCreateTasks(c *fiber.Ctx) error {
 	return utils.NoContent(c)
 }
 
-// Progress — GET /campaigns/:id/progress. total/done/pending count this
+// Progress: GET /campaigns/:id/progress. total/done/pending count this
 // campaign's Tasks; converted counts distinct targets among those tasks'
 // related_ids that have since won a Deal (created at or after the campaign
 // started). A task's target maps to the deal-bearing Company differently per
-// related_type — Company tasks match deals.company_id directly, Lead/Contact
-// tasks match through their own company_id — so each branch gets its own
+// related_type: Company tasks match deals.company_id directly, Lead/Contact
+// tasks match through their own company_id, so each branch gets its own
 // EXISTS clause (same shape as applyCompanyFilters' has_won_deal, adapted
 // per target type), unioned into one count. Trashed Deals, and trashed
 // Leads/Contacts a Task still points at, don't count (raw EXISTS subqueries
@@ -249,7 +249,7 @@ func (h *CampaignHandler) Progress(c *fiber.Ctx) error {
 	tasksQuery.Count(&total)
 	tasksQuery.Session(&gorm.Session{}).Where("status = ?", models.TaskStatusDone).Count(&done)
 	// TaskStatus only ever has two values (pending/done), so pending is
-	// always total-done — no need for a third Count() round trip.
+	// always total-done: no need for a third Count() round trip.
 	pending := total - done
 
 	var converted int64
@@ -266,7 +266,7 @@ func (h *CampaignHandler) Progress(c *fiber.Ctx) error {
 		)
 	// Postgres' COUNT(DISTINCT a, b) isn't valid multi-column syntax (it
 	// needs a row expression), so distinct on a single concatenated
-	// "type:id" key instead — cheap since related_type is only ever a
+	// "type:id" key instead; cheap since related_type is only ever a
 	// handful of short values.
 	if err := convertedQuery.Distinct("tasks.related_type || ':' || tasks.related_id::text").Count(&converted).Error; err != nil {
 		return utils.Internal(c, "Failed to compute campaign progress")
@@ -319,7 +319,7 @@ func canReadDeals(c *fiber.Ctx) bool {
 	return true
 }
 
-// outcomeCounts tallies this campaign's done Tasks by Outcome — every valid
+// outcomeCounts tallies this campaign's done Tasks by Outcome; every valid
 // outcome is present (0 when none), so clients needn't default missing keys.
 // Done tasks without an outcome aren't counted here.
 func (h *CampaignHandler) outcomeCounts(campaignID uint) (map[models.TaskOutcome]int64, error) {
