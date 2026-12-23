@@ -108,7 +108,7 @@ func (h *TeamBoardLaneHandler) withCardCounts(lanes []models.TeamBoardLane) []mo
 // @Router /team-board/lanes [get]
 func (h *TeamBoardLaneHandler) ListActive(c *fiber.Ctx) error {
 	query := h.DB.Order("sort_order ASC, id ASC")
-	if !(c.QueryBool("include_inactive") && middleware.CurrentRole(c) == models.RoleAdmin) {
+	if !c.QueryBool("include_inactive") || middleware.CurrentRole(c) != models.RoleAdmin {
 		query = query.Where("is_active = ?", true)
 	}
 	var lanes []models.TeamBoardLane

@@ -38,6 +38,8 @@ func NewTeamBoardHandler(db *gorm.DB) *TeamBoardHandler {
 }
 
 // teamBoardCardForm documents the POST body (PATCH takes any subset).
+//
+//nolint:unused // referenced only by the swagger @Param annotations
 type teamBoardCardForm struct {
 	Title string `json:"title"`
 	// Description: sanitized HTML or plain text (max 20000 bytes; 422 too_long).
@@ -323,7 +325,9 @@ func (h *TeamBoardHandler) setTeamBoardLane(card *models.TeamBoardCard, status s
 	oldDone, newDone := lanes.isDone(old), lanes.isDone(status)
 	switch {
 	case newDone && !oldDone:
-		now := time.Now()
+		// Postgres keeps microseconds; Linux clocks read nanoseconds. Truncate so
+		// this response and later reads return the same completed_at.
+		now := time.Now().Truncate(time.Microsecond)
 		card.DoneAt = &now
 		return old != ""
 	case !newDone:

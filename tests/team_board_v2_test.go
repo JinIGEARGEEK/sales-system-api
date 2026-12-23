@@ -767,6 +767,7 @@ func TestTeamBoardTrashAndRestore(t *testing.T) {
 	assert.EqualValues(t, gone.ID, items[0].(map[string]interface{})["id"])
 	assert.Equal(t, []interface{}{"l"}, items[0].(map[string]interface{})["labels"])
 	resp, out = e.raw(admin, http.MethodGet, trash+"?search=zzz", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Empty(t, out["data"])
 	assert.Equal(t, []uint{keep.ID}, listIDs(t, app, teamBoardPath, rep.ID, rep.Role))
 
