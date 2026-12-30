@@ -83,6 +83,17 @@ func TestCompute_WeightedTotalMatchesSpecExample(t *testing.T) {
 	assert.Equal(t, "hot", r.Band)
 }
 
+// A LINE chat is contact like a call: it earns its points and resets Recency.
+func TestCompute_LineChatCounts(t *testing.T) {
+	lead := &models.Lead{}
+	lead.CreatedAt = ago(200 * day)
+	m := model(crit(1, "activity_line", "", 10))
+	r := Compute(m, lead, Signals{Engagements: []Engagement{{Kind: "activity", Type: "line", At: ago(2 * time.Hour)}}}, now)
+	assert.Equal(t, 10, r.PartScore(models.LeadScoreBehavior))
+	assert.Equal(t, 100, r.PartScore(models.LeadScoreRecency))
+	assert.Equal(t, 10, r.SalesScore, "a Sales signal by default")
+}
+
 func TestCompute_PerOccurrenceDecaysWithAge(t *testing.T) {
 	lead := &models.Lead{}
 	lead.CreatedAt = ago(200 * day)

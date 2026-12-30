@@ -58,9 +58,9 @@ type AppSettings struct {
 	// UpdateStage) unless it already has at least one Contract with
 	// status Signed.
 	RequireSignedContractBeforeWon bool `gorm:"not null;default:false" json:"require_signed_contract_before_won"`
-	// WeeklyDigestEnabled: the Monday-morning Overview Pipeline email to
+	// WeeklyDigestEnabled: the Monday-morning Overview Pipeline summary to
 	// Admins and Sales Managers (internal/notifier/weekly_digest.go). On by
-	// default; it only ever sends when SMTP is configured.
+	// default; it goes to the bell, and by email too when SMTP is configured.
 	WeeklyDigestEnabled bool `gorm:"not null;default:true" json:"weekly_digest_enabled"`
 	// CampaignMaxTargets: the most people one campaign run may create tasks
 	// for (POST /campaigns/:id/tasks, 422 above it). Admin-set, 1 to

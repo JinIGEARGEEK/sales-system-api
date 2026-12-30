@@ -357,7 +357,8 @@ func ResetDashboardCacheForTests() {
 // Summary godoc
 // @Summary Dashboard summary
 // @Description Aggregate sales metrics (pipeline value, win rate, trends, breakdowns, upsell opportunities). api-system-spec.md §9.
-// @Description pipeline_coverage_ratio = quarter_pipeline_value (open Deals expected to close in the current server-local quarter) / quarterly_sales_target.
+// @Description pipeline_coverage answers whether this quarter's pipeline is enough, company-wide (it ignores every filter): ratio = open Deals expected to close this quarter / what is left of the target, needed = 1 / the last 12 months' win rate (3 with fewer than 10 closed Deals), status no_target, target_met, on_track (ratio >= needed) or below.
+// @Description pipeline_coverage_ratio = quarter_pipeline_value (open Deals expected to close in the current server-local quarter) / quarterly_sales_target. Filtered, against the company's whole target: use pipeline_coverage to judge it.
 // @Description overdue_pipeline_value/overdue_pipeline_count: open Deals whose expected_close_date is before today. undated_pipeline_value/undated_pipeline_count: open Deals with no readable expected_close_date (not in coverage or forecast_trend).
 // @Description forecast_trend points are {label, value, overdue}: overdue open Deals are counted in the current month's value and also reported in its overdue (0 on later months).
 // @Description The close-date figures (coverage, overdue, undated, forecast_trend) apply business_unit/business_unit_item/channel/assigned_to/company_tag but not the date window.
@@ -528,6 +529,9 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	}
 	run("forecast_trend", func() { forecastTrendPoints = forecastTrend(openCloseDays(), now) })
 	run("pipeline_coverage_ratio", func() { closeDates = closeDatePipeline(openCloseDays(), now) })
+	// Company-wide, unlike the filtered figures above (see pipelineCoverage).
+	var coverage coverageDeals
+	run("pipeline_coverage", func() { coverage = h.coverageDeals(now) })
 	run("stage_breakdown", func() { stageBreakdown = h.stageBreakdown(dims, windows) })
 	run("forecast_by_category", func() { forecastByCategory = h.forecastByCategory(base) })
 	run("industry_breakdown", func() { industryBreakdown = h.industryBreakdown(dims, windows, companyTagSet) })
@@ -596,6 +600,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 		"avg_deal_size":                 avgDealSize,
 		"avg_sales_cycle_days":          avgSalesCycleDays,
 		"pipeline_coverage_ratio":       pipelineCoverageRatio,
+		"pipeline_coverage":             newPipelineCoverage(coverage.Pipeline, coverage.Won, quarterlySalesTarget, coverage.WonCount, coverage.LostCount),
 		"quarter_pipeline_value":        closeDates.QuarterValue,
 		"overdue_pipeline_value":        closeDates.OverdueValue,
 		"overdue_pipeline_count":        closeDates.OverdueCount,

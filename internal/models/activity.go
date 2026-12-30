@@ -12,11 +12,20 @@ const (
 	ActivityTypeCall    ActivityType = "call"
 	ActivityTypeEmail   ActivityType = "email"
 	ActivityTypeMeeting ActivityType = "meeting"
+	// ActivityTypeLine: a LINE chat with the customer (2026-12-30). Before
+	// it existed these were logged as notes, which don't count as contact.
+	ActivityTypeLine ActivityType = "line"
 	// ActivityTypeNote covers both a manually-logged freeform note and a
 	// system-generated entry (e.g. a Prospect/Lead/Deal stage change); see
 	// utils.LogCompanyActivity.
 	ActivityTypeNote ActivityType = "note"
 )
+
+// ContactActivityTypes are the activities that mean someone was in touch
+// with the customer. They move a new Lead to its next status
+// (handlers/lead_first_contact.go) and count as engagement for its score
+// (internal/scoring). A note is internal, so it does neither.
+var ContactActivityTypes = []ActivityType{ActivityTypeCall, ActivityTypeEmail, ActivityTypeMeeting, ActivityTypeLine}
 
 // ActivityRelatedType is shared by Activity.related_type and Task.related_type.
 type ActivityRelatedType string

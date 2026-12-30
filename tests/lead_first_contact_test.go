@@ -44,7 +44,8 @@ func TestFirstContact_MovesTheLead(t *testing.T) {
 		Events: []string{models.EventLeadUpdated}}).Error)
 	require.NoError(t, db.Create(&models.Lead{Name: "Already there", Status: models.LeadStatusContacted, Position: 7}).Error)
 
-	for _, kind := range []models.ActivityType{models.ActivityTypeCall, models.ActivityTypeEmail, models.ActivityTypeMeeting} {
+	kinds := []models.ActivityType{models.ActivityTypeCall, models.ActivityTypeEmail, models.ActivityTypeMeeting, models.ActivityTypeLine}
+	for _, kind := range kinds {
 		lead := newLead(t, db, models.LeadStatusNew, rep, &company.ID)
 		var out struct {
 			Data map[string]interface{} `json:"data"`
@@ -69,12 +70,12 @@ func TestFirstContact_MovesTheLead(t *testing.T) {
 
 	var companyLog []models.Activity
 	require.NoError(t, db.Where("related_type = ? AND related_id = ?", models.RelatedTypeCompany, company.ID).Find(&companyLog).Error)
-	require.Len(t, companyLog, 3)
+	require.Len(t, companyLog, len(kinds))
 	assert.Equal(t, "Lead status changed: New → Contacted", companyLog[0].Subject)
 	assert.Equal(t, rep.ID, companyLog[0].CreatedByID)
 	var events int64
 	db.Model(&models.WebhookDelivery{}).Where("event = ?", models.EventLeadUpdated).Count(&events)
-	assert.EqualValues(t, 3, events)
+	assert.EqualValues(t, len(kinds), events)
 }
 
 func TestFirstContact_LeavesTheLeadAlone(t *testing.T) {

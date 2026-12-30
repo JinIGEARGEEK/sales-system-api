@@ -96,15 +96,13 @@ type Engagement struct {
 // Signals are the facts about a Lead that live outside its own row.
 type Signals struct {
 	Company *models.Company
-	// Engagements: the Lead's call/email/meeting activities and its events.
+	// Engagements: the Lead's contact activities (models.ContactActivityTypes:
+	// a note is internal, so it neither earns points nor resets Recency) and
+	// its events.
 	Engagements []Engagement
 	// CompanyLeadCount: Leads (this one included) sharing its Company.
 	CompanyLeadCount int
 }
-
-// engagementActivityTypes count as engaging with the lead: a Note is
-// internal, so it neither earns points nor resets Recency.
-var engagementActivityTypes = []models.ActivityType{models.ActivityTypeCall, models.ActivityTypeEmail, models.ActivityTypeMeeting}
 
 // Item is one matched criterion's contribution, for the breakdown.
 type Item struct {
@@ -497,7 +495,7 @@ func loadSignals(db *gorm.DB, leads []*models.Lead) (map[*models.Lead]Signals, e
 			CreatedAt time.Time
 		}
 		if err := db.Model(&models.Activity{}).Select("related_id, type, created_at").
-			Where("related_type = ? AND related_id IN ? AND type IN ?", models.RelatedTypeLead, ids, engagementActivityTypes).
+			Where("related_type = ? AND related_id IN ? AND type IN ?", models.RelatedTypeLead, ids, models.ContactActivityTypes).
 			Scan(&acts).Error; err != nil {
 			return nil, err
 		}

@@ -1,4 +1,4 @@
-// weekly_digest.go: schedules the weekly Overview Pipeline email (package
+// weekly_digest.go: schedules the weekly Overview Pipeline summary (package
 // digest does the work). Own goroutine, same isolation reasoning as
 // forecast_snapshots.go: a failure here can't stall the other jobs.
 package notifier
@@ -17,7 +17,8 @@ import (
 const weeklyDigestCheckInterval = time.Hour
 
 // StartWeeklyDigest checks hourly whether this week's digest is due and
-// sends it once (digest.MaybeSendWeekly). Safe without SMTP (never sends).
+// delivers it once (digest.MaybeSendWeekly): in the bell, and by email when
+// SMTP is configured.
 // Stops when ctx is cancelled (see runEvery).
 func StartWeeklyDigest(ctx context.Context, db *gorm.DB, cfg *config.Config) {
 	runEvery(ctx, "weekly digest", weeklyDigestCheckInterval, func() {

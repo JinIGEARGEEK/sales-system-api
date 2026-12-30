@@ -56,6 +56,10 @@ const (
 	// NotificationKindLeadUncontacted: a new Lead nobody has contacted yet,
 	// brought to the Sales Managers by a "lead" notification rule.
 	NotificationKindLeadUncontacted NotificationKind = "lead_uncontacted"
+	// NotificationKindWeeklyDigest: last week's pipeline in numbers, to every
+	// active Admin and Sales Manager on Monday morning (internal/digest).
+	// About no single record; Data holds the week and its figures.
+	NotificationKindWeeklyDigest NotificationKind = "weekly_digest"
 )
 
 // Notification is one in-app alert for one user: the bell in the top bar.
@@ -63,7 +67,8 @@ const (
 // entity, with no recipient), each row here belongs to exactly one
 // recipient and carries its own read state.
 //
-// Exactly one of TaskID/ActivityID/TeamCardID/ContentCardID/LeadID is set: the record the alert is about.
+// Exactly one of TaskID/ActivityID/TeamCardID/ContentCardID/LeadID is set: the record the alert is about
+// (none for weekly_digest, which is about a week, not a record).
 // The CRM record to open (related_type/related_id) and its display name are
 // resolved from that source when listing, not copied here, so a Company/
 // Contact merge that re-points the Task or Activity is followed, and a
@@ -91,7 +96,11 @@ type Notification struct {
 	Title string `json:"title"`
 	// Body: the start of the Activity notes for a mention, the Lead owner's
 	// name for lead_uncontacted ("" when nobody owns it); "" otherwise.
-	Body      string     `json:"body"`
+	Body string `json:"body"`
+	// Data: figures the app words in the reader's language, for a kind that
+	// is about numbers rather than one record (weekly_digest:
+	// digest.Highlights). Nil for the other kinds.
+	Data      JSONMap    `gorm:"type:jsonb" json:"data,omitempty"`
 	ReadAt    *time.Time `gorm:"index:idx_notifications_user_read,priority:2" json:"read_at"`
 	CreatedAt time.Time  `gorm:"index" json:"created_at"`
 }

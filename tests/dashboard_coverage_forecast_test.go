@@ -189,3 +189,69 @@ func TestDashboardCloseDateFigures_ApplyDashboardFilters(t *testing.T) {
 		assert.Equal(t, 300.0, out.Data.ForecastTrend[0].Overdue, q)
 	}
 }
+
+// TestDashboardPipelineCoverage_CompanyWide guards pipeline_coverage: what is
+// left of the quarter's target against this quarter's open Deals, the win
+// rate of the last 12 months only, and the same answer whatever the filters.
+func TestDashboardPipelineCoverage_CompanyWide(t *testing.T) {
+	app, db := testutil.App(t)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+
+	now := time.Now()
+	today := calendar.Today(now)
+	quarterStart := calendar.QuarterStart(today)
+	target := &models.SalesTarget{Year: quarterStart.Year(), Quarter: (int(quarterStart.Month())-1)/3 + 1, TargetValue: 1000000}
+	require.NoError(t, db.Create(target).Error)
+	t.Cleanup(func() { db.Delete(target) })
+
+	closed := func(status models.DealStatus, value float64, at time.Time) {
+		deal := seedCloseDateDeal(t, db, nil, status, value, 100, nil)
+		columns := map[string]interface{}{"stage_entered_at": at}
+		if status == models.DealStatusWon {
+			columns["won_at"] = at
+		}
+		require.NoError(t, db.Model(&models.Deal{}).Where("id = ?", deal.ID).UpdateColumns(columns).Error)
+	}
+	beforeQuarter := time.Date(quarterStart.Year(), quarterStart.Month(), 1, 0, 0, 0, 0, time.Local).Add(-time.Hour)
+	closed(models.DealStatusWon, 200000, now.Add(-time.Second)) // this quarter
+	for range 4 {
+		closed(models.DealStatusWon, 50000, beforeQuarter)
+	}
+	for range 5 {
+		closed(models.DealStatusLost, 50000, beforeQuarter)
+	}
+	closed(models.DealStatusLost, 50000, now.AddDate(-2, 0, 0)) // too old to count
+
+	seedCloseDateDeal(t, db, &rep.ID, models.DealStatusOpen, 400000, 50, dayStr(today))
+	seedCloseDateDeal(t, db, nil, models.DealStatusOpen, 800000, 50, dayStr(today))
+	seedCloseDateDeal(t, db, nil, models.DealStatusOpen, 900000, 50, dayStr(quarterStart.AddDate(0, 3, 5))) // next quarter
+
+	type coverage struct {
+		Status               string   `json:"status"`
+		Ratio                float64  `json:"ratio"`
+		Needed               float64  `json:"needed"`
+		WinRate              *float64 `json:"win_rate"`
+		QuarterPipelineValue float64  `json:"quarter_pipeline_value"`
+		QuarterWonValue      float64  `json:"quarter_won_value"`
+		RemainingTarget      float64  `json:"remaining_target"`
+	}
+	for _, query := range []string{"", "assigned_to=" + itoa(rep.ID), "date_from=2020-01-01&date_to=2020-01-31"} {
+		var out struct {
+			Data struct {
+				Coverage coverage `json:"pipeline_coverage"`
+			} `json:"data"`
+		}
+		req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/dashboard/summary?"+query, nil, admin.ID, admin.Role)
+		require.Equal(t, http.StatusOK, doJSON(t, app, req, &out).StatusCode)
+		c := out.Data.Coverage
+		assert.Equal(t, "below", c.Status, query)
+		assert.Equal(t, 1200000.0, c.QuarterPipelineValue, query)
+		assert.Equal(t, 200000.0, c.QuarterWonValue, query)
+		assert.Equal(t, 800000.0, c.RemainingTarget, query)
+		assert.InDelta(t, 1.5, c.Ratio, 1e-9, query)
+		require.NotNil(t, c.WinRate, query)
+		assert.InDelta(t, 50, *c.WinRate, 1e-9, query)
+		assert.InDelta(t, 2, c.Needed, 1e-9, query)
+	}
+}

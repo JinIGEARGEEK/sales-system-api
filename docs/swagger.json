@@ -5523,7 +5523,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Aggregate sales metrics (pipeline value, win rate, trends, breakdowns, upsell opportunities). api-system-spec.md §9.\npipeline_coverage_ratio = quarter_pipeline_value (open Deals expected to close in the current server-local quarter) / quarterly_sales_target.\noverdue_pipeline_value/overdue_pipeline_count: open Deals whose expected_close_date is before today. undated_pipeline_value/undated_pipeline_count: open Deals with no readable expected_close_date (not in coverage or forecast_trend).\nforecast_trend points are {label, value, overdue}: overdue open Deals are counted in the current month's value and also reported in its overdue (0 on later months).\nThe close-date figures (coverage, overdue, undated, forecast_trend) apply business_unit/business_unit_item/channel/assigned_to/company_tag but not the date window.",
+                "description": "Aggregate sales metrics (pipeline value, win rate, trends, breakdowns, upsell opportunities). api-system-spec.md §9.\npipeline_coverage answers whether this quarter's pipeline is enough, company-wide (it ignores every filter): ratio = open Deals expected to close this quarter / what is left of the target, needed = 1 / the last 12 months' win rate (3 with fewer than 10 closed Deals), status no_target, target_met, on_track (ratio \u003e= needed) or below.\npipeline_coverage_ratio = quarter_pipeline_value (open Deals expected to close in the current server-local quarter) / quarterly_sales_target. Filtered, against the company's whole target: use pipeline_coverage to judge it.\noverdue_pipeline_value/overdue_pipeline_count: open Deals whose expected_close_date is before today. undated_pipeline_value/undated_pipeline_count: open Deals with no readable expected_close_date (not in coverage or forecast_trend).\nforecast_trend points are {label, value, overdue}: overdue open Deals are counted in the current month's value and also reported in its overdue (0 on later months).\nThe close-date figures (coverage, overdue, undated, forecast_trend) apply business_unit/business_unit_item/channel/assigned_to/company_tag but not the date window.",
                 "produces": [
                     "application/json"
                 ],
@@ -10626,7 +10626,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, content_request_dropped, content_idea_received, content_card_ready, content_card_overdue, content_post_due, content_results_due, lead_assigned, lead_uncontacted), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
+                "description": "The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, content_request_dropped, content_idea_received, content_card_ready, content_card_overdue, content_post_due, content_results_due, lead_assigned, lead_uncontacted, weekly_digest), newest first, each with the CRM record to open (related_type/related_id/related_name). weekly_digest is about no record: its data has the week and its figures. Any authenticated role.",
                 "produces": [
                     "application/json"
                 ],
@@ -10832,7 +10832,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Body: type, subject, notes (sanitized HTML or plain text, max 20000 bytes), related_type, related_id. Shows on the record's timeline in the CRM. A call, email or meeting on a Lead still in its first status moves it to the next one when the key also has leads:write; lead_status is then the new status, absent otherwise. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.",
+                "description": "Body: type, subject, notes (sanitized HTML or plain text, max 20000 bytes), related_type, related_id. Shows on the record's timeline in the CRM. type is call, email, meeting, line or note. A call, email, meeting or LINE chat on a Lead still in its first status moves it to the next one when the key also has leads:write; lead_status is then the new status, absent otherwise. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.",
                 "consumes": [
                     "application/json"
                 ],
@@ -19859,12 +19859,14 @@
                 "call",
                 "email",
                 "meeting",
+                "line",
                 "note"
             ],
             "x-enum-varnames": [
                 "ActivityTypeCall",
                 "ActivityTypeEmail",
                 "ActivityTypeMeeting",
+                "ActivityTypeLine",
                 "ActivityTypeNote"
             ]
         },
@@ -20110,7 +20112,7 @@
                     "type": "string"
                 },
                 "weekly_digest_enabled": {
-                    "description": "WeeklyDigestEnabled: the Monday-morning Overview Pipeline email to\nAdmins and Sales Managers (internal/notifier/weekly_digest.go). On by\ndefault; it only ever sends when SMTP is configured.",
+                    "description": "WeeklyDigestEnabled: the Monday-morning Overview Pipeline summary to\nAdmins and Sales Managers (internal/notifier/weekly_digest.go). On by\ndefault; it goes to the bell, and by email too when SMTP is configured.",
                     "type": "boolean"
                 }
             }
@@ -21441,6 +21443,10 @@
                 }
             }
         },
+        "github_com_igeargeek_sales-system-api_internal_models.JSONMap": {
+            "type": "object",
+            "additionalProperties": true
+        },
         "github_com_igeargeek_sales-system-api_internal_models.JobTitleOption": {
             "type": "object",
             "properties": {
@@ -22141,7 +22147,8 @@
                 "content_card_overdue",
                 "content_results_due",
                 "lead_assigned",
-                "lead_uncontacted"
+                "lead_uncontacted",
+                "weekly_digest"
             ],
             "x-enum-varnames": [
                 "NotificationKindTaskDue",
@@ -22158,7 +22165,8 @@
                 "NotificationKindContentCardOverdue",
                 "NotificationKindContentResultsDue",
                 "NotificationKindLeadAssigned",
-                "NotificationKindLeadUncontacted"
+                "NotificationKindLeadUncontacted",
+                "NotificationKindWeeklyDigest"
             ]
         },
         "github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole": {
@@ -26314,6 +26322,14 @@
                 },
                 "created_at": {
                     "type": "string"
+                },
+                "data": {
+                    "description": "Data: figures the app words in the reader's language, for a kind that\nis about numbers rather than one record (weekly_digest:\ndigest.Highlights). Nil for the other kinds.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.JSONMap"
+                        }
+                    ]
                 },
                 "due_date": {
                     "type": "string"

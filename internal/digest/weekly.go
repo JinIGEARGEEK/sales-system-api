@@ -1,16 +1,19 @@
-// Package digest builds and sends the weekly Overview Pipeline email to
-// Admins and Sales Managers (FR-CRM-123): last week's summary, what needs a
-// question (stale Deals, slips, losses), and a link to the board. Built from
-// internal/overview, the same code as GET /pipeline/overview, so the email
+// Package digest builds and delivers the weekly Overview Pipeline summary to
+// Admins and Sales Managers (FR-CRM-124): a notification in the app's bell
+// with last week's figures and, when SMTP is configured, an email that also
+// lists what needs a question (stale Deals, slips, losses). Built from
+// internal/overview, the same code as GET /pipeline/overview, so the summary
 // and the page always agree. Its own package so both the scheduler
 // (notifier.StartWeeklyDigest) and the Admin preview/test endpoints
 // (handlers) can use it without an import cycle.
 package digest
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -44,21 +47,83 @@ var SendMail = utils.SendMail
 // Weekly is one rendered digest: what would be (or was) sent, to whom,
 // for which week.
 type Weekly struct {
-	Subject    string
-	Body       string
+	// Subject and Body are the email.
+	Subject string
+	Body    string
+	// UserIDs: every active Admin and Sales Manager, who get it in the bell.
+	UserIDs []uint
+	// Recipients: the email addresses of those who have one.
 	Recipients []string
 	Week       overview.Window
+	Highlights Highlights
 }
 
-// MaybeSendWeekly sends last week's digest if it's due: SMTP is
-// configured, the digest is enabled, it's past Monday 08:00 local, and it
-// hasn't gone out since this Monday began. If the server was down Monday
-// morning, the next check catches up. Called hourly by
-// notifier.StartWeeklyDigest.
-func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
-	if !utils.MailEnabled(cfg) {
-		return nil
+// Highlights are the week's headline figures, stored as the notification's
+// data so the app can word them in the reader's language.
+type Highlights struct {
+	WeekFrom          string  `json:"week_from"` // Monday, YYYY-MM-DD
+	WeekTo            string  `json:"week_to"`   // Sunday, YYYY-MM-DD
+	NewLeads          int64   `json:"new_leads"`
+	NewDeals          int64   `json:"new_deals"`
+	Won               int64   `json:"won"`
+	WonValue          float64 `json:"won_value"`
+	Lost              int64   `json:"lost"`
+	StaleDeals        int64   `json:"stale_deals"`
+	StaleValue        float64 `json:"stale_value"`
+	OpenPipelineValue float64 `json:"open_pipeline_value"`
+	// Test: sent by an Admin from CRM Settings, not by the Monday schedule.
+	Test bool `json:"test"`
+}
+
+func (h Highlights) data() (models.JSONMap, error) {
+	raw, err := json.Marshal(h)
+	if err != nil {
+		return nil, err
 	}
+	var m models.JSONMap
+	err = json.Unmarshal(raw, &m)
+	return m, err
+}
+
+// Notify puts the digest in the bell of each of userIDs. The scheduled one
+// (test false) reaches a person once per week however often it is called, so
+// a retry after a failed email doesn't notify anyone twice.
+func Notify(db *gorm.DB, w Weekly, userIDs []uint, test bool, now time.Time) error {
+	w.Highlights.Test = test
+	data, err := w.Highlights.data()
+	if err != nil {
+		return fmt.Errorf("encode highlights: %w", err)
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var told []uint
+		if !test {
+			if err := tx.Model(&models.Notification{}).
+				Where("kind = ? AND data->>'week_from' = ? AND data->>'test' = 'false'", models.NotificationKindWeeklyDigest, w.Highlights.WeekFrom).
+				Pluck("user_id", &told).Error; err != nil {
+				return fmt.Errorf("load earlier notifications: %w", err)
+			}
+		}
+		rows := make([]models.Notification, 0, len(userIDs))
+		for _, id := range userIDs {
+			if !slices.Contains(told, id) {
+				rows = append(rows, models.Notification{
+					UserID: id, Kind: models.NotificationKindWeeklyDigest, Title: w.Subject, Data: data, CreatedAt: now,
+				})
+			}
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		return tx.Create(&rows).Error
+	})
+}
+
+// MaybeSendWeekly delivers last week's digest if it's due: the digest is
+// enabled, it's past Monday 08:00 local, and it hasn't gone out since this
+// Monday began. If the server was down Monday morning, the next check
+// catches up. Everyone gets it in the bell; the email goes out as well when
+// SMTP is configured. Called hourly by notifier.StartWeeklyDigest.
+func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
 	var settings models.AppSettings
 	if err := db.First(&settings).Error; err != nil {
 		return fmt.Errorf("load settings: %w", err)
@@ -69,7 +134,7 @@ func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
 	}
 	// Claim the week before sending, in one conditional UPDATE, so two API
 	// instances (or an overlapping check) can't both send it. Released
-	// again below if nothing could be sent, so the next check retries.
+	// again below if it couldn't be delivered, so the next check retries.
 	claim := db.Model(&models.AppSettings{}).Where("id = ?", settings.ID).
 		Where("last_weekly_digest_at IS NULL OR last_weekly_digest_at < ?", monday).
 		UpdateColumn("last_weekly_digest_at", now)
@@ -85,11 +150,17 @@ func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
 	}
 
 	digest, err := BuildWeekly(db, cfg, now)
+	if err == nil {
+		err = Notify(db, digest, digest.UserIDs, false, now)
+	}
 	if err != nil {
 		if rerr := release(); rerr != nil {
 			log.Printf("weekly digest: release claim: %v", rerr)
 		}
 		return err
+	}
+	if !utils.MailEnabled(cfg) {
+		return nil
 	}
 	sent := 0
 	for _, to := range digest.Recipients {
@@ -99,8 +170,9 @@ func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
 		}
 		sent++
 	}
-	// The week stays claimed unless every send failed (then retry next
-	// hour). No recipients at all also counts as done.
+	// The week stays claimed unless every email failed (then retry the emails
+	// next hour; the bell isn't filled twice). No recipients at all also
+	// counts as done.
 	if len(digest.Recipients) > 0 && sent == 0 {
 		if err := release(); err != nil {
 			return fmt.Errorf("every send failed; release claim: %w", err)
@@ -121,13 +193,17 @@ func BuildWeekly(db *gorm.DB, cfg *config.Config, now time.Time) (Weekly, error)
 	}
 
 	var recipients []models.User
-	if err := db.Where("role IN ? AND is_active = ? AND email <> ''", []models.Role{models.RoleAdmin, models.RoleSalesManager}, true).
+	if err := db.Where("role IN ? AND is_active = ?", []models.Role{models.RoleAdmin, models.RoleSalesManager}, true).
 		Order("id").Find(&recipients).Error; err != nil {
 		return Weekly{}, fmt.Errorf("load recipients: %w", err)
 	}
+	userIDs := make([]uint, 0, len(recipients))
 	emails := make([]string, 0, len(recipients))
 	for _, u := range recipients {
-		emails = append(emails, u.Email)
+		userIDs = append(userIDs, u.ID)
+		if u.Email != "" {
+			emails = append(emails, u.Email)
+		}
 	}
 
 	names, err := ownerNames(db, ov)
@@ -142,9 +218,32 @@ func BuildWeekly(db *gorm.DB, cfg *config.Config, now time.Time) (Weekly, error)
 	return Weekly{
 		Subject:    fmt.Sprintf("Weekly pipeline review: %s - %s", week.From.Format("2 Jan"), last.Format("2 Jan 2006")),
 		Body:       renderDigest(ov, week, names, appURL, now),
+		UserIDs:    userIDs,
 		Recipients: emails,
 		Week:       week,
+		Highlights: highlightsOf(ov, week),
 	}, nil
+}
+
+func highlightsOf(ov overview.PipelineOverview, week overview.Window) Highlights {
+	var lost int64
+	for _, z := range ov.Zones {
+		if z.Key != "deal" {
+			continue
+		}
+		for _, l := range z.Lanes {
+			if l.Kind == "lost" {
+				lost += l.Count
+			}
+		}
+	}
+	return Highlights{
+		WeekFrom: week.From.Format(time.DateOnly), WeekTo: week.To.AddDate(0, 0, -1).Format(time.DateOnly),
+		NewLeads: ov.Summary.NewLeads.Current, NewDeals: ov.Summary.NewDeals.Current,
+		Won: ov.Summary.Won.Current, WonValue: ov.Summary.Won.Value, Lost: lost,
+		StaleDeals: ov.Highlight.StaleDeals, StaleValue: ov.Highlight.StaleDealValue,
+		OpenPipelineValue: ov.Summary.OpenPipeline.Value,
+	}
 }
 
 // ownerNames resolves every card owner in the payload to "First Last".
