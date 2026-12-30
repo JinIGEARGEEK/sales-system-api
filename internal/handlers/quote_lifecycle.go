@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -120,6 +121,7 @@ func (h *QuoteHandler) saveQuote(c *fiber.Ctx, quote *models.Quote, oldStatus mo
 	if err != nil {
 		return respondLifecycleErr(c, err, "Quote not found", "Failed to update quote")
 	}
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, quote.DealID)
 	return utils.OK(c, withEffectiveStatus(*quote))
 }
 

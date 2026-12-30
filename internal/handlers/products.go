@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -433,5 +434,6 @@ func (h *ProductHandler) UpdateCustomerProduct(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update customer product")
 	}
+	alerts.ResolveFor(h.DB, models.RelatedTypeCompany, record.CompanyID)
 	return utils.OK(c, record)
 }

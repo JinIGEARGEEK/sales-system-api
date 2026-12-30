@@ -9,11 +9,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/config"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -26,7 +28,8 @@ const workflowRuleInterval = 15 * time.Minute
 // periodically evaluates every active NotificationRule and, for any entity
 // that newly matches, creates an in-app Task for its owner (rule.CreateTask)
 // and emails the resolved recipients. The Task is the alert that always
-// arrives: this company runs without SMTP, where utils.SendMail no-ops.
+// arrives: this company runs without SMTP, where utils.SendMail no-ops. Each
+// pass ends by closing the alert Tasks whose reason is gone (alerts.Sweep).
 // Stops when ctx is cancelled (see runEvery).
 func StartWorkflowRuleReminders(ctx context.Context, db *gorm.DB, cfg *config.Config) {
 	runEvery(ctx, "workflow rules", workflowRuleInterval, func() { checkWorkflowRules(db, cfg) })
@@ -58,8 +61,16 @@ func checkWorkflowRules(db *gorm.DB, cfg *config.Config) {
 			checkCustomerProductRenewalRule(db, cfg, rule, now)
 		case models.NotificationEntityContractExpiry:
 			checkContractExpiryRule(db, cfg, rule, now)
+		case models.NotificationEntityLead:
+			checkLeadUncontactedRule(db, cfg, rule, now)
+		case models.NotificationEntityDealCloseDate:
+			checkDealCloseDateRule(db, cfg, rule, now)
 		}
 	}
+	// Last, so a "due soon" Task goes in the same pass its "overdue" one
+	// arrives. Also runs with no active rule: a deactivated rule's Tasks are
+	// still on people's lists.
+	alerts.Sweep(db, time.Now())
 }
 
 // alreadyNotified: the (rule_id, entity_id, context)
@@ -184,9 +195,10 @@ func fireRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, f r
 	}
 
 	fired := false
+	entry := models.NotificationLog{RuleID: rule.ID, EntityID: f.EntityID, Context: f.Context, NotifiedAt: now, EntityType: rule.EntityType}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		res := tx.Clauses(clause.OnConflict{DoNothing: true}).
-			Create(&models.NotificationLog{RuleID: rule.ID, EntityID: f.EntityID, Context: f.Context, NotifiedAt: now})
+			Create(&entry)
 		if res.Error != nil {
 			return res.Error
 		}
@@ -206,6 +218,9 @@ func fireRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, f r
 			Priority:   f.TaskPriority,
 			AssignedTo: assignee,
 			NotifiedAt: &now,
+			// How internal/alerts finds the reason again, to close the Task
+			// once it is gone.
+			NotificationLogID: &entry.ID,
 		}
 		if task.Priority == "" {
 			task.Priority = models.TaskPriorityMedium
@@ -231,33 +246,41 @@ func fireRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, f r
 	}
 }
 
-// checkDealIdleRule: FR-CRM-100. An open Deal (not yet Won/Lost) whose
-// current stage has held for at least rule.ThresholdDays, measured from its
-// most recent "stage_changed" audit entry (deals.go's UpdateStage: the only
-// writer of that action) or Deal.CreatedAt if it never changed stage.
+// checkDealIdleRule: FR-CRM-100. An open Deal (not yet Won/Lost) on which
+// nothing has happened for at least rule.ThresholdDays: counted from the
+// latest of its creation, its last "stage_changed" audit entry (deals.go,
+// the only writer of that action) and its last Activity, so a Deal the owner
+// is working on isn't called idle for staying in one stage.
 func checkDealIdleRule(db *gorm.DB, cfg *config.Config, rule models.NotificationRule, now time.Time) {
 	var deals []models.Deal
 	if err := db.Where("status = ?", models.DealStatusOpen).Find(&deals).Error; err != nil {
 		log.Printf("notifier: failed to query deals for rule %d: %v", rule.ID, err)
 		return
 	}
-
-	type lastTransition struct {
-		EntityID  uint
-		CreatedAt time.Time
-	}
-	var transitions []lastTransition
-	if err := db.Table("audit_log_entries").
-		Select("entity_id, MAX(created_at) as created_at").
+	lastChangeByDeal, err := latestByID(db.Table("audit_log_entries").
+		Select("entity_id AS id, MAX(created_at) AS at").
 		Where("entity_type = ? AND action = ?", "deal", "stage_changed").
-		Group("entity_id").
-		Scan(&transitions).Error; err != nil {
+		Group("entity_id"))
+	if err != nil {
 		log.Printf("notifier: failed to query stage transitions for rule %d: %v", rule.ID, err)
 		return
 	}
-	lastChangeByDeal := make(map[uint]time.Time, len(transitions))
-	for _, t := range transitions {
-		lastChangeByDeal[t.EntityID] = t.CreatedAt
+	lastActivityByDeal, err := latestByID(db.Table("activities").
+		Select("related_id AS id, MAX(created_at) AS at").
+		Where("related_type = ?", models.RelatedTypeDeal).
+		Group("related_id"))
+	if err != nil {
+		log.Printf("notifier: failed to query deal activities for rule %d: %v", rule.ID, err)
+		return
+	}
+	var logs []models.NotificationLog
+	if err := db.Where("rule_id = ?", rule.ID).Find(&logs).Error; err != nil {
+		log.Printf("notifier: failed to query earlier firings of rule %d: %v", rule.ID, err)
+		return
+	}
+	firedByDeal := map[uint][]models.NotificationLog{}
+	for _, l := range logs {
+		firedByDeal[l.EntityID] = append(firedByDeal[l.EntityID], l)
 	}
 
 	threshold := time.Duration(rule.ThresholdDays) * 24 * time.Hour
@@ -266,12 +289,15 @@ func checkDealIdleRule(db *gorm.DB, cfg *config.Config, rule models.Notification
 		if t, ok := lastChangeByDeal[deal.ID]; ok {
 			since = t
 		}
+		lastActivity := lastActivityByDeal[deal.ID]
+		if lastActivity.After(since) {
+			since = lastActivity
+		}
 		if now.Sub(since) < threshold {
 			continue
 		}
-
-		context := string(deal.Stage)
-		if alreadyNotified(db, rule.ID, deal.ID, context) {
+		context, fire := dealIdleContext(string(deal.Stage), firedByDeal[deal.ID], lastActivity)
+		if !fire {
 			continue
 		}
 
@@ -279,13 +305,64 @@ func checkDealIdleRule(db *gorm.DB, cfg *config.Config, rule models.Notification
 			EntityID: deal.ID, Context: context, OwnerID: deal.AssignedTo,
 			Subject: fmt.Sprintf("Deal idle: %s", deal.Title),
 			Body: fmt.Sprintf(
-				"Reminder: the following deal has been in stage \"%s\" for %d+ days.\n\nDeal: %s\nStage: %s\n",
-				deal.Stage, rule.ThresholdDays, deal.Title, deal.Stage,
+				"Reminder: nothing has happened on the following deal for %d+ days.\n\nDeal: %s\nStage: %s\n",
+				rule.ThresholdDays, deal.Title, deal.Stage,
 			),
 			TaskTitle:   fmt.Sprintf("Deal idle %d days: %s", calendar.LocalDaysBetween(since, now), deal.Title),
 			RelatedType: models.RelatedTypeDeal, RelatedID: deal.ID,
 		}, now)
 	}
+}
+
+// latestByID runs a grouped "id, at" query into a map.
+func latestByID(query *gorm.DB) (map[uint]time.Time, error) {
+	var rows []struct {
+		ID uint
+		At time.Time
+	}
+	if err := query.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[uint]time.Time, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.At
+	}
+	return out, nil
+}
+
+// dealIdleContext is the NotificationLog context for a Deal idle in stage,
+// and whether to fire at all. The first alert in a stage is logged as the
+// stage name alone (as every firing was before activities counted). It fires
+// again there only after an Activity later than that alert, as
+// "<stage>|<activity time>": the same key whichever API instance builds it.
+func dealIdleContext(stage string, fired []models.NotificationLog, lastActivity time.Time) (context string, fire bool) {
+	firedHere := false
+	for _, l := range fired {
+		if dealIdleStage(l.Context) != stage {
+			continue
+		}
+		if !lastActivity.After(l.NotifiedAt) {
+			return "", false
+		}
+		firedHere = true
+	}
+	if !firedHere {
+		return stage, true
+	}
+	return stage + "|" + lastActivity.UTC().Format(time.RFC3339), true
+}
+
+// dealIdleStage reads the stage name back out of a dealIdleContext. Only a
+// real time is cut off: an Admin may have put a "|" in a stage name.
+func dealIdleStage(context string) string {
+	i := strings.LastIndex(context, "|")
+	if i < 0 {
+		return context
+	}
+	if _, err := time.Parse(time.RFC3339, context[i+1:]); err != nil {
+		return context
+	}
+	return context[:i]
 }
 
 // checkQuoteExpiringRule: FR-CRM-101, same definition as the Quotes
@@ -308,8 +385,8 @@ func checkQuoteExpiringRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 		}
 
 		var deal models.Deal
-		if err := db.First(&deal, quote.DealID).Error; err != nil {
-			continue
+		if err := db.First(&deal, quote.DealID).Error; err != nil || deal.Status != models.DealStatusOpen {
+			continue // nobody is waiting on a quote once its Deal is closed
 		}
 		quoteLabel := "Quote"
 		if quote.Number != nil {
@@ -349,7 +426,7 @@ func checkContractStuckRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 		}
 
 		var deal models.Deal
-		if err := db.First(&deal, contract.DealID).Error; err != nil {
+		if err := db.First(&deal, contract.DealID).Error; err != nil || deal.Status == models.DealStatusLost {
 			continue
 		}
 		fireRule(db, cfg, rule, ruleFiring{
@@ -369,8 +446,8 @@ func checkContractStuckRule(db *gorm.DB, cfg *config.Config, rule models.Notific
 // state, so the "due soon" reminder doesn't use up the dedupe key and
 // swallow the later, higher-priority "overdue" one.
 const (
-	installmentContextDueSoon = "due_soon"
-	installmentContextOverdue = "overdue"
+	installmentContextDueSoon = alerts.InstallmentDueSoon
+	installmentContextOverdue = alerts.InstallmentOverdue
 )
 
 // installmentAlertContext is the NotificationLog context for an unpaid
@@ -452,6 +529,9 @@ func checkPaymentInstallmentDueRule(db *gorm.DB, cfg *config.Config, rule models
 					break
 				}
 				deal = &d
+			}
+			if deal.Status == models.DealStatusLost {
+				break // that money isn't coming
 			}
 			title := fmt.Sprintf("Payment due %s: %s (installment %d)", s.Installment.DueDate.Format("2006-01-02"), deal.Title, i+1)
 			priority := models.TaskPriorityMedium

@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -263,6 +264,7 @@ func (h *PaymentInstallmentHandler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to update payment installment")
 	}
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, installment.DealID)
 	return utils.OK(c, installment)
 }
 
@@ -309,5 +311,6 @@ func (h *PaymentInstallmentHandler) Delete(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.Internal(c, "Failed to delete payment installment")
 	}
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, installment.DealID)
 	return utils.NoContent(c)
 }

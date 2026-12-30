@@ -571,6 +571,7 @@ func (h *DealHandler) Update(c *fiber.Ctx) error {
 	}
 	detail := withValueQuoteNumber(h.DB, deal)
 	emitDealUpdated(h.DB, prevStage, prevStatus, deal, detail)
+	resolveDealAlerts(h.DB, deal, stageChanged)
 	return utils.OK(c, detail)
 }
 
@@ -916,6 +917,7 @@ func (h *DealHandler) UpdateStage(c *fiber.Ctx) error {
 	}
 	detail := withValueQuoteNumber(h.DB, deal)
 	emitDealUpdated(h.DB, prevStage, prevStatus, deal, detail)
+	resolveDealAlerts(h.DB, deal, oldStage != deal.Stage)
 	return utils.OK(c, detail)
 }
 

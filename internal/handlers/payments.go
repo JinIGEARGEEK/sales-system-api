@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -297,6 +298,7 @@ func (h *PaymentHandler) Create(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to create payment")
 	}
 	webhooks.Emit(h.DB, models.EventPaymentCreated, payment)
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, payment.DealID)
 	return utils.Created(c, payment)
 }
 
@@ -365,6 +367,7 @@ func (h *PaymentHandler) Update(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to update payment")
 	}
 	webhooks.Emit(h.DB, models.EventPaymentUpdated, payment)
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, payment.DealID)
 	return utils.OK(c, payment)
 }
 

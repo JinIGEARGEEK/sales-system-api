@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
@@ -640,6 +641,10 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 		h.rescoreCompanies(lead.ID, oldCompanyID, lead.CompanyID)
 	}
 	webhooks.Emit(h.DB, models.EventLeadUpdated, lead)
+	alerts.ResolveFor(h.DB, models.RelatedTypeLead, lead.ID)
+	if oldStatus != lead.Status {
+		alerts.ResolveFor(h.DB, models.RelatedTypeCompany, idsOf(lead.CompanyID, oldCompanyID)...)
+	}
 	return utils.OK(c, lead)
 }
 
@@ -720,43 +725,69 @@ func (h *LeadHandler) UpdateStatus(c *fiber.Ctx) error {
 		disqualifiedReason = &reason
 	}
 
-	oldStatus := lead.Status
-	lead.Status = form.Status
-	lead.DisqualifiedReason = disqualifiedReason
-	lead.Position = leadLanes.placeOnMove(h.DB, form.Position, oldStatus != lead.Status, lead.Status, lead.Position)
-	if oldStatus != lead.Status {
-		lead.MarkStageEntered(string(oldStatus))
-	}
-	// Status is an Intent signal: rescore before saving.
-	if err := h.score(&lead); err != nil {
-		return utils.Internal(c, "Failed to score lead")
-	}
-
-	rebalanced := false
-	err = h.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&lead).Error; err != nil {
-			return err
-		}
-		var err error
-		if rebalanced, err = leadLanes.rebalanceIfCrowded(tx, lead.Status, lead.ID, &lead.Position); err != nil {
-			return err
-		}
-		if review != nil {
-			parent := &outcomeParent{EntityType: models.OutcomeEntityLead, ID: lead.ID, Lead: &lead}
-			if err := createOutcomeReview(tx, parent, review, middleware.CurrentUserID(c)); err != nil {
-				return err
-			}
-		}
-		return utils.LogStatusChangeActivity(tx, "Lead", oldStatus, lead.Status, lead.CompanyID, lead.CompanyID, middleware.CurrentUserID(c))
-	})
+	rebalanced, err := h.moveToStatus(&lead, leadMove{
+		Status: form.Status, Position: form.Position, DisqualifiedReason: disqualifiedReason, Review: review,
+	}, middleware.CurrentUserID(c))
 	if err != nil {
 		return utils.Internal(c, "Failed to update lead status")
 	}
 	if rebalanced {
 		c.Set(LaneRebalancedHeader, "true")
 	}
-	webhooks.Emit(h.DB, models.EventLeadUpdated, lead)
 	return utils.OK(c, lead)
+}
+
+// leadMove is one validated status move.
+type leadMove struct {
+	Status             models.LeadStatus
+	Position           *float64 // nil appends to the new lane's end
+	DisqualifiedReason *string
+	Review             *models.OutcomeReview
+}
+
+// moveToStatus saves a status move with everything that goes with it: card
+// position, stage_entered_at, score, the outcome review, the Company's
+// activity, the lead.updated webhook and the alert Tasks it settles. Shared
+// by UpdateStatus and the move a logged first contact makes
+// (lead_first_contact.go). The caller has checked access and the status.
+func (h *LeadHandler) moveToStatus(lead *models.Lead, move leadMove, actorID uint) (rebalanced bool, err error) {
+	oldStatus := lead.Status
+	lead.Status = move.Status
+	lead.DisqualifiedReason = move.DisqualifiedReason
+	lead.Position = leadLanes.placeOnMove(h.DB, move.Position, oldStatus != lead.Status, lead.Status, lead.Position)
+	if oldStatus != lead.Status {
+		lead.MarkStageEntered(string(oldStatus))
+	}
+	// Status is an Intent signal: rescore before saving.
+	if err := h.score(lead); err != nil {
+		return false, err
+	}
+
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(lead).Error; err != nil {
+			return err
+		}
+		var err error
+		if rebalanced, err = leadLanes.rebalanceIfCrowded(tx, lead.Status, lead.ID, &lead.Position); err != nil {
+			return err
+		}
+		if move.Review != nil {
+			parent := &outcomeParent{EntityType: models.OutcomeEntityLead, ID: lead.ID, Lead: lead}
+			if err := createOutcomeReview(tx, parent, move.Review, actorID); err != nil {
+				return err
+			}
+		}
+		return utils.LogStatusChangeActivity(tx, "Lead", oldStatus, lead.Status, lead.CompanyID, lead.CompanyID, actorID)
+	})
+	if err != nil {
+		return false, err
+	}
+	webhooks.Emit(h.DB, models.EventLeadUpdated, *lead)
+	alerts.ResolveFor(h.DB, models.RelatedTypeLead, lead.ID)
+	if oldStatus != lead.Status {
+		alerts.ResolveFor(h.DB, models.RelatedTypeCompany, idsOf(lead.CompanyID)...)
+	}
+	return rebalanced, nil
 }
 
 // Delete godoc
@@ -1043,5 +1074,7 @@ func (h *LeadHandler) Convert(c *fiber.Ctx) error {
 
 	webhooks.Emit(h.DB, models.EventLeadConverted, fiber.Map{"lead_id": lead.ID, "deal": deal, "company": company, "contact": contact})
 	emitDealCreated(h.DB, deal)
+	alerts.ResolveFor(h.DB, models.RelatedTypeLead, lead.ID)
+	alerts.ResolveFor(h.DB, models.RelatedTypeCompany, company.ID)
 	return utils.OK(c, fiber.Map{"deal": deal, "company": company, "contact": contact})
 }
