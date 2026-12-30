@@ -88,7 +88,8 @@ type AdSpend struct {
 func (AdSpend) TableName() string { return "ad_spends" }
 
 // AdAttribution is embedded in Prospect, Lead and Deal: which ad campaign
-// the record came from, and the UTM tags / click id it arrived with. Copied
+// the record came from, the UTM tags / click id it arrived with, and the
+// content card behind it when it came from a post. Copied
 // on conversion (Prospect → Lead → Deal).
 type AdAttribution struct {
 	AdCampaignID *uint  `gorm:"index" json:"ad_campaign_id"`
@@ -99,4 +100,7 @@ type AdAttribution struct {
 	UTMTerm      string `gorm:"type:varchar(255);not null;default:''" json:"utm_term"`
 	// ClickID is the ad click's gclid / fbclid / ...
 	ClickID string `gorm:"type:varchar(255);not null;default:''" json:"click_id"`
+	// ContentCardID: the marketing content card (organic post) that brought
+	// them in, from its tracked link or picked by hand.
+	ContentCardID *uint `gorm:"index" json:"content_card_id"`
 }

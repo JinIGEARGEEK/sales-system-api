@@ -101,6 +101,20 @@ func auditOwnerOnCreate(db *gorm.DB, entityType string, entityID uint, owner *ui
 	}
 }
 
+// notifyLeadAssigned rings the bell of the Lead's owner when someone else
+// gave it to them (before = the previous owner, nil on a create). A bulk
+// reassign doesn't: one alert per row would bury the bell.
+func notifyLeadAssigned(tx *gorm.DB, lead models.Lead, before *uint, actorID uint) error {
+	if lead.AssignedTo == nil || *lead.AssignedTo == actorID || sameAssignee(before, lead.AssignedTo) {
+		return nil
+	}
+	leadID := lead.ID
+	return tx.Create(&models.Notification{
+		UserID: *lead.AssignedTo, Kind: models.NotificationKindLeadAssigned,
+		LeadID: &leadID, ActorID: &actorID, Title: lead.Name,
+	}).Error
+}
+
 // sameAssignee reports whether two nullable assigned_to values are equal.
 func sameAssignee(a, b *uint) bool {
 	return utils.UintPtrEqual(a, b)

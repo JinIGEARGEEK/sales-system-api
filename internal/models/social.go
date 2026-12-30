@@ -23,6 +23,9 @@ type SocialPost struct {
 	Comments int64         `gorm:"not null;default:0" json:"comments"`
 	Saves    int64         `gorm:"not null;default:0" json:"saves"`
 	Shares   int64         `gorm:"not null;default:0" json:"shares"`
+	// ContentPostID: the content board's post these results belong to; nil
+	// for a post made outside the board.
+	ContentPostID *uint `gorm:"uniqueIndex" json:"content_post_id"`
 	// MatchKey makes re-importing an export idempotent: the URL, or the day
 	// and title without one, prefixed with the channel.
 	MatchKey  string    `gorm:"type:varchar(540);not null;uniqueIndex" json:"-"`

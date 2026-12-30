@@ -126,6 +126,14 @@ func IsValidContentIdeaStatus(s ContentIdeaStatus) bool {
 	return slices.Contains(ValidContentIdeaStatuses, s)
 }
 
+// ContentLinkCampaignPrefix + a card's ID is the utm_campaign of its tracked
+// links (utm_source is the channel, utm_medium ContentLinkMedium): a record
+// arriving with it is linked to the card (AdAttribution.ContentCardID).
+const (
+	ContentLinkCampaignPrefix = "post-"
+	ContentLinkMedium         = "social"
+)
+
 // Content card limits, mirrored in the rules contract.
 const (
 	ContentMaxTitle     = 200
@@ -169,10 +177,19 @@ type ContentCard struct {
 	DueDate        *DateOnly  `gorm:"type:date" json:"due_date"`
 	StageEnteredAt time.Time  `gorm:"not null;default:now()" json:"stage_entered_at"`
 	ApprovedAt     *time.Time `json:"approved_at"`
+	// RequestedBy: who sent the idea in from Sales (POST
+	// /marketing/idea-requests); they are told when the post goes live. Nil
+	// for a card Marketing added itself.
+	RequestedBy *uint `gorm:"index" json:"requested_by"`
+	// RelatedType/RelatedID: the Lead, Deal, ... the idea came up on ("" /
+	// nil = none).
+	RelatedType ActivityRelatedType `gorm:"type:varchar(16);not null;default:''" json:"related_type"`
+	RelatedID   *uint               `json:"related_id"`
 
 	// Filled by the handlers, never null.
 	AssigneeIDs []uint        `gorm:"-" json:"assignee_ids"`
 	Posts       []ContentPost `gorm:"-" json:"posts"`
+	RelatedName string        `gorm:"-" json:"related_name"`
 }
 
 func (ContentCard) TableName() string { return "content_cards" }
@@ -239,6 +256,25 @@ type ContentPost struct {
 	PostedAt      *time.Time        `json:"posted_at"`
 	CreatedAt     time.Time         `json:"created_at"`
 	UpdatedAt     time.Time         `json:"updated_at"`
+
+	// Filled by the handlers. Results is the SocialPost recorded for this
+	// post (nil = none yet); ResultsDue: posted a week ago and still none
+	// (marketing.ResultsDueWindow).
+	Results    *ContentPostResults `gorm:"-" json:"results"`
+	ResultsDue bool                `gorm:"-" json:"results_due"`
+}
+
+// ContentPostResults is a posted ContentPost's numbers, kept on its
+// SocialPost.
+type ContentPostResults struct {
+	SocialPostID uint      `json:"social_post_id"`
+	Views        int64     `json:"views"`
+	Reach        int64     `json:"reach"`
+	Likes        int64     `json:"likes"`
+	Comments     int64     `json:"comments"`
+	Saves        int64     `json:"saves"`
+	Shares       int64     `json:"shares"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 func (ContentPost) TableName() string { return "content_posts" }
@@ -296,8 +332,11 @@ type MarketingSettings struct {
 	GraphicsMakerID *uint                   `json:"graphics_maker_id"`
 	StageDays       ContentStageDays        `gorm:"type:jsonb;serializer:json;not null" json:"stage_days"`
 	Channels        []ContentChannelSetting `gorm:"type:jsonb;serializer:json;not null" json:"channels"`
-	UpdatedBy       *uint                   `json:"updated_by"`
-	UpdatedAt       time.Time               `json:"updated_at"`
+	// WebsiteURL is the page tracked links open unless another is typed in;
+	// "" = not set.
+	WebsiteURL string    `gorm:"type:varchar(500);not null;default:''" json:"website_url"`
+	UpdatedBy  *uint     `json:"updated_by"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 func (MarketingSettings) TableName() string { return "marketing_settings" }

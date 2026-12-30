@@ -197,6 +197,13 @@ func (h *SocialHandler) savePost(c *fiber.Ctx, post *models.SocialPost, create b
 		actorID := middleware.CurrentUserID(c)
 		post.CreatedBy = &actorID
 	}
+	if post.ContentPostID == nil && post.URL != "" {
+		board, err := unrecordedPostsByURL(h.DB, post.Channel)
+		if err != nil {
+			return utils.Internal(c, "Failed to save the post")
+		}
+		post.ContentPostID = board[postURLKey(post.URL)]
+	}
 	if err := h.DB.Save(post).Error; err != nil {
 		return utils.Internal(c, "Failed to save the post")
 	}
@@ -298,7 +305,7 @@ func importCounts(row map[string]json.RawMessage, dst map[string]*int64) (ok boo
 
 // ImportPosts godoc
 // @Summary Import a platform's post export (Admin/Sales Manager/Marketing)
-// @Description Body {channel, rows: [{title, date, format, url, views, reach, likes, comments, saves, shares}]}, 1 to 5000 rows. title keeps its first line (max 300 characters); date is YYYY-MM-DD or an ISO datetime; an unknown format is left empty; counts are numbers or numeric strings, an empty cell keeps the stored number. A post already recorded (same URL, or same day and title without one) is updated, so importing the same export again changes nothing. All in one transaction. Returns created, updated and skipped [{row (1-based), reason: missing_title | invalid_date | invalid_number}].
+// @Description Body {channel, rows: [{title, date, format, url, views, reach, likes, comments, saves, shares}]}, 1 to 5000 rows. title keeps its first line (max 300 characters); date is YYYY-MM-DD or an ISO datetime; an unknown format is left empty; counts are numbers or numeric strings, an empty cell keeps the stored number. A post already recorded (same URL, or same day and title without one) is updated, so importing the same export again changes nothing. A post whose URL is on a content card's posted post becomes that post's results. All in one transaction. Returns created, updated and skipped [{row (1-based), reason: missing_title | invalid_date | invalid_number}].
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -320,8 +327,17 @@ func (h *SocialHandler) ImportPosts(c *fiber.Ctx) error {
 			return err
 		}
 		byKey := make(map[string]*models.SocialPost, len(stored))
+		// byURL catches the same address written another way (?igsh=..., www).
+		byURL := map[string]*models.SocialPost{}
 		for i := range stored {
 			byKey[stored[i].MatchKey] = &stored[i]
+			if key := postURLKey(stored[i].URL); key != "" {
+				byURL[key] = &stored[i]
+			}
+		}
+		board, err := unrecordedPostsByURL(tx, form.Channel)
+		if err != nil {
+			return err
 		}
 		for i, row := range form.Rows {
 			skip := func(reason string) {
@@ -342,11 +358,23 @@ func (h *SocialHandler) ImportPosts(c *fiber.Ctx) error {
 				post.URL = v
 			}
 			post.MatchKey = socialPostKey(&post)
+			urlKey := postURLKey(post.URL)
 			known, exists := byKey[post.MatchKey]
+			if !exists && urlKey != "" {
+				known, exists = byURL[urlKey]
+			}
 			if exists {
 				title := post.Title
 				post = *known
 				post.Title, post.PostedOn = title, day
+				if post.URL == "" {
+					// Its key is the day and title: keep it in step with them.
+					post.MatchKey = socialPostKey(&post)
+				}
+			}
+			if post.ContentPostID == nil && urlKey != "" && board[urlKey] != nil {
+				post.ContentPostID = board[urlKey]
+				delete(board, urlKey)
 			}
 			if f := models.ContentFormat(strings.ToLower(rawString(row["format"]))); models.IsValidContentFormat(f) {
 				post.Format = f
@@ -368,6 +396,9 @@ func (h *SocialHandler) ImportPosts(c *fiber.Ctx) error {
 			}
 			saved := post
 			byKey[post.MatchKey] = &saved
+			if urlKey != "" {
+				byURL[urlKey] = &saved
+			}
 		}
 		return utils.WriteAuditLog(tx, "social_posts", 0, "imported", nil,
 			models.JSONMap{"channel": form.Channel, "created": result.Created, "updated": result.Updated}, actorID)

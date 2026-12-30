@@ -56,14 +56,15 @@ func (h *NotificationHandler) liveNotifications(c *fiber.Ctx) *gorm.DB {
 		Where("(notifications.task_id IS NULL OR EXISTS (SELECT 1 FROM tasks t WHERE t.id = notifications.task_id))").
 		Where("(notifications.activity_id IS NULL OR EXISTS (SELECT 1 FROM activities a WHERE a.id = notifications.activity_id))").
 		Where("(notifications.team_card_id IS NULL OR EXISTS (SELECT 1 FROM team_board_cards b WHERE b.id = notifications.team_card_id AND b.deleted_at IS NULL))").
-		Where("(notifications.content_card_id IS NULL OR EXISTS (SELECT 1 FROM content_cards cc WHERE cc.id = notifications.content_card_id AND cc.deleted_at IS NULL))")
+		Where("(notifications.content_card_id IS NULL OR EXISTS (SELECT 1 FROM content_cards cc WHERE cc.id = notifications.content_card_id AND cc.deleted_at IS NULL))").
+		Where("(notifications.lead_id IS NULL OR EXISTS (SELECT 1 FROM leads l WHERE l.id = notifications.lead_id AND l.deleted_at IS NULL))")
 }
 
 // List: GET /notifications. The caller's notifications, newest first,
 // paginated (§1.4). `unread=true` narrows to unread ones.
 //
 // @Summary List my in-app notifications
-// @Description The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.
+// @Description The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, lead_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.
 // @Tags notifications
 // @Security BearerAuth
 // @Produce json
@@ -234,6 +235,9 @@ func (h *NotificationHandler) resolveRows(notifications []models.Notification) [
 		if n.ContentCardID != nil {
 			row.RelatedType, row.RelatedID = relatedTypeContentCard, *n.ContentCardID
 			row.RelatedName = contentTitles[*n.ContentCardID]
+		}
+		if n.LeadID != nil {
+			row.RelatedType, row.RelatedID = models.RelatedTypeLead, *n.LeadID
 		}
 		if row.RelatedID != 0 && n.TeamCardID == nil && n.ContentCardID == nil {
 			refs[row.RelatedType] = append(refs[row.RelatedType], row.RelatedID)

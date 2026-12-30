@@ -198,7 +198,10 @@ func (h *ContentHandler) Schedule(c *fiber.Ctx) error {
 
 func reloadContentPosts(tx *gorm.DB, card *models.ContentCard) error {
 	card.Posts = []models.ContentPost{}
-	return tx.Where("card_id = ?", card.ID).Order("post_date, post_time, id").Find(&card.Posts).Error
+	if err := tx.Where("card_id = ?", card.ID).Order("post_date, post_time, id").Find(&card.Posts).Error; err != nil {
+		return err
+	}
+	return fillPostResults(tx, card.Posts)
 }
 
 // CancelSchedule godoc
@@ -247,7 +250,7 @@ func (h *ContentHandler) CancelSchedule(c *fiber.Ctx) error {
 
 // PatchPost godoc
 // @Summary Mark a scheduled post, or edit it (Admin/Sales Manager/Marketing)
-// @Description Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. Returns the card. 409 for a cancelled post.
+// @Description Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. The first post of an idea sent in by Sales alerts its sender (content_request_posted). Returns the card. 409 for a cancelled post.
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -365,6 +368,11 @@ func (h *ContentHandler) PatchPost(c *fiber.Ctx) error {
 		}
 		if action != "" {
 			if err := utils.WriteAuditLog(tx, entityContentCard, card.ID, action, nil, details, actorID); err != nil {
+				return err
+			}
+		}
+		if action == "post_posted" {
+			if err := notifyRequestPosted(tx, card, actorID); err != nil {
 				return err
 			}
 		}

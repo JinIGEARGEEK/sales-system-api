@@ -91,6 +91,8 @@ type insightsWork struct {
 	Overdue          int64 `json:"overdue"`
 	FailedPosts      int64 `json:"failed_posts"`
 	ApprovedThisWeek int64 `json:"approved_this_week"`
+	// ResultsDue: posts out for a week with no numbers yet.
+	ResultsDue int64 `json:"results_due"`
 }
 
 type marketingInsights struct {
@@ -423,5 +425,9 @@ func contentWork(db *gorm.DB, today time.Time) (insightsWork, error) {
 	err = db.Model(&models.ContentPost{}).
 		Joins("JOIN content_cards c ON c.id = content_posts.card_id AND c.deleted_at IS NULL").
 		Where("content_posts.status = ?", models.ContentPostFailed).Count(&w.FailedPosts).Error
+	if err != nil {
+		return w, err
+	}
+	err = resultsDuePosts(db, time.Now()).Count(&w.ResultsDue).Error
 	return w, err
 }

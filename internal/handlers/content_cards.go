@@ -84,6 +84,9 @@ func fillContentCards(db *gorm.DB, cards []models.ContentCard) error {
 	if err := db.Where("card_id IN ?", ids).Order("post_date, post_time, id").Find(&posts).Error; err != nil {
 		return err
 	}
+	if err := fillPostResults(db, posts); err != nil {
+		return err
+	}
 	users, slots := map[uint][]uint{}, map[uint][]models.ContentPost{}
 	for _, a := range assignees {
 		users[a.CardID] = append(users[a.CardID], a.UserID)
@@ -100,7 +103,27 @@ func fillContentCards(db *gorm.DB, cards []models.ContentCard) error {
 			cards[i].Posts = []models.ContentPost{}
 		}
 	}
+	fillContentRelated(db, cards)
 	return nil
+}
+
+// fillContentRelated names the record each sent-in idea came up on.
+func fillContentRelated(db *gorm.DB, cards []models.ContentCard) {
+	refs := map[models.ActivityRelatedType][]uint{}
+	for _, card := range cards {
+		if card.RelatedID != nil {
+			refs[card.RelatedType] = append(refs[card.RelatedType], *card.RelatedID)
+		}
+	}
+	if len(refs) == 0 {
+		return
+	}
+	names := relatedRecordNames(db, refs)
+	for i := range cards {
+		if cards[i].RelatedID != nil {
+			cards[i].RelatedName = names[relatedRef{cards[i].RelatedType, *cards[i].RelatedID}]
+		}
+	}
 }
 
 // loadContentCard reads the :id card with its assignees and posts, writing
@@ -119,7 +142,7 @@ func (h *ContentHandler) loadContentCard(c *fiber.Ctx) (card models.ContentCard,
 
 // List godoc
 // @Summary List content cards (Admin/Sales Manager/Marketing/Operation)
-// @Description Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.
+// @Description Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), results_due=true (cards with a post that has been out for 7 to 60 days and has no results yet), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json
@@ -127,6 +150,7 @@ func (h *ContentHandler) loadContentCard(c *fiber.Ctx) (card models.ContentCard,
 // @Param assigned_to query int false "User id"
 // @Param q query string false "Search"
 // @Param posted_within_days query int false "Hide cards posted more than N days ago"
+// @Param results_due query bool false "Only cards whose results are due"
 // @Param post_from query string false "YYYY-MM-DD"
 // @Param post_to query string false "YYYY-MM-DD"
 // @Param page query int false "Page (default 1)"
@@ -167,6 +191,9 @@ func (h *ContentHandler) List(c *fiber.Ctx) error {
 			return utils.ValidationError(c, "posted_within_days must be an integer of at least 1", map[string][]string{"posted_within_days": {"invalid"}})
 		}
 		query = query.Where("NOT (stage = ? AND stage_entered_at < ?)", models.ContentStagePosted, time.Now().AddDate(0, 0, -n))
+	}
+	if c.QueryBool("results_due") {
+		query = query.Where("content_cards.id IN (?)", resultsDuePosts(h.DB, time.Now()).Select("content_posts.card_id"))
 	}
 	from, to, ok := queryDates(c, "post_from", "post_to")
 	if !ok {
@@ -590,7 +617,7 @@ func (h *ContentHandler) Create(c *fiber.Ctx) error {
 
 // Patch godoc
 // @Summary Edit a content card or move it to another stage
-// @Description Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).
+// @Description Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids; an idea with nobody on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -656,6 +683,10 @@ func (h *ContentHandler) Patch(c *fiber.Ctx) error {
 			if card.AssigneeIDs, err = h.handOff(&card, settings); err != nil {
 				return utils.Internal(c, "Failed to hand the content over")
 			}
+		}
+		if stage == models.ContentStageScript && marketer && len(card.AssigneeIDs) == 0 && !keys.has("assignee_ids") {
+			// An idea from Sales has nobody on it: whoever approves it takes it.
+			card.AssigneeIDs = []uint{actorID}
 		}
 	}
 
@@ -737,7 +768,7 @@ func contentHistoryDetails(e models.AuditLogEntry) map[string]interface{} {
 		return map[string]interface{}{"added": auditUserIDs(e.After["added"]), "removed": auditUserIDs(e.After["removed"])}
 	case "updated":
 		return map[string]interface{}{"fields": e.After["changed"]}
-	case "scheduled", "post_posted", "post_failed", "post_rescheduled":
+	case "scheduled", "results_saved", "post_posted", "post_failed", "post_rescheduled":
 		return e.After
 	}
 	return nil
@@ -745,7 +776,7 @@ func contentHistoryDetails(e models.AuditLogEntry) map[string]interface{} {
 
 // History godoc
 // @Summary A content card's history (Admin/Sales Manager/Marketing/Operation)
-// @Description Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed and post_rescheduled ({channel, ...}).
+// @Description Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled and results_saved ({channel, ...}).
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json

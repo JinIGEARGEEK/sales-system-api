@@ -63,6 +63,7 @@ type Marketing struct {
 	TrendDecisions []models.TrendDecision                        `json:"trend_decisions"`
 	Limits         MarketingLimits                               `json:"limits"`
 	Results        MarketingResults                              `json:"results"`
+	Links          MarketingLinks                                `json:"links"`
 	// Defaults until someone saves PUT /marketing/settings.
 	DefaultStageDays models.ContentStageDays        `json:"default_stage_days"`
 	DefaultChannels  []models.ContentChannelSetting `json:"default_channels"`
@@ -90,6 +91,17 @@ type MarketingResults struct {
 	WinningMultiple float64 `json:"winning_multiple"`
 	SilentDays      int     `json:"silent_days"`
 	WeeklyPostGoal  int     `json:"weekly_post_goal"`
+	// A posted card asks for its numbers from ResultsDueDays after it went
+	// out until ResultsDueUntilDays.
+	ResultsDueDays      int `json:"results_due_days"`
+	ResultsDueUntilDays int `json:"results_due_until_days"`
+}
+
+// MarketingLinks is how a content card's tracked link is tagged:
+// utm_campaign = CampaignPrefix + card id, utm_medium = Medium.
+type MarketingLinks struct {
+	CampaignPrefix string `json:"campaign_prefix"`
+	Medium         string `json:"medium"`
 }
 
 // TeamBoard is the Team Board's fixed vocabulary (models/team_board.go).
@@ -299,7 +311,9 @@ func marketingRules() Marketing {
 		Results: MarketingResults{
 			PeriodDays: marketing.PeriodDays, PostWindowDays: marketing.PostWindowDays,
 			WinningMultiple: marketing.WinningMultiple, SilentDays: marketing.SilentDays, WeeklyPostGoal: marketing.WeeklyPostGoal,
+			ResultsDueDays: marketing.ResultsDueDays, ResultsDueUntilDays: marketing.ResultsDueUntilDays,
 		},
+		Links:            MarketingLinks{CampaignPrefix: models.ContentLinkCampaignPrefix, Medium: models.ContentLinkMedium},
 		DefaultStageDays: models.DefaultContentStageDays,
 		DefaultChannels:  models.DefaultContentChannels,
 	}

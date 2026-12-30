@@ -8845,6 +8845,49 @@
                 }
             }
         },
+        "/marketing/content-leads": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Content cards that Potential Customers, Leads or Deals of the last days (default 90) came from (content_card_id), most won value first: {card_id, title, format, leads, deals, won_deals, won_value}. Counted like GET /reports/ad-performance: leads are Potential Customers plus Leads that didn't come from one, so nobody counts twice.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Which posts brought in leads (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "How far back, 1 to 3650 (default 90)",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.contentLeadsRow"
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid days",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/marketing/contents": {
             "get": {
                 "security": [
@@ -8852,7 +8895,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.",
+                "description": "Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), results_due=true (cards with a post that has been out for 7 to 60 days and has no results yet), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.",
                 "produces": [
                     "application/json"
                 ],
@@ -8883,6 +8926,12 @@
                         "type": "integer",
                         "description": "Hide cards posted more than N days ago",
                         "name": "posted_within_days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only cards whose results are due",
+                        "name": "results_due",
                         "in": "query"
                     },
                     {
@@ -9057,7 +9106,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).",
+                "description": "Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids; an idea with nobody on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).",
                 "consumes": [
                     "application/json"
                 ],
@@ -9131,7 +9180,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed and post_rescheduled ({channel, ...}).",
+                "description": "Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled and results_saved ({channel, ...}).",
                 "produces": [
                     "application/json"
                 ],
@@ -9291,6 +9340,46 @@
                 }
             }
         },
+        "/marketing/handover": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Leads converted from a Potential Customer in the last days (default 90): won (its Deal is won), turned_down (its Deal is lost, or the Lead was disqualified) or open. {days, handed_over, open, won, turned_down, won_value, unassigned (open with no owner), reasons: [{source: lead | deal, reason (\"\" = none given), count}] most frequent first, recent: the 20 newest}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "What became of the leads Marketing handed over (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "How far back, 1 to 3650 (default 90)",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.handoverSummary"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid days",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/marketing/hooks": {
             "get": {
                 "security": [
@@ -9428,6 +9517,90 @@
                 }
             }
         },
+        "/marketing/idea-requests": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's own, newest first, paginated: {id, title, stage, created_at, links: [{channel, url}]}. links: where it is live.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "The ideas I sent to Marketing (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of ideas",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {title (required, max 200): the customer's question or the idea in one line, note?, related_type? + related_id?: the deal, lead, prospect, company or contact it came up on}. It becomes an idea on the content board (source customer_question, requested_by the caller, nobody assigned). The caller gets content_request_posted when its first post goes live.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Send a content idea to Marketing (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Idea",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.ideaRequestForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.ideaRequest"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/marketing/insights": {
             "get": {
                 "security": [
@@ -9468,6 +9641,48 @@
                 }
             }
         },
+        "/marketing/post-options": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For the \"came from this post\" picker on Potential Customers, Leads and Deals: up to 50 content cards that are out or scheduled, newest first, as {id, title}. q searches the title; include=\u003cid\u003e always returns that card too (a record's current one).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Posts a customer may have come from (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search the title",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "A card id to always return",
+                        "name": "include",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.postOption"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/marketing/posts/{id}": {
             "patch": {
                 "security": [
@@ -9475,7 +9690,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. Returns the card. 409 for a cancelled post.",
+                "description": "Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. The first post of an idea sent in by Sales alerts its sender (content_request_posted). Returns the card. 409 for a cancelled post.",
                 "consumes": [
                     "application/json"
                 ],
@@ -9535,6 +9750,73 @@
                 }
             }
         },
+        "/marketing/posts/{id}/results": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body: views, reach, likes, comments, saves, shares (whole numbers; one left out keeps the stored number, 0 at first; views is required the first time), and optionally post_url. The numbers are kept as the post's social post (GET /marketing/social-posts), so Analytics shows them without a second entry; an imported row with the same address is reused. Returns the card. 409 when the post isn't marked as posted, or its address is already recorded for another card.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Record a posted post's results on its card (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Post ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Results",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contentResultsForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "404": {
+                        "description": "Post not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Not posted yet, or recorded for another card",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/marketing/settings": {
             "get": {
                 "security": [
@@ -9542,7 +9824,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "{video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time}]}; the defaults until someone saves.",
+                "description": "{video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time}], website_url (what tracked links open, \"\" = not set)}; the defaults until someone saves.",
                 "produces": [
                     "application/json"
                 ],
@@ -9565,7 +9847,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM. Cards already on the board keep their due dates. Audited (marketing_settings/updated).",
+                "description": "Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM. website_url: an http(s) address, omitted = kept. Cards already on the board keep their due dates. Audited (marketing_settings/updated).",
                 "consumes": [
                     "application/json"
                 ],
@@ -9596,6 +9878,58 @@
                     },
                     "422": {
                         "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/shared-content": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Everything with a public address, newest first, paginated: posted content cards, and recorded social posts made outside the board. {key, card_id | null, title, text (the caption), format, posted_on, links: [{channel, url}]}. q searches the title, opening lines and caption; card_id narrows to one card (the content_request_posted alert).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Live posts to pass on to a customer (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "One card",
+                        "name": "card_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of content",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -9732,7 +10066,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Body {channel, rows: [{title, date, format, url, views, reach, likes, comments, saves, shares}]}, 1 to 5000 rows. title keeps its first line (max 300 characters); date is YYYY-MM-DD or an ISO datetime; an unknown format is left empty; counts are numbers or numeric strings, an empty cell keeps the stored number. A post already recorded (same URL, or same day and title without one) is updated, so importing the same export again changes nothing. All in one transaction. Returns created, updated and skipped [{row (1-based), reason: missing_title | invalid_date | invalid_number}].",
+                "description": "Body {channel, rows: [{title, date, format, url, views, reach, likes, comments, saves, shares}]}, 1 to 5000 rows. title keeps its first line (max 300 characters); date is YYYY-MM-DD or an ISO datetime; an unknown format is left empty; counts are numbers or numeric strings, an empty cell keeps the stored number. A post already recorded (same URL, or same day and title without one) is updated, so importing the same export again changes nothing. A post whose URL is on a content card's posted post becomes that post's results. All in one transaction. Returns created, updated and skipped [{row (1-based), reason: missing_title | invalid_date | invalid_number}].",
                 "consumes": [
                     "application/json"
                 ],
@@ -10286,7 +10620,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
+                "description": "The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, lead_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
                 "produces": [
                     "application/json"
                 ],
@@ -20387,6 +20721,24 @@
                         "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPost"
                     }
                 },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_name": {
+                    "type": "string"
+                },
+                "related_type": {
+                    "description": "RelatedType/RelatedID: the Lead, Deal, ... the idea came up on (\"\" /\nnil = none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                        }
+                    ]
+                },
+                "requested_by": {
+                    "description": "RequestedBy: who sent the idea in from Sales (POST\n/marketing/idea-requests); they are told when the post goes live. Nil\nfor a card Marketing added itself.",
+                    "type": "integer"
+                },
                 "script": {
                     "type": "string"
                 },
@@ -20489,11 +20841,51 @@
                 "posted_at": {
                     "type": "string"
                 },
+                "results": {
+                    "description": "Filled by the handlers. Results is the SocialPost recorded for this\npost (nil = none yet); ResultsDue: posted a week ago and still none\n(marketing.ResultsDueWindow).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostResults"
+                        }
+                    ]
+                },
+                "results_due": {
+                    "type": "boolean"
+                },
                 "status": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus"
                 },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentPostResults": {
+            "type": "object",
+            "properties": {
+                "comments": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "social_post_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
                 }
             }
         },
@@ -20829,6 +21221,10 @@
                 "contact_id": {
                     "type": "integer"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
+                    "type": "integer"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -21134,6 +21530,10 @@
                 },
                 "contact_id": {
                     "description": "ContactID is the Contact this person became (or already was) at the\nLead's Company: set by ProspectHandler.Convert to the Contact it\nresolved or created, repointed by a Contact merge, and reused by\nLeadHandler.Convert when the request names no contact_id. Server-\nwritten only: never read from a POST/PUT/PATCH body. nil = none known.\nStartup backfill: database.BackfillLeadContactIDs.",
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
                     "type": "integer"
                 },
                 "converted_deal_id": {
@@ -21654,6 +22054,10 @@
                 "video_maker_id": {
                     "description": "VideoMakerID/GraphicsMakerID: who a card goes to when it enters\nproduction with nobody but its creator on it (video for Reel/Video,\ngraphics for Carousel/Photo). Nil = no hand-off.",
                     "type": "integer"
+                },
+                "website_url": {
+                    "description": "WebsiteURL is the page tracked links open unless another is typed in;\n\"\" = not set.",
+                    "type": "string"
                 }
             }
         },
@@ -21739,7 +22143,9 @@
                 "mention",
                 "team_card_assigned",
                 "team_card_mention",
-                "content_card_assigned"
+                "content_card_assigned",
+                "content_request_posted",
+                "lead_assigned"
             ],
             "x-enum-varnames": [
                 "NotificationKindTaskDue",
@@ -21747,7 +22153,9 @@
                 "NotificationKindMention",
                 "NotificationKindTeamCardAssigned",
                 "NotificationKindTeamCardMention",
-                "NotificationKindContentCardAssigned"
+                "NotificationKindContentCardAssigned",
+                "NotificationKindContentRequestPosted",
+                "NotificationKindLeadAssigned"
             ]
         },
         "github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole": {
@@ -22308,6 +22716,10 @@
                 "consent_updated_at": {
                     "type": "string"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
+                    "type": "integer"
+                },
                 "converted_lead_id": {
                     "description": "ConvertedLeadID is set once this Prospect has been converted into a Lead\n(nil = not yet converted). Prevents double-conversion, same guard as\nLead.ConvertedDealID.",
                     "type": "integer"
@@ -22805,6 +23217,10 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
                 },
                 "comments": {
+                    "type": "integer"
+                },
+                "content_post_id": {
+                    "description": "ContentPostID: the content board's post these results belong to; nil\nfor a post made outside the board.",
                     "type": "integer"
                 },
                 "created_at": {
@@ -24041,6 +24457,43 @@
                 }
             }
         },
+        "internal_handlers.contentLeadsRow": {
+            "type": "object",
+            "properties": {
+                "card_id": {
+                    "type": "integer"
+                },
+                "deals": {
+                    "type": "integer"
+                },
+                "format": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat"
+                },
+                "leads": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "won_deals": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.contentLink": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.contentPostForm": {
             "type": "object",
             "properties": {
@@ -24058,6 +24511,32 @@
                 },
                 "status": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus"
+                }
+            }
+        },
+        "internal_handlers.contentResultsForm": {
+            "type": "object",
+            "properties": {
+                "comments": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "post_url": {
+                    "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "views": {
+                    "type": "integer"
                 }
             }
         },
@@ -24293,6 +24772,10 @@
                 "contact_id": {
                     "type": "integer"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
+                    "type": "integer"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -24428,6 +24911,10 @@
                 "click_id": {
                     "type": "string"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
+                    "type": "integer"
+                },
                 "expected_close_date": {
                     "type": "string"
                 },
@@ -24490,6 +24977,10 @@
                     "type": "integer"
                 },
                 "contact_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
                     "type": "integer"
                 },
                 "expected_close_date": {
@@ -24753,6 +25244,101 @@
                 }
             }
         },
+        "internal_handlers.handoverLead": {
+            "type": "object",
+            "properties": {
+                "assigned_to": {
+                    "type": "integer"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "deal_id": {
+                    "type": "integer"
+                },
+                "handed_over_at": {
+                    "type": "string"
+                },
+                "lead_id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "prospect_id": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "stage": {
+                    "description": "Stage: the Deal's stage once there is one, else the Lead's status.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value: the Deal's value; null without a Deal.",
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.handoverReason": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source says which list Reason is from: lead (disqualified_reason) or\ndeal (lost_reason). Reason \"\" = none given.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.handoverSummary": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer"
+                },
+                "handed_over": {
+                    "type": "integer"
+                },
+                "open": {
+                    "type": "integer"
+                },
+                "reasons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.handoverReason"
+                    }
+                },
+                "recent": {
+                    "description": "Recent: the newest hand-overs, at most 20.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.handoverLead"
+                    }
+                },
+                "turned_down": {
+                    "type": "integer"
+                },
+                "unassigned": {
+                    "description": "Unassigned: still open with no owner.",
+                    "type": "integer"
+                },
+                "won": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
         "internal_handlers.hookChannel": {
             "type": "object",
             "properties": {
@@ -24813,6 +25399,47 @@
                 },
                 "winners": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.ideaRequest": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "links": {
+                    "description": "Links: where it is live, never null.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.contentLink"
+                    }
+                },
+                "stage": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStage"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.ideaRequestForm": {
+            "type": "object",
+            "properties": {
+                "note": {
+                    "type": "string"
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                },
+                "title": {
+                    "type": "string"
                 }
             }
         },
@@ -24965,6 +25592,10 @@
                 "comments": {
                     "type": "integer"
                 },
+                "content_post_id": {
+                    "description": "ContentPostID: the content board's post these results belong to; nil\nfor a post made outside the board.",
+                    "type": "integer"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -25068,6 +25699,10 @@
                 "ready_to_schedule": {
                     "type": "integer"
                 },
+                "results_due": {
+                    "description": "ResultsDue: posts out for a week with no numbers yet.",
+                    "type": "integer"
+                },
                 "scheduled": {
                     "type": "integer"
                 },
@@ -25134,6 +25769,10 @@
                     "type": "string"
                 },
                 "company_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
                     "type": "integer"
                 },
                 "disqualified_reason": {
@@ -25496,6 +26135,10 @@
                 },
                 "video_maker_id": {
                     "type": "integer"
+                },
+                "website_url": {
+                    "description": "WebsiteURL: omitted = kept, \"\" clears.",
+                    "type": "string"
                 }
             }
         },
@@ -25582,6 +26225,10 @@
                 },
                 "kind": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationKind"
+                },
+                "lead_id": {
+                    "description": "LeadID: the Lead of a lead_assigned alert.",
+                    "type": "integer"
                 },
                 "read_at": {
                     "type": "string"
@@ -26163,6 +26810,17 @@
                 }
             }
         },
+        "internal_handlers.postOption": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.productForm": {
             "type": "object",
             "properties": {
@@ -26240,6 +26898,10 @@
                         "click_id": {
                             "type": "string"
                         },
+                        "content_card_id": {
+                            "description": "ContentCardID: the marketing post that brought them in.",
+                            "type": "integer"
+                        },
                         "utm_campaign": {
                             "type": "string"
                         },
@@ -26278,6 +26940,10 @@
                     "type": "string"
                 },
                 "company_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
                     "type": "integer"
                 },
                 "email": {

@@ -4,6 +4,19 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history: going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased: Marketing mode, working with Sales
+
+- **Added:** an idea sent to Marketing from a record, `POST /marketing/idea-requests` (`GET` lists the caller's own). It lands on the content board with `requested_by`, `related_type`/`related_id`, and the sender gets `content_request_posted` when its first post goes live. Spec §7.10 "With Sales".
+- **Added:** `GET /marketing/shared-content` (live posts with an address, for passing on to a customer) and `GET /marketing/post-options` (the "came from this post" picker). Both for Sales roles too.
+- **Added:** `GET /marketing/handover` (what became of the Potential Customers Marketing converted: open, won, turned down and why) and `GET /marketing/content-leads` (leads, deals and won value by post).
+- **Added:** notification kind `lead_assigned` (`lead_id`, `related_type: "lead"`): someone else gave you a Lead, by converting a Potential Customer, creating it or changing its owner. A bulk reassign and giving yourself a Lead don't send it.
+- **Added:** `content_card_id` on Prospect, Lead and Deal, next to `ad_campaign_id` and with the same rules: optional, omitted on `PUT` = kept, copied by both conversions. A `utm_campaign` of `post-<card id>` links the record by itself, on the Open API too (`docs/OPEN_API_GUIDE.md` §10, §11).
+- **Added:** `PUT /marketing/posts/:id/results` records a post's numbers on its card. They are the same `social_posts` row Analytics reads (`content_post_id`), and an import or a typed-in result with the same address finds the card. `ContentPost` gains `results` and `results_due` (7 to 60 days after going out with no numbers), `GET /marketing/contents` takes `results_due=true`, and insights gain `work.results_due`.
+- **Added:** `website_url` in `/marketing/settings`, the page tracked links open.
+- **Rules contract:** `marketing.results` gains `results_due_days` and `results_due_until_days`; new `marketing.links`.
+- **Migration:** nullable or defaulted columns only, by `AutoMigrate`. **Deploy this API before the frontend.**
+- **Tests:** `tests/marketing_sales_test.go`.
+
 ## Unreleased: Marketing mode
 
 - **Added:** `/marketing/*` for the frontend's Marketing mode: a content board (`/marketing/contents`, stages idea to posted, hand-off to a video or graphics maker, due dates per stage), a post schedule per social channel (`PUT`/`DELETE .../schedule`, `PATCH /marketing/posts/:id`), social results typed in or imported (`/marketing/social-posts`, `/marketing/social-stats`), one endpoint for the overview and analytics (`GET /marketing/insights`), and research (`/marketing/competitors`, `/trends`, `/hooks`). Nothing calls or publishes to a social platform. Spec §7.10.

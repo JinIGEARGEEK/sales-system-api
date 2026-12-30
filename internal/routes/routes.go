@@ -698,8 +698,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	adCampaigns.Delete("/:id/spend/:month", adCampaignWrite, adCampaignH.DeleteSpend)
 
 	// Marketing mode (api-system-spec.md §7.10). The content board is also
-	// open to Operation, who edit only their own cards (checked in Patch);
-	// everything else is the marketing roles'. Not on the Open API.
+	// open to Operation, who edit only their own cards (checked in Patch), and
+	// Sales Reps get a few routes of their own; everything else is the
+	// marketing roles'. Not on the Open API.
 	marketingRoles := middleware.RequireRoles(models.MarketingRoles...)
 	contentRoles := middleware.RequireRoles(models.MarketingContentRoles...)
 	marketing := authed.Group("/marketing")
@@ -712,6 +713,16 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	marketing.Put("/contents/:id/schedule", marketingRoles, contentH.Schedule)
 	marketing.Delete("/contents/:id/schedule", marketingRoles, contentH.CancelSchedule)
 	marketing.Patch("/posts/:id", marketingRoles, contentH.PatchPost)
+	marketing.Put("/posts/:id/results", marketingRoles, contentH.SaveResults)
+	// What Sales uses of marketing mode: send an idea in, find posts to pass
+	// on, and say which post brought a customer.
+	marketing.Get("/idea-requests", salesPipelineRoles, contentH.ListIdeaRequests)
+	marketing.Post("/idea-requests", salesPipelineRoles, contentH.CreateIdeaRequest)
+	marketing.Get("/shared-content", salesPipelineRoles, contentH.SharedContent)
+	marketing.Get("/post-options", salesPipelineRoles, contentH.PostOptions)
+	// What Sales did with what Marketing brought in.
+	marketing.Get("/handover", marketingRoles, contentH.Handover)
+	marketing.Get("/content-leads", marketingRoles, contentH.ContentLeads)
 	marketing.Get("/settings", contentRoles, contentH.GetSettings)
 	marketing.Put("/settings", marketingRoles, contentH.UpdateSettings)
 	marketing.Get("/insights", marketingRoles, socialH.Insights)

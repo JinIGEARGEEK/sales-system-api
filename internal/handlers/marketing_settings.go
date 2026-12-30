@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"strings"
+	"unicode/utf8"
+
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
@@ -27,11 +30,13 @@ type marketingSettingsForm struct {
 	GraphicsMakerID *uint                          `json:"graphics_maker_id"`
 	StageDays       models.ContentStageDays        `json:"stage_days"`
 	Channels        []models.ContentChannelSetting `json:"channels"`
+	// WebsiteURL: omitted = kept, "" clears.
+	WebsiteURL *string `json:"website_url"`
 }
 
 // GetSettings godoc
 // @Summary Marketing settings (Admin/Sales Manager/Marketing/Operation)
-// @Description {video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time}]}; the defaults until someone saves.
+// @Description {video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time}], website_url (what tracked links open, "" = not set)}; the defaults until someone saves.
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json
@@ -47,7 +52,7 @@ func (h *ContentHandler) GetSettings(c *fiber.Ctx) error {
 
 // UpdateSettings godoc
 // @Summary Save the marketing settings (Admin/Sales Manager/Marketing)
-// @Description Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM. Cards already on the board keep their due dates. Audited (marketing_settings/updated).
+// @Description Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM. website_url: an http(s) address, omitted = kept. Cards already on the board keep their due dates. Audited (marketing_settings/updated).
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -95,6 +100,16 @@ func (h *ContentHandler) UpdateSettings(c *fiber.Ctx) error {
 	if len(seen) != len(models.ValidSocialChannels) {
 		errs["channels"] = []string{"invalid"}
 	}
+	website := before.WebsiteURL
+	if form.WebsiteURL != nil {
+		website = strings.TrimSpace(*form.WebsiteURL)
+		switch {
+		case utf8.RuneCountInString(website) > models.ContentMaxURL:
+			errs["website_url"] = []string{"too_long"}
+		case website != "" && !isWebURL(website):
+			errs["website_url"] = []string{"invalid"}
+		}
+	}
 	if len(errs) > 0 {
 		return utils.ValidationError(c, "Validation failed", errs)
 	}
@@ -102,12 +117,12 @@ func (h *ContentHandler) UpdateSettings(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
 	s := models.MarketingSettings{
 		ID: 1, VideoMakerID: form.VideoMakerID, GraphicsMakerID: form.GraphicsMakerID,
-		StageDays: form.StageDays, Channels: form.Channels, UpdatedBy: &actorID,
+		StageDays: form.StageDays, Channels: form.Channels, WebsiteURL: website, UpdatedBy: &actorID,
 	}
 	audit := func(v models.MarketingSettings) models.JSONMap {
 		return models.JSONMap{
 			"video_maker_id": v.VideoMakerID, "graphics_maker_id": v.GraphicsMakerID,
-			"stage_days": v.StageDays, "channels": v.Channels,
+			"stage_days": v.StageDays, "channels": v.Channels, "website_url": v.WebsiteURL,
 		}
 	}
 	err = utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Save(&s).Error },

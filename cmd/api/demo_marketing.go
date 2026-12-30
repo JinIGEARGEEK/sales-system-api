@@ -13,9 +13,10 @@ import (
 
 // seedDemoMarketing fills marketing mode for a fresh development database:
 // content cards in every stage, six weeks of social results, competitors,
-// trends and two ad campaigns. Called by seedDemoData, so it runs once, in
-// development only.
-func seedDemoMarketing(db *gorm.DB, marketerID, makerID uint) error {
+// trends and two ad campaigns, plus what it shares with Sales: an idea sent in
+// from a Lead, live posts to pass on, and leads handed over. Called by
+// seedDemoData, so it runs once, in development only.
+func seedDemoMarketing(db *gorm.DB, marketerID, makerID, repID uint) error {
 	now := time.Now()
 	today := calendar.Today(now)
 	date := func(days int) models.DateOnly { return models.DateOnly(today.AddDate(0, 0, days)) }
@@ -23,6 +24,7 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID uint) error {
 
 	settings := models.DefaultMarketingSettings()
 	settings.VideoMakerID, settings.GraphicsMakerID = &makerID, &makerID
+	settings.WebsiteURL = "https://www.example.com/contact"
 	if err := db.Create(&settings).Error; err != nil {
 		return err
 	}
@@ -46,9 +48,30 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID uint) error {
 			}},
 		{models.ContentCard{Title: "PDPA in plain words", Format: models.ContentFormatPhoto, Source: models.ContentSourceTrend, Stage: models.ContentStagePosted, Script: script, FileURL: "https://drive.google.com/file/d/demo-pdpa", FilePublic: true}, marketerID,
 			[]models.ContentPost{
-				{Channel: models.SocialChannelFacebook, PostDate: date(-3), PostTime: "20:00", Status: models.ContentPostPosted, PostedAt: timePtr(now.AddDate(0, 0, -3))},
+				{Channel: models.SocialChannelFacebook, PostDate: date(-3), PostTime: "20:00", Status: models.ContentPostPosted, PostedAt: timePtr(now.AddDate(0, 0, -3)), PostURL: "https://www.facebook.com/example/posts/pdpa"},
 				{Channel: models.SocialChannelInstagram, PostDate: date(-3), PostTime: "07:30", Status: models.ContentPostFailed, FailureReason: "Image size not accepted"},
 			}},
+		// Out for ten days: Instagram's results are in, TikTok's are due.
+		{models.ContentCard{Title: "How long does a website take?", Format: models.ContentFormatReel, Source: models.ContentSourceCustomerQuestion, Stage: models.ContentStagePosted, Script: script, FileURL: "https://drive.google.com/file/d/demo-website", FilePublic: true, RequestedBy: &repID,
+			Captions: map[models.SocialChannel]string{models.SocialChannelInstagram: "Three things decide how long a website takes: pages, photos and who says yes."}}, marketerID,
+			[]models.ContentPost{
+				{Channel: models.SocialChannelInstagram, PostDate: date(-10), PostTime: "07:30", Status: models.ContentPostPosted, PostedAt: timePtr(now.AddDate(0, 0, -10)), PostURL: "https://www.instagram.com/p/demo-website/"},
+				{Channel: models.SocialChannelTikTok, PostDate: date(-10), PostTime: "19:00", Status: models.ContentPostPosted, PostedAt: timePtr(now.AddDate(0, 0, -10)), PostURL: "https://www.tiktok.com/@example/video/demo-website"},
+			}},
+	}
+	// The idea Sales sent in, from their newest Lead.
+	var asked models.Lead
+	if err := db.Where("assigned_to = ?", repID).Order("id").First(&asked).Error; err != nil {
+		return err
+	}
+	request := models.ContentCard{Title: "Do we need an app, or is a website enough?", Format: models.ContentFormatReel, Source: models.ContentSourceCustomerQuestion, Stage: models.ContentStageIdea,
+		Note: "They asked twice on the call", DueDate: datePtr(2), StageEnteredAt: now, RequestedBy: &repID, RelatedType: models.RelatedTypeLead, RelatedID: &asked.ID}
+	request.CreatedBy = &repID
+	if err := db.Create(&request).Error; err != nil {
+		return err
+	}
+	var website struct {
+		cardID, postID uint
 	}
 	for _, c := range cards {
 		c.card.CreatedBy = &marketerID
@@ -66,6 +89,9 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID uint) error {
 			if err := db.Create(&c.posts).Error; err != nil {
 				return err
 			}
+		}
+		if c.card.RequestedBy != nil {
+			website.cardID, website.postID = c.card.ID, c.posts[0].ID
 		}
 	}
 
@@ -113,6 +139,11 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID uint) error {
 			MatchKey: fmt.Sprintf("%s|demo|%s", r.channel, r.title), CreatedBy: &marketerID,
 		})
 	}
+	posts = append(posts, models.SocialPost{
+		Channel: models.SocialChannelInstagram, Title: "How long does a website take?", Format: models.ContentFormatReel, PostedOn: date(-10),
+		URL: "https://www.instagram.com/p/demo-website/", Views: 5200, Reach: 4100, Likes: 260, Comments: 31, Saves: 140, Shares: 66,
+		MatchKey: "instagram|demo|website", ContentPostID: &website.postID, CreatedBy: &marketerID,
+	})
 	if err := db.Create(&posts).Error; err != nil {
 		return err
 	}
@@ -171,6 +202,56 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID uint) error {
 	if err := db.Model(&models.Deal{}).Where("status = ?", models.DealStatusWon).Update("ad_campaign_id", ads[0].ID).Error; err != nil {
 		return err
 	}
+	if err := seedDemoHandover(db, marketerID, repID, website.cardID); err != nil {
+		return err
+	}
 	log.Printf("Seeded demo marketing data: %d content cards, %d social posts, %d competitors", len(cards), len(posts), len(competitors))
+	return nil
+}
+
+// seedDemoHandover adds three Potential Customers Marketing already gave to
+// Sales, one per outcome (won, turned down, still open), two of them from the
+// post on cardID.
+func seedDemoHandover(db *gorm.DB, marketerID, repID, cardID uint) error {
+	var won models.Deal
+	if err := db.Where("status = ?", models.DealStatusWon).Order("id").First(&won).Error; err != nil {
+		return err
+	}
+	noBudget := string(models.LeadDisqualifyNoBudget)
+	for _, h := range []struct {
+		name, email string
+		lead        models.Lead
+		daysAgo     int
+		fromPost    bool
+	}{
+		{"Araya Thongdee", "araya@example.com", models.Lead{Status: models.LeadStatusQualified, AssignedTo: &repID, CompanyID: &won.CompanyID, ConvertedDealID: &won.ID}, 45, true},
+		{"Krit Somboon", "krit@example.com", models.Lead{Status: models.LeadStatusDisqualified, DisqualifiedReason: &noBudget, AssignedTo: &repID}, 20, false},
+		{"Malee Rattana", "malee@example.com", models.Lead{Status: models.LeadStatusContacted, AssignedTo: &repID}, 6, true},
+	} {
+		at := time.Now().AddDate(0, 0, -h.daysAgo)
+		var from models.AdAttribution
+		if h.fromPost {
+			from = models.AdAttribution{UTMSource: "instagram", UTMMedium: models.ContentLinkMedium, UTMCampaign: fmt.Sprintf("%s%d", models.ContentLinkCampaignPrefix, cardID), ContentCardID: &cardID}
+		}
+		prospect := models.Prospect{Name: h.name, Email: h.email, Source: "Website", Status: models.ProspectStatusConverted, AssignedTo: &marketerID, AdAttribution: from}
+		prospect.CreatedAt = at.AddDate(0, 0, -5)
+		if err := db.Create(&prospect).Error; err != nil {
+			return err
+		}
+		lead := h.lead
+		lead.Name, lead.Email, lead.Source, lead.ProspectID, lead.AdAttribution = h.name, h.email, models.LeadSourceWebsite, &prospect.ID, from
+		lead.CreatedAt = at
+		if err := db.Create(&lead).Error; err != nil {
+			return err
+		}
+		if err := db.Model(&prospect).Update("converted_lead_id", lead.ID).Error; err != nil {
+			return err
+		}
+		if lead.ConvertedDealID != nil {
+			if err := db.Model(&won).Updates(map[string]any{"lead_id": lead.ID, "content_card_id": cardID}).Error; err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }

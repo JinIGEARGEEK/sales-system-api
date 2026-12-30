@@ -25,7 +25,26 @@ const (
 	SilentDays = 30
 	// WeeklyPostGoal: posts a week worth keeping up.
 	WeeklyPostGoal = 2
+	// ResultsDueDays: a posted card asks for its numbers this many days
+	// after it went out, and stops asking after ResultsDueUntilDays.
+	ResultsDueDays      = 7
+	ResultsDueUntilDays = 60
 )
+
+// ResultsDueWindow is when a post must have gone out for its results to be
+// asked for now: from <= posted_at <= to.
+func ResultsDueWindow(now time.Time) (from, to time.Time) {
+	return now.AddDate(0, 0, -ResultsDueUntilDays), now.AddDate(0, 0, -ResultsDueDays)
+}
+
+// ResultsDue reports whether p should ask for its numbers.
+func ResultsDue(p models.ContentPost, now time.Time) bool {
+	if p.Status != models.ContentPostPosted || p.PostedAt == nil || p.Results != nil {
+		return false
+	}
+	from, to := ResultsDueWindow(now)
+	return !p.PostedAt.Before(from) && !p.PostedAt.After(to)
+}
 
 // Median of values; 0 when there are none.
 func Median(values []int64) float64 {

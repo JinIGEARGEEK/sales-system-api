@@ -745,7 +745,13 @@
       "post_window_days": 30,
       "winning_multiple": 2,
       "silent_days": 30,
-      "weekly_post_goal": 2
+      "weekly_post_goal": 2,
+      "results_due_days": 7,
+      "results_due_until_days": 60
+    },
+    "links": {
+      "campaign_prefix": "post-",
+      "medium": "social"
     },
     "default_stage_days": {
       "idea": 2,

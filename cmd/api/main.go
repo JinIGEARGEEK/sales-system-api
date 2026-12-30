@@ -639,7 +639,7 @@ func seedDemoData(db *gorm.DB) {
 		}
 	}
 
-	if err := seedDemoMarketing(db, marketingID, staff[3].ID); err != nil {
+	if err := seedDemoMarketing(db, marketingID, staff[3].ID, salesRepID); err != nil {
 		log.Printf("seedDemoData: failed to seed marketing data: %v", err)
 	}
 
