@@ -125,3 +125,10 @@ func seedDealForNotifier(t *testing.T, db *gorm.DB, assignedTo *uint) *models.De
 	require.NoError(t, db.Create(deal).Error)
 	return deal
 }
+
+// openDeal reopens a seedDealForNotifier Deal (seeded Won), for the rules
+// that only watch open ones.
+func openDeal(t *testing.T, db *gorm.DB, deal *models.Deal) {
+	t.Helper()
+	require.NoError(t, db.Model(deal).UpdateColumn("status", models.DealStatusOpen).Error)
+}

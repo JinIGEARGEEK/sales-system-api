@@ -21,12 +21,18 @@ const (
 	// See NotificationRule's doc comment below.
 	NotificationEntityCustomerProductRenewal NotificationEntityType = "customer_product_renewal"
 	NotificationEntityContractExpiry         NotificationEntityType = "contract_expiry"
+	// NotificationEntityLead / NotificationEntityDealCloseDate: a new Lead
+	// nobody has contacted, and an open Deal past its expected close date.
+	// See NotificationRule's doc comment below.
+	NotificationEntityLead          NotificationEntityType = "lead"
+	NotificationEntityDealCloseDate NotificationEntityType = "deal_close_date"
 )
 
 var ValidNotificationEntityTypes = []NotificationEntityType{
 	NotificationEntityDeal, NotificationEntityQuote, NotificationEntityContract, NotificationEntityProspect,
 	NotificationEntityCompany, NotificationEntityPaymentInstallment,
 	NotificationEntityCustomerProductRenewal, NotificationEntityContractExpiry,
+	NotificationEntityLead, NotificationEntityDealCloseDate,
 }
 
 func IsValidNotificationEntityType(v NotificationEntityType) bool {
@@ -65,9 +71,11 @@ func IsValidNotificationRecipientRole(v NotificationRecipientRole) bool {
 // hook code (FR-CRM-102), while avoiding a rule DSL this app has no other
 // need for:
 //
-//   - "deal": an open Deal (not yet Won/Lost) sitting in its current stage
-//     for at least ThresholdDays since its last stage_changed audit entry
-//     (or Deal.CreatedAt if it never changed stage): FR-CRM-100.
+//   - "deal": an open Deal (not yet Won/Lost) with nothing happening on it
+//     for at least ThresholdDays: no stage change (its last stage_changed
+//     audit entry, or Deal.CreatedAt if it never changed stage) and no
+//     Activity logged on it: FR-CRM-100. Fires once per stage, and again in
+//     the same stage when it goes quiet after another Activity.
 //   - "quote": a Sent Quote whose validity_date falls within ThresholdDays
 //     from now, same definition as the Quotes Expiring Soon report
 //     (FR-CRM-096): FR-CRM-101.
@@ -96,9 +104,20 @@ func IsValidNotificationRecipientRole(v NotificationRecipientRole) bool {
 //     date, so rolling renewal_date forward a year re-arms it.
 //   - "contract_expiry": a Signed Contract whose end_date falls in the same
 //     window, once per end_date value.
+//   - "lead": a Lead still in active work (not converted, and not in a
+//     qualified, disqualified or parked status) with no Activity logged on
+//     it ThresholdDays after it was created. Its owner is told first; with
+//     owner_and_managers every active Sales Manager is told too, in the
+//     bell, LeadLateDays later. A Lead without an active owner goes to the
+//     managers straight away. Never fires for a Lead older than
+//     ThresholdDays + LeadGraceDays.
+//   - "deal_close_date": an open Deal whose expected_close_date passed at
+//     least ThresholdDays ago and at most CloseDateGraceDays beyond that,
+//     once per date, so moving the date re-arms it.
 //
 // CreateTask (default true) also creates a Task for the entity's owner on
-// every firing: the in-app alert, and the only one when SMTP is off.
+// every firing: the in-app alert, and the only one when SMTP is off. That
+// Task closes itself once its reason is gone (internal/alerts).
 type NotificationRule struct {
 	AuditedModel
 	Name string `gorm:"not null;uniqueIndex" json:"name"`
@@ -119,15 +138,30 @@ type NotificationRule struct {
 // customer_product_renewal and contract_expiry rules still fire.
 const RenewalGraceDays = 30
 
+const (
+	// LeadGraceDays is how long past its threshold a Lead can still trigger
+	// the "lead" rule, so old Leads don't all alert when it is switched on.
+	LeadGraceDays = 14
+	// LeadLateDays is how long after the owner's alert an uncontacted Lead
+	// is brought to the Sales Managers.
+	LeadLateDays = 2
+	// CloseDateGraceDays is the same limit for "deal_close_date".
+	CloseDateGraceDays = 30
+)
+
 // DefaultNotificationRules are seeded (cmd/api/main.go) when no rule of
-// their entity type exists yet. Only the renewal pair: every other type
-// predates seeding and existing deployments already configured theirs.
-// Active by default; they only match records with renewal_date/end_date
-// set, which nothing has until someone enters one.
+// their entity type exists yet. The other types predate seeding and existing
+// deployments already configured theirs. Active by default: the renewal pair
+// only match records with renewal_date/end_date set, and the other two have
+// a grace limit, so none of them floods an existing deployment.
 var DefaultNotificationRules = []NotificationRule{
 	{Name: "Product renewal coming up", EntityType: NotificationEntityCustomerProductRenewal, ThresholdDays: 30,
 		RecipientRole: NotificationRecipientOwner, IsActive: true, CreateTask: true},
 	{Name: "Contract ending soon", EntityType: NotificationEntityContractExpiry, ThresholdDays: 30,
+		RecipientRole: NotificationRecipientOwner, IsActive: true, CreateTask: true},
+	{Name: "New lead not contacted", EntityType: NotificationEntityLead, ThresholdDays: 1,
+		RecipientRole: NotificationRecipientOwnerAndManagers, IsActive: true, CreateTask: true},
+	{Name: "Close date passed", EntityType: NotificationEntityDealCloseDate, ThresholdDays: 1,
 		RecipientRole: NotificationRecipientOwner, IsActive: true, CreateTask: true},
 }
 

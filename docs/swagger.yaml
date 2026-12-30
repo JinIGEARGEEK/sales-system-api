@@ -62,50 +62,6 @@ definitions:
     x-enum-varnames:
     - StatusActive
     - StatusArchived
-  github_com_igeargeek_sales-system-api_internal_models.Activity:
-    properties:
-      created_at:
-        type: string
-      created_by:
-        type: string
-      created_by_id:
-        description: |-
-          CreatedByID: the author: the only user who may edit the activity
-          (ActivityHandler.Update).
-        type: integer
-      edited_at:
-        description: |-
-          EditedAt, when the author last edited it (PUT /activities/:id); nil
-          if never. Separate from UpdatedAt, which a backdated create also sets.
-        type: string
-      id:
-        type: integer
-      mentioned_user_ids:
-        description: |-
-          MentionedUserIDs: the teammates this note @mentions (FR-CRM-034),
-          as accepted by ActivityHandler.Create (handlers/mentions.go): each was
-          notified in-app. The note itself keeps the readable "@First Last".
-        items:
-          type: integer
-        type: array
-      notes:
-        type: string
-      related_id:
-        type: integer
-      related_type:
-        allOf:
-        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
-        description: |-
-          Composite index on (related_type, related_id); every List query filters
-          on both together (see ActivityHandler.List), so this is far more
-          effective than two separate single-column indexes bitmap-AND'd together.
-      subject:
-        type: string
-      type:
-        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityType'
-      updated_at:
-        type: string
-    type: object
   github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType:
     enum:
     - contact
@@ -1889,6 +1845,8 @@ definitions:
     - payment_installment
     - customer_product_renewal
     - contract_expiry
+    - lead
+    - deal_close_date
     type: string
     x-enum-varnames:
     - NotificationEntityDeal
@@ -1899,6 +1857,8 @@ definitions:
     - NotificationEntityPaymentInstallment
     - NotificationEntityCustomerProductRenewal
     - NotificationEntityContractExpiry
+    - NotificationEntityLead
+    - NotificationEntityDealCloseDate
   github_com_igeargeek_sales-system-api_internal_models.NotificationKind:
     enum:
     - task_due
@@ -1909,6 +1869,7 @@ definitions:
     - content_card_assigned
     - content_request_posted
     - lead_assigned
+    - lead_uncontacted
     type: string
     x-enum-varnames:
     - NotificationKindTaskDue
@@ -1919,6 +1880,7 @@ definitions:
     - NotificationKindContentCardAssigned
     - NotificationKindContentRequestPosted
     - NotificationKindLeadAssigned
+    - NotificationKindLeadUncontacted
   github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole:
     enum:
     - owner
@@ -2859,6 +2821,11 @@ definitions:
           AssignedTo is a TaskHandler.List filter column: indexed for the same
           reason Deal.AssignedTo/Lead.AssignedTo are.
         type: integer
+      auto_closed_at:
+        description: |-
+          AutoClosedAt is when internal/alerts closed the Task because its
+          reason was gone; nil when a person completed it.
+        type: string
       campaign_id:
         description: |-
           CampaignID links a task to the Campaign it was bulk-created for (see
@@ -3768,6 +3735,52 @@ definitions:
         type: integer
       deal:
         $ref: '#/definitions/internal_handlers.dealFields'
+    type: object
+  internal_handlers.createdActivity:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      created_by_id:
+        description: |-
+          CreatedByID: the author: the only user who may edit the activity
+          (ActivityHandler.Update).
+        type: integer
+      edited_at:
+        description: |-
+          EditedAt, when the author last edited it (PUT /activities/:id); nil
+          if never. Separate from UpdatedAt, which a backdated create also sets.
+        type: string
+      id:
+        type: integer
+      lead_status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadStatus'
+      mentioned_user_ids:
+        description: |-
+          MentionedUserIDs: the teammates this note @mentions (FR-CRM-034),
+          as accepted by ActivityHandler.Create (handlers/mentions.go): each was
+          notified in-app. The note itself keeps the readable "@First Last".
+        items:
+          type: integer
+        type: array
+      notes:
+        type: string
+      related_id:
+        type: integer
+      related_type:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
+        description: |-
+          Composite index on (related_type, related_id); every List query filters
+          on both together (see ActivityHandler.List), so this is far more
+          effective than two separate single-column indexes bitmap-AND'd together.
+      subject:
+        type: string
+      type:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityType'
+      updated_at:
+        type: string
     type: object
   internal_handlers.customFieldForm:
     properties:
@@ -4912,7 +4925,9 @@ definitions:
           reminders.'
         type: string
       body:
-        description: 'Body: the start of the Activity notes for a mention; "" otherwise.'
+        description: |-
+          Body: the start of the Activity notes for a mention, the Lead owner's
+          name for lead_uncontacted ("" when nobody owns it); "" otherwise.
         type: string
       content_card_id:
         description: |-
@@ -4928,7 +4943,7 @@ definitions:
       kind:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationKind'
       lead_id:
-        description: 'LeadID: the Lead of a lead_assigned alert.'
+        description: 'LeadID: the Lead of a lead_assigned or lead_uncontacted alert.'
         type: integer
       read_at:
         type: string
@@ -7358,7 +7373,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: name, entity_type (deal|quote|contract|prospect|company|payment_installment|customer_product_renewal|contract_expiry),
+      description: name, entity_type (deal|quote|contract|prospect|company|payment_installment|customer_product_renewal|contract_expiry|lead|deal_close_date),
         threshold_days (> 0) and recipient_role (owner|owner_and_managers) are required.
         is_active and create_task are optional and default to true; an explicit false
         is kept. create_task makes each firing also create a Task for the record's
@@ -13736,8 +13751,8 @@ paths:
     get:
       description: The caller's own notifications (task_due, task_overdue, mention,
         team_card_assigned, team_card_mention, content_card_assigned, content_request_posted,
-        lead_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name).
-        Any authenticated role.
+        lead_assigned, lead_uncontacted), newest first, each with the CRM record to
+        open (related_type/related_id/related_name). Any authenticated role.
       parameters:
       - description: Only unread notifications
         in: query
@@ -13872,14 +13887,16 @@ paths:
       - application/json
       description: 'Body: type, subject, notes (sanitized HTML or plain text, max
         20000 bytes), related_type, related_id. Shows on the record''s timeline in
-        the CRM. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.'
+        the CRM. A call, email or meeting on a Lead still in its first status moves
+        it to the next one when the key also has leads:write; lead_status is then
+        the new status, absent otherwise. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Activity'
+            $ref: '#/definitions/internal_handlers.createdActivity'
         "401":
           description: Missing or invalid X-API-Key
           schema:

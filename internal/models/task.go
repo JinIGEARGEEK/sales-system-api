@@ -103,6 +103,13 @@ type Task struct {
 	CampaignID *uint `gorm:"index" json:"campaign_id"`
 	// Outcome is set only while Status is done (Toggle clears it on reopen).
 	Outcome *TaskOutcome `gorm:"type:varchar(16)" json:"outcome"`
+	// NotificationLogID is the rule firing that created this alert Task, how
+	// internal/alerts finds the reason to check. Nil on every other Task,
+	// and once the assignee reopens one that closed itself.
+	NotificationLogID *uint `gorm:"index" json:"-"`
+	// AutoClosedAt is when internal/alerts closed the Task because its
+	// reason was gone; nil when a person completed it.
+	AutoClosedAt *time.Time `json:"auto_closed_at"`
 }
 
 func (Task) TableName() string { return "tasks" }

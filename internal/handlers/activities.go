@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
@@ -114,9 +115,19 @@ type activityForm struct {
 	MentionedUserIDs []uint `json:"mentioned_user_ids"`
 }
 
+// createdActivity is Create's response: the activity, plus lead_status, the
+// Lead's new status when logging a first contact moved it
+// (lead_first_contact.go).
+type createdActivity struct {
+	models.Activity
+	LeadStatus models.LeadStatus `json:"lead_status,omitempty"`
+}
+
 // Create: POST /activities. Sets CreatedByID from the caller: FR-CRM-031.
 // mentioned_user_ids @mention teammates in the notes, each notified in-app
-// (FR-CRM-034, mentions.go).
+// (FR-CRM-034, mentions.go). A call, email or meeting on a Lead still in its
+// first status moves it to the next one, and an activity closes the alert
+// Tasks it answers (internal/alerts).
 func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 	var form activityForm
 	if err := c.BodyParser(&form); err != nil {
@@ -167,13 +178,17 @@ func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 	}); err != nil {
 		return utils.Internal(c, "Failed to create activity")
 	}
-	rescoreLeadFor(h.DB, activity)
+	leadStatus := moveContactedLead(c, h.DB, activity)
+	if leadStatus == "" { // a move rescores the Lead itself
+		rescoreLeadFor(h.DB, activity)
+	}
+	alerts.ResolveFor(h.DB, activity.RelatedType, activity.RelatedID)
 
 	var user models.User
 	if err := h.DB.First(&user, actorID).Error; err == nil {
 		activity.CreatedBy = user.FirstName + " " + user.LastName
 	}
-	return utils.Created(c, activity)
+	return utils.Created(c, createdActivity{Activity: activity, LeadStatus: leadStatus})
 }
 
 type activityUpdateForm struct {

@@ -6,6 +6,7 @@ import (
 	"gorm.io/gorm"
 	"time"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
@@ -305,6 +306,10 @@ func (h *ProspectHandler) Update(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to update potential customer")
 	}
 	webhooks.Emit(h.DB, models.EventProspectUpdated, prospect)
+	alerts.ResolveFor(h.DB, models.RelatedTypeProspect, prospect.ID)
+	if oldStatus != prospect.Status {
+		alerts.ResolveFor(h.DB, models.RelatedTypeCompany, idsOf(prospect.CompanyID, oldCompanyID)...)
+	}
 	return utils.OK(c, prospect)
 }
 
@@ -384,6 +389,10 @@ func (h *ProspectHandler) UpdateStatus(c *fiber.Ctx) error {
 		c.Set(LaneRebalancedHeader, "true")
 	}
 	webhooks.Emit(h.DB, models.EventProspectUpdated, prospect)
+	alerts.ResolveFor(h.DB, models.RelatedTypeProspect, prospect.ID)
+	if oldStatus != prospect.Status {
+		alerts.ResolveFor(h.DB, models.RelatedTypeCompany, idsOf(prospect.CompanyID)...)
+	}
 	return utils.OK(c, prospect)
 }
 
@@ -628,5 +637,7 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 	payload := fiber.Map{"prospect_id": prospect.ID, "lead": lead, "company": company, "contact": contact}
 	webhooks.Emit(h.DB, models.EventProspectConverted, payload)
 	webhooks.Emit(h.DB, models.EventLeadCreated, lead)
+	alerts.ResolveFor(h.DB, models.RelatedTypeProspect, prospect.ID)
+	alerts.ResolveFor(h.DB, models.RelatedTypeCompany, company.ID)
 	return utils.OK(c, fiber.Map{"lead": lead, "company": company, "contact": contact})
 }
