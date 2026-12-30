@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/config"
 	"github.com/igeargeek/sales-system-api/internal/digest"
@@ -66,6 +67,15 @@ func TestWeeklyDigest_Content(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Weekly pipeline review: 14 Sep - 20 Sep 2026", w.Subject)
 	assert.ElementsMatch(t, []string{admin.Email, manager.Email}, w.Recipients, "active Admins and Sales Managers only")
+	assert.ElementsMatch(t, []uint{admin.ID, manager.ID}, w.UserIDs)
+	assert.Equal(t, "2026-09-14", w.Highlights.WeekFrom)
+	assert.Equal(t, "2026-09-20", w.Highlights.WeekTo)
+	assert.EqualValues(t, 1, w.Highlights.Lost)
+	// Stale is counted as of the real today, long after digestNow, so both
+	// open deals are past their limit.
+	assert.EqualValues(t, 2, w.Highlights.StaleDeals)
+	assert.Equal(t, 1150000.0, w.Highlights.StaleValue)
+	assert.Equal(t, 1150000.0, w.Highlights.OpenPipelineValue)
 	for _, want := range []string{
 		"SUMMARY", "NEEDS ATTENTION",
 		"Waiting Forever (Acme Corp): Qualified for", // stale, longest first
@@ -78,8 +88,61 @@ func TestWeeklyDigest_Content(t *testing.T) {
 	}
 }
 
+// digestBells returns the weekly_digest notifications of one user.
+func digestBells(t *testing.T, db *gorm.DB, userID uint) []models.Notification {
+	t.Helper()
+	var rows []models.Notification
+	require.NoError(t, db.Where("kind = ? AND user_id = ?", models.NotificationKindWeeklyDigest, userID).Order("id").Find(&rows).Error)
+	return rows
+}
+
+// TestWeeklyDigest_BellWithoutSMTP: the company runs without SMTP, so the
+// digest reaches every active Admin and Sales Manager in the bell, once per
+// week, and nobody else.
+func TestWeeklyDigest_BellWithoutSMTP(t *testing.T) {
+	app, db := testutil.App(t)
+	keepSeedConfig(t, db)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
+	manager := testutil.CreateUser(t, db, models.RoleSalesManager)
+	rep := testutil.CreateUser(t, db, models.RoleSalesRep)
+	inactive := testutil.CreateUser(t, db, models.RoleSalesManager)
+	require.NoError(t, db.Model(inactive).Update("is_active", false).Error)
+	sent := captureDigestMail(t)
+	monday := time.Date(2026, 9, 21, 0, 0, 0, 0, time.Local)
+
+	require.NoError(t, digest.MaybeSendWeekly(db, &config.Config{}, monday.Add(7*time.Hour)))
+	assert.Empty(t, digestBells(t, db, manager.ID), "not before 08:00 Monday")
+
+	require.NoError(t, digest.MaybeSendWeekly(db, &config.Config{}, monday.Add(8*time.Hour)))
+	require.NoError(t, digest.MaybeSendWeekly(db, &config.Config{}, monday.Add(9*time.Hour)))
+	assert.Empty(t, *sent, "no SMTP, no email")
+	assert.Len(t, digestBells(t, db, admin.ID), 1)
+	assert.Len(t, digestBells(t, db, manager.ID), 1)
+	assert.Empty(t, digestBells(t, db, rep.ID))
+	assert.Empty(t, digestBells(t, db, inactive.ID))
+
+	var out struct {
+		Data []struct {
+			Kind      string            `json:"kind"`
+			Title     string            `json:"title"`
+			RelatedID uint              `json:"related_id"`
+			Data      digest.Highlights `json:"data"`
+		} `json:"data"`
+	}
+	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/notifications", nil, manager.ID, manager.Role)
+	require.Equal(t, fiber.StatusOK, doJSON(t, app, req, &out).StatusCode)
+	require.Len(t, out.Data, 1)
+	assert.Equal(t, "weekly_digest", out.Data[0].Kind)
+	assert.Zero(t, out.Data[0].RelatedID)
+	assert.Equal(t, "2026-09-14", out.Data[0].Data.WeekFrom)
+	assert.False(t, out.Data[0].Data.Test)
+
+	require.NoError(t, digest.MaybeSendWeekly(db, &config.Config{}, monday.AddDate(0, 0, 7).Add(8*time.Hour)))
+	assert.Len(t, digestBells(t, db, manager.ID), 2, "and the next week")
+}
+
 // TestWeeklyDigest_Schedule: due from Monday 08:00, sent once per week,
-// and never when disabled or without SMTP.
+// and never when disabled.
 func TestWeeklyDigest_Schedule(t *testing.T) {
 	_, db := testutil.App(t)
 	keepSeedConfig(t, db)
@@ -87,9 +150,6 @@ func TestWeeklyDigest_Schedule(t *testing.T) {
 	sent := captureDigestMail(t)
 	cfg := &config.Config{SMTPHost: "smtp.example.com"}
 	monday := time.Date(2026, 9, 21, 0, 0, 0, 0, time.Local)
-
-	require.NoError(t, digest.MaybeSendWeekly(db, &config.Config{}, monday.Add(9*time.Hour)))
-	assert.Empty(t, *sent, "no SMTP, no send")
 
 	require.NoError(t, digest.MaybeSendWeekly(db, cfg, monday.Add(7*time.Hour)))
 	assert.Empty(t, *sent, "not before 08:00 Monday")
@@ -140,7 +200,7 @@ func TestWeeklyDigest_SlippedInBusyLane(t *testing.T) {
 func TestWeeklyDigest_FailedSendReleasesWeek(t *testing.T) {
 	_, db := testutil.App(t)
 	keepSeedConfig(t, db)
-	testutil.CreateUser(t, db, models.RoleAdmin)
+	admin := testutil.CreateUser(t, db, models.RoleAdmin)
 	orig := digest.SendMail
 	digest.SendMail = func(*config.Config, string, string, string) error { return assert.AnError }
 	t.Cleanup(func() { digest.SendMail = orig })
@@ -155,10 +215,12 @@ func TestWeeklyDigest_FailedSendReleasesWeek(t *testing.T) {
 	sent := captureDigestMail(t)
 	require.NoError(t, digest.MaybeSendWeekly(db, cfg, due.Add(time.Hour)))
 	assert.Len(t, *sent, 1, "retried and sent on the next check")
+	assert.Len(t, digestBells(t, db, admin.ID), 1, "the bell isn't filled again by the retry")
 }
 
 // TestWeeklyDigest_AdminEndpoints: preview is Admin-only and never sends;
-// the test send refuses without SMTP; the settings toggle is optional.
+// the test send goes to the caller's own bell, without SMTP too, and doesn't
+// stand in for Monday's; the settings toggle is optional.
 func TestWeeklyDigest_AdminEndpoints(t *testing.T) {
 	app, db := testutil.App(t)
 	keepSeedConfig(t, db)
@@ -184,8 +246,21 @@ func TestWeeklyDigest_AdminEndpoints(t *testing.T) {
 	req = testutil.AuthRequest(t, http.MethodGet, "/api/v1/admin/weekly-digest/preview", nil, manager.ID, manager.Role)
 	assert.Equal(t, fiber.StatusForbidden, doJSON(t, app, req, nil).StatusCode)
 
+	var test struct {
+		Data struct {
+			SentTo string `json:"sent_to"`
+		} `json:"data"`
+	}
 	req = testutil.AuthRequest(t, http.MethodPost, "/api/v1/admin/weekly-digest/test", nil, admin.ID, admin.Role)
-	assert.Equal(t, fiber.StatusUnprocessableEntity, doJSON(t, app, req, nil).StatusCode, "test environment has no SMTP")
+	require.Equal(t, fiber.StatusOK, doJSON(t, app, req, &test).StatusCode)
+	assert.Empty(t, test.Data.SentTo, "test environment has no SMTP")
+	assert.Empty(t, *sent)
+	bells := digestBells(t, db, admin.ID)
+	require.Len(t, bells, 1)
+	assert.Equal(t, true, bells[0].Data["test"])
+	assert.Empty(t, digestBells(t, db, manager.ID), "only the caller")
+	require.NoError(t, digest.MaybeSendWeekly(db, &config.Config{}, time.Now().AddDate(0, 0, 7)))
+	assert.Len(t, digestBells(t, db, admin.ID), 2, "a test doesn't replace the scheduled one")
 
 	req = testutil.AuthRequest(t, http.MethodPatch, "/api/v1/admin/settings", map[string]interface{}{
 		"quarterly_sales_target": 3000000, "annual_revenue_goal": 12000000, "weekly_digest_enabled": false,

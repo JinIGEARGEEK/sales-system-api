@@ -216,6 +216,16 @@
         "activity_type": "email",
         "default_track": "sales"
       },
+      "activity_line": {
+        "categories": [
+          "behavior"
+        ],
+        "needs_match_value": false,
+        "threshold": "occurrences",
+        "min_threshold": 0,
+        "activity_type": "line",
+        "default_track": "sales"
+      },
       "activity_meeting": {
         "categories": [
           "behavior"

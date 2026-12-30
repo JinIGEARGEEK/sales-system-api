@@ -13,15 +13,10 @@ import (
 	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
-// contactActivityTypes are the activities that mean someone was in touch
-// with the Lead; a note alone doesn't.
-var contactActivityTypes = []models.ActivityType{
-	models.ActivityTypeCall, models.ActivityTypeEmail, models.ActivityTypeMeeting,
-}
-
 // moveContactedLead moves a Lead out of the status every Lead starts in
-// (New) to the next one (Contacted) when a call, email or meeting was just
-// logged on it, and returns the new status, or "" when nothing moved.
+// (New) to the next one (Contacted) when a call, email, meeting or LINE
+// chat (models.ContactActivityTypes) was just logged on it, and returns the
+// new status, or "" when nothing moved.
 //
 // Logging an activity is open to every role, moving a Lead isn't, so this
 // asks what PATCH /leads/:id/status would: a sales pipeline role, ownership
@@ -31,7 +26,7 @@ var contactActivityTypes = []models.ActivityType{
 //
 // The activity is saved by now, so a failure is logged, not returned.
 func moveContactedLead(c *fiber.Ctx, db *gorm.DB, activity models.Activity) models.LeadStatus {
-	if activity.RelatedType != models.RelatedTypeLead || !slices.Contains(contactActivityTypes, activity.Type) {
+	if activity.RelatedType != models.RelatedTypeLead || !slices.Contains(models.ContactActivityTypes, activity.Type) {
 		return ""
 	}
 	if !slices.Contains(models.SalesPipelineRoles, middleware.CurrentRole(c)) {

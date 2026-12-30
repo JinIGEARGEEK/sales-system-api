@@ -123,6 +123,7 @@ var LeadScoringFields = map[string]LeadScoringFieldSpec{
 	"activity_call":    {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeCall, DefaultTrack: LeadScoreTrackSales},
 	"activity_email":   {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeEmail, DefaultTrack: LeadScoreTrackSales},
 	"activity_meeting": {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeMeeting, DefaultTrack: LeadScoreTrackSales},
+	"activity_line":    {Categories: behaviorOnly, Threshold: ThresholdOccurrences, ActivityType: ActivityTypeLine, DefaultTrack: LeadScoreTrackSales},
 	"event":            {Categories: []LeadScoreCategory{LeadScoreBehavior, LeadScoreIntent}, NeedsMatchValue: true, Threshold: ThresholdOccurrences},
 	"no_activity_days": {Categories: behaviorOnly, Threshold: ThresholdDays, MinThreshold: 1},
 	// Intent: buying signals.
@@ -263,6 +264,7 @@ var DefaultLeadScoringCriteria = []LeadScoringCriterion{
 	{Name: "Free trial signup", Field: "event", MatchValue: "trial_signup", Weight: 50},
 	{Name: "Call logged", Field: "activity_call", Weight: 5},
 	{Name: "Meeting held", Field: "activity_meeting", Weight: 20},
+	{Name: "LINE chat logged", Field: "activity_line", Weight: 5},
 	{Name: "No activity for 30 days", Field: "no_activity_days", Threshold: 30, Weight: -20},
 	{Name: "Unsubscribed", Field: "event", MatchValue: "unsubscribe", Threshold: 1, Weight: -50},
 	{Name: "Fake / bounced email", Field: "event", MatchValue: "email_bounced", Threshold: 1, Weight: -100},

@@ -125,9 +125,9 @@ type createdActivity struct {
 
 // Create: POST /activities. Sets CreatedByID from the caller: FR-CRM-031.
 // mentioned_user_ids @mention teammates in the notes, each notified in-app
-// (FR-CRM-034, mentions.go). A call, email or meeting on a Lead still in its
-// first status moves it to the next one, and an activity closes the alert
-// Tasks it answers (internal/alerts).
+// (FR-CRM-034, mentions.go). A call, email, meeting or LINE chat on a Lead
+// still in its first status moves it to the next one, and an activity closes
+// the alert Tasks it answers (internal/alerts).
 func (h *ActivityHandler) Create(c *fiber.Ctx) error {
 	var form activityForm
 	if err := c.BodyParser(&form); err != nil {

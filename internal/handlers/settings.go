@@ -280,23 +280,30 @@ func (h *SettingsHandler) WeeklyDigestPreview(c *fiber.Ctx) error {
 	})
 }
 
-// SendWeeklyDigestTest: POST /admin/weekly-digest/test (Admin). Emails the
-// current digest to the calling Admin only, so they can check it arrives and
-// reads well; doesn't touch the Monday schedule.
+// SendWeeklyDigestTest: POST /admin/weekly-digest/test (Admin). Puts the
+// current digest in the calling Admin's own bell and, when SMTP is
+// configured, emails it to them too, so they can check it arrives and reads
+// well; doesn't touch the Monday schedule. sent_to is the address it was
+// emailed to, "" when it wasn't.
 func (h *SettingsHandler) SendWeeklyDigestTest(c *fiber.Ctx) error {
-	if !utils.MailEnabled(h.cfg) {
-		return utils.ValidationError(c, "Email isn't configured on the server (SMTP_HOST)", map[string][]string{"smtp": {"not_configured"}})
-	}
 	var me models.User
-	if err := h.DB.First(&me, middleware.CurrentUserID(c)).Error; err != nil || me.Email == "" {
-		return utils.ValidationError(c, "Your account has no email address", map[string][]string{"email": {"missing"}})
+	if err := h.DB.First(&me, middleware.CurrentUserID(c)).Error; err != nil {
+		return utils.Internal(c, "Failed to load your account")
 	}
-	weekly, err := digest.BuildWeekly(h.DB, h.cfg, time.Now())
+	now := time.Now()
+	weekly, err := digest.BuildWeekly(h.DB, h.cfg, now)
 	if err != nil {
 		return utils.Internal(c, "Failed to build weekly digest")
 	}
-	if err := utils.SendMail(h.cfg, me.Email, "[Test] "+weekly.Subject, weekly.Body); err != nil {
-		return utils.Internal(c, "Failed to send the test email")
+	if err := digest.Notify(h.DB, weekly, []uint{me.ID}, true, now); err != nil {
+		return utils.Internal(c, "Failed to send the test")
 	}
-	return utils.OK(c, fiber.Map{"sent_to": me.Email})
+	sentTo := ""
+	if utils.MailEnabled(h.cfg) && me.Email != "" {
+		if err := digest.SendMail(h.cfg, me.Email, "[Test] "+weekly.Subject, weekly.Body); err != nil {
+			return utils.Internal(c, "The test is in your notifications, but the email failed to send")
+		}
+		sentTo = me.Email
+	}
+	return utils.OK(c, fiber.Map{"sent_to": sentTo})
 }

@@ -64,7 +64,7 @@ func (h *NotificationHandler) liveNotifications(c *fiber.Ctx) *gorm.DB {
 // paginated (§1.4). `unread=true` narrows to unread ones.
 //
 // @Summary List my in-app notifications
-// @Description The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, content_request_dropped, content_idea_received, content_card_ready, content_card_overdue, content_post_due, content_results_due, lead_assigned, lead_uncontacted), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.
+// @Description The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, content_request_dropped, content_idea_received, content_card_ready, content_card_overdue, content_post_due, content_results_due, lead_assigned, lead_uncontacted, weekly_digest), newest first, each with the CRM record to open (related_type/related_id/related_name). weekly_digest is about no record: its data has the week and its figures. Any authenticated role.
 // @Tags notifications
 // @Security BearerAuth
 // @Produce json

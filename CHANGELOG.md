@@ -4,6 +4,15 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history: going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased: signals you can trust
+
+- **Added:** activity type `line` (a LINE chat), also on `/open/activities`. It counts as first contact with a Lead (`lead_status`), and lead scoring has the field `activity_line` with a default criterion, "LINE chat logged" (+5). An existing install keeps its own criteria: add one there to give it points. Chats logged as notes before this stay notes.
+- **Added:** `pipeline_coverage` in `GET /dashboard/summary`: this quarter's open Deals against what is left of the target, judged by the last 12 months' win rate (3x while fewer than 10 Deals have closed). Company-wide, whatever the filters. The old `pipeline_coverage_ratio` is unchanged. Spec §9.
+- **Changed:** the weekly pipeline digest no longer needs SMTP. Active Admins and Sales Managers get it in the bell (new notification kind `weekly_digest`, figures in the new `data`), and by email too when SMTP is configured. `POST /admin/weekly-digest/test` works without SMTP and then answers `sent_to: ""` instead of `422`. Spec §7.8, §8.7.
+- **Rules contract:** `activity_line` in the lead scoring fields.
+- **Migration:** nullable `notifications.data`, by `AutoMigrate`. **Deploy this API before the frontend.** Where the digest was never sent for lack of SMTP, the first hourly check after the deploy sends last week's.
+- **Tests:** `internal/handlers/dashboard_coverage_internal_test.go`, `tests/dashboard_coverage_forecast_test.go`, `tests/weekly_digest_test.go`, `tests/lead_first_contact_test.go`, `internal/scoring/scoring_test.go`.
+
 ## Unreleased: Marketing mode, less work by hand
 
 - **Added:** alerts, in-app only (spec §7.10 "Alerts"): `content_idea_received` (Sales sent an idea in), `content_request_dropped` (your idea was dropped, `body` is the reason), `content_card_ready` (the maker handed in the file), and three from a new background job: `content_post_due` (a post's time has come), `content_card_overdue` (once per due date, from 09:00) and `content_results_due` (one a week per person, from Monday 09:00). Who hears is decided in `internal/contentalert`.
