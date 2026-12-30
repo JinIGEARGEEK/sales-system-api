@@ -15,6 +15,20 @@ Entries before this file existed are reconstructed from git/PR history: going fo
 - **Migration:** nullable or defaulted columns only, by `AutoMigrate`. **Deploy this API before the frontend.** On the first run the job announces only posts due in the last 48 hours and cards late by up to 7 days, and sends that week's results reminder.
 - **Tests:** `internal/notifier/content_reminders_test.go`, `tests/marketing_automation_test.go`.
 
+## 2026-12-30: First contact with a Lead, and alerts that clean up after themselves
+
+- **Added:** alert Tasks close themselves. A Task created by a notification rule becomes `done` with the new `auto_closed_at` once its reason is gone (the Deal moved, the quote was accepted, the installment was paid), checked on the 15-minute rules pass and right after the write that settles it (`internal/alerts`). It sends `task.updated` and `task.completed` and marks its notification read, like a manual completion. Reopening such a Task clears `auto_closed_at` and keeps it open. Spec §7.6.
+- **Added:** rule type `lead`: a new Lead with nothing logged on it. The owner gets a Task, and with `owner_and_managers` the Sales Managers get the new notification kind `lead_uncontacted` 2 days later (straight away for a Lead without an active owner). Spec §8.8.
+- **Added:** rule type `deal_close_date`: an open Deal whose expected close date has passed, once per date.
+- **Added:** both are seeded, active, at 1 day ("New lead not contacted", "Close date passed") when no rule of that type exists. They only look back 14 and 30 days past the threshold, so the first start doesn't alert on everything old.
+- **Changed:** the `deal` idle rule counts activities logged on the Deal, not only stage changes, and can fire again in the same stage after another activity. Alerts already sent still hold for Deals nothing has happened on since.
+- **Changed:** the `quote` rule skips a Deal that isn't open, and the `contract` and `payment_installment` rules skip a Lost Deal.
+- **Changed:** `POST /activities` (and `/open/activities` when the key also has `leads:write`) with a call, email or meeting on a Lead in its first status moves it to the next one, under the same access rules and with the same side effects as `PATCH /leads/:id/status`. The `201` body then has `lead_status`.
+- **Added:** `lead_id`/`lead_name` on `GET /notification-log` rows of the `lead` type.
+- **Added:** optional `status` in the `PATCH /tasks/:id/toggle` body (also on `/open/tasks`): go to that status, and do nothing when the Task is already there. Without it the call flips as before.
+- **Migration:** `tasks.notification_log_id`, `tasks.auto_closed_at` (nullable) and `notification_logs.entity_type` (defaulted), by `AutoMigrate`. Alert Tasks from before this aren't linked and stay open until someone completes them. **Deploy this API before the frontend.**
+- **Tests:** `internal/alerts/alerts_test.go`, `internal/notifier/follow_up_rules_test.go`, `tests/alert_tasks_test.go`, `tests/lead_first_contact_test.go`, `cmd/api/seed_rules_test.go`.
+
 ## 2026-12-30: Marketing mode, working with Sales
 
 - **Added:** an idea sent to Marketing from a record, `POST /marketing/idea-requests` (`GET` lists the caller's own). It lands on the content board with `requested_by`, `related_type`/`related_id`, and the sender gets `content_request_posted` when its first post goes live. Spec §7.10 "With Sales".

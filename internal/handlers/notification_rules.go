@@ -73,7 +73,7 @@ func validateNotificationRuleForm(c *fiber.Ctx, form notificationRuleForm) bool 
 // Create: POST /admin/notification-rules.
 // Create godoc
 // @Summary Create a notification rule (Admin only)
-// @Description name, entity_type (deal|quote|contract|prospect|company|payment_installment|customer_product_renewal|contract_expiry), threshold_days (> 0) and recipient_role (owner|owner_and_managers) are required. is_active and create_task are optional and default to true; an explicit false is kept. create_task makes each firing also create a Task for the record's active owner (the in-app alert; the only one when SMTP is off).
+// @Description name, entity_type (deal|quote|contract|prospect|company|payment_installment|customer_product_renewal|contract_expiry|lead|deal_close_date), threshold_days (> 0) and recipient_role (owner|owner_and_managers) are required. is_active and create_task are optional and default to true; an explicit false is kept. create_task makes each firing also create a Task for the record's active owner (the in-app alert; the only one when SMTP is off).
 // @Tags admin/notification-rules
 // @Security BearerAuth
 // @Accept json

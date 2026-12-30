@@ -41,13 +41,17 @@ type notificationFiringRow struct {
 	// CompanyID/CompanyName: added alongside the "company" entity type
 	// (dormant-customer / upsell-targeting feature), same additive pattern as
 	// ProspectID/ProspectName above.
-	CompanyID   uint      `json:"company_id,omitempty"`
-	CompanyName string    `json:"company_name,omitempty"`
-	NotifiedAt  time.Time `json:"notified_at"`
+	CompanyID   uint   `json:"company_id,omitempty"`
+	CompanyName string `json:"company_name,omitempty"`
+	// LeadID/LeadName: the "lead" entity type, same pattern.
+	LeadID     uint      `json:"lead_id,omitempty"`
+	LeadName   string    `json:"lead_name,omitempty"`
+	NotifiedAt time.Time `json:"notified_at"`
 	// EntityID/Context: the raw NotificationLog key: the id of the rule's
 	// own entity type (e.g. a payment_installment or customer_product id,
 	// which DealID/CompanyID above resolve up from) and the dedupe context
-	// (a Deal stage, a Company tier, or a renewal/end date).
+	// (a Deal stage, a Company tier, a renewal/end/close date, or
+	// first/late for a Lead).
 	EntityID uint   `json:"entity_id"`
 	Context  string `json:"context"`
 }
@@ -105,6 +109,17 @@ func (h *NotificationLogHandler) List(c *fiber.Ctx) error {
 				EntityID: l.EntityID, Context: l.Context,
 			})
 
+		case models.NotificationEntityLead:
+			lead, ok := resolved.leads[l.EntityID]
+			if !ok || !CanWrite(c, lead.AssignedTo) {
+				continue
+			}
+			rows = append(rows, notificationFiringRow{
+				ID: l.ID, RuleName: rule.Name, EntityType: string(rule.EntityType),
+				LeadID: lead.ID, LeadName: lead.Name, NotifiedAt: l.NotifiedAt,
+				EntityID: l.EntityID, Context: l.Context,
+			})
+
 		case models.NotificationEntityCompany, models.NotificationEntityCustomerProductRenewal:
 			companyID := l.EntityID
 			if rule.EntityType == models.NotificationEntityCustomerProductRenewal {
@@ -157,6 +172,7 @@ func (h *NotificationLogHandler) List(c *fiber.Ctx) error {
 // resolveEntities so dealFor is a single map read, no query.
 type resolvedEntities struct {
 	prospects            map[uint]models.Prospect
+	leads                map[uint]models.Lead
 	companies            map[uint]models.Company
 	companyDealOwner     map[uint]*uint // company id -> most recent Deal's AssignedTo
 	deals                map[uint]models.Deal
@@ -176,7 +192,7 @@ type resolvedEntities struct {
 // workflow_rules.go) perform, just pre-batched instead of per-row.
 func (r resolvedEntities) dealFor(entityType models.NotificationEntityType, entityID uint) (models.Deal, bool) {
 	switch entityType {
-	case models.NotificationEntityDeal:
+	case models.NotificationEntityDeal, models.NotificationEntityDealCloseDate:
 		deal, ok := r.deals[entityID]
 		return deal, ok
 	case models.NotificationEntityQuote:
@@ -223,11 +239,11 @@ func dealIDsFor[T any](db *gorm.DB, ids []uint, getIDAndDealID func(T) (id, deal
 	return out
 }
 
-// resolveEntities batch-loads every Prospect/Company/Deal/Quote/Contract
+// resolveEntities batch-loads every Prospect/Lead/Company/Deal/Quote/Contract
 // List's row-building loop will need, grouped by rule.EntityType, so the loop
 // itself does zero further queries.
 func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, ruleByID map[uint]models.NotificationRule) resolvedEntities {
-	var prospectIDs, companyIDs, dealIDs, quoteIDs, contractIDs, installmentIDs, customerProductIDs []uint
+	var prospectIDs, leadIDs, companyIDs, dealIDs, quoteIDs, contractIDs, installmentIDs, customerProductIDs []uint
 	for _, l := range logs {
 		rule, ok := ruleByID[l.RuleID]
 		if !ok {
@@ -236,9 +252,11 @@ func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, 
 		switch rule.EntityType {
 		case models.NotificationEntityProspect:
 			prospectIDs = append(prospectIDs, l.EntityID)
+		case models.NotificationEntityLead:
+			leadIDs = append(leadIDs, l.EntityID)
 		case models.NotificationEntityCompany:
 			companyIDs = append(companyIDs, l.EntityID)
-		case models.NotificationEntityDeal:
+		case models.NotificationEntityDeal, models.NotificationEntityDealCloseDate:
 			dealIDs = append(dealIDs, l.EntityID)
 		case models.NotificationEntityQuote:
 			quoteIDs = append(quoteIDs, l.EntityID)
@@ -258,6 +276,7 @@ func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, 
 
 	resolved := resolvedEntities{
 		prospects:        map[uint]models.Prospect{},
+		leads:            map[uint]models.Lead{},
 		companies:        map[uint]models.Company{},
 		companyDealOwner: map[uint]*uint{},
 		deals:            map[uint]models.Deal{},
@@ -273,6 +292,14 @@ func (h *NotificationLogHandler) resolveEntities(logs []models.NotificationLog, 
 		h.DB.Where("id IN ?", prospectIDs).Find(&prospects)
 		for _, p := range prospects {
 			resolved.prospects[p.ID] = p
+		}
+	}
+
+	if len(leadIDs) > 0 {
+		var leads []models.Lead
+		h.DB.Where("id IN ?", leadIDs).Find(&leads)
+		for _, l := range leads {
+			resolved.leads[l.ID] = l
 		}
 	}
 

@@ -666,7 +666,7 @@ interface Activity {
 | Method | Path | Status | Description |
 |---|---|---|---|
 | `GET` | `/activities` | 🟢 | Filters: `related_type`, `related_id` (required together), `type`. Backs the timeline on Deal/Company/Contact detail pages. **2026-09-25 (server-side paging for `/crm/activities`):** `related_type` may now be sent alone (every activity on that kind of record; `related_id` without `related_type` is still a 400); new `search` (case-insensitive literal substring on subject/notes **or** the linked record's display name). New `include_stage_changes=true` interleaves Deal stage-change history (the `deal`/`stage_changed` audit rows `GET /audit-log` already exposes to every pipeline role) into the same list via a SQL `UNION ALL`, so it is filtered, counted, sorted (`created_at`, newest first by default) and paged server-side. Those rows come back as `{ kind: "stage_change", type: "stage_change", related_type: "deal", related_id: <deal id>, from_stage, to_stage, created_by, created_at }`; real activities get `kind: "activity"` (ids are unique per kind only: key rows by kind+id). `type=stage_change` narrows to stage rows, any other `type` or a `related_type` other than `deal` drops them, and `search` matches a stage row's from/to stage or its Deal's title. Ignored (plain list returned) for a role outside the audit-log gate (e.g. Production). Without the flag the response is exactly the plain Activity list, so detail-page timelines are unaffected. |
-| `POST` | `/activities` | 🟢 | Create: `FR-CRM-031`'s manual entry form. `created_at` (added 2026-09-10, optional) lets a caller backdate a manually-logged Activity, e.g. "mark as contacted on `<past date>`" from the Company page: rejected (`422`) if it's in the future; omitted, GORM's default `created_at` convention stamps the current time as usual. |
+| `POST` | `/activities` | 🟢 | Create: `FR-CRM-031`'s manual entry form. `created_at` (added 2026-09-10, optional) lets a caller backdate a manually-logged Activity, e.g. "mark as contacted on `<past date>`" from the Company page: rejected (`422`) if it's in the future; omitted, GORM's default `created_at` convention stamps the current time as usual. **First contact (2026-12-30):** a `call`, `email` or `meeting` on a Lead still in the default Lead status (the first active one) moves it to the next active status by `sort_order`, with everything `PATCH /leads/:id/status` does (company activity, card position, rescore, `lead.updated`). Only if that next status has no qualified/disqualified/parked flag, the Lead isn't converted, and the caller could have made the move (a sales pipeline role, the ownership rule; an API key also needs `leads:write`). The `201` body then has `lead_status`, the new status name; the key is absent when nothing moved. A failed move is logged and the activity still saves. The write also closes the alert Tasks it answers (§7.6). |
 | `PUT` | `/activities/:id` | 🟢 | Edit (added 2026-12-04): **author only** (`created_by_id` = caller; anyone else, managers and Admin included, gets `403`). Body `{ type?, subject, notes, mentioned_user_ids? }`: `type` omitted/empty keeps the current one; `subject` and `notes` are replaced, and can't both be blank (`422` on `notes`). The record it's on (`related_type`/`related_id`) and `created_at` can't change. Mentions are re-resolved against the new `notes` like on create; only a teammate the note didn't already mention gets a `mention` notification. Stamps `edited_at`. Activities now also return `created_by_id` (the author's user id) and `edited_at` (`null` until edited). |
 | `DELETE` | `/activities/:id` | 🟢 | Delete. |
 | **Side effect, not a separate endpoint** | - | Added 2026-09-10. `DealHandler.Update`/`UpdateStage`, `LeadHandler.Update`, and `ProspectHandler.Update`/`Convert` each write a `type: "note"` company-scoped Activity (`utils.LogCompanyActivity`, same transaction as the save) whenever the record's `stage`/`status` actually changes; this is what makes `Company.last_activity_at` (§4) reflect that the customer was actually contacted, rather than only counting a manually-logged Activity. A no-op save that resubmits the same `stage`/`status` (the "edit this record" case, not an actual transition) does not log one. |
@@ -849,6 +849,7 @@ interface Task {
   campaign_id: number | null   // added: optional link to a Campaign (§7.7); null for ordinary, ungrouped Tasks
   notified_at: string | null           // when the due reminder went out (read-only; cleared by a due_date change)
   overdue_notified_at: string | null   // added 2026-12-02, when the one overdue reminder went out (read-only)
+  auto_closed_at: string | null        // added 2026-12-30: when an alert Task closed itself (read-only; see below)
   created_at: string
 }
 ```
@@ -858,11 +859,28 @@ interface Task {
 | `GET` | `/tasks` | 🟢 | Filters: `related_type`+`related_id`, `status`, `assigned_to`. `status=pending` powers the dashboard's "Upcoming Follow-ups" widget across all related records: support that query without requiring `related_type`/`related_id`. **2026-09-25 (server-side paging for `/crm/tasks`):** also accepts `related_type` alone (every task on that kind of record); `assigned_to=unassigned`; `search` (case-insensitive literal substring, `%`/`_` are not wildcards, on title/description **or** the linked record's display name, Deal title, Contact/Company/Prospect/Lead name); `business_unit` (tasks whose linked Deal/Prospect/Lead has that business unit, Contact/Company-linked tasks never match); `due_from` (inclusive) / `due_before` (exclusive) bounds on `due_date`, each an RFC 3339 timestamp (the Tasks page sends the viewer's local midnight with offset, so "today" is the viewer's today) or a bare `YYYY-MM-DD` (server-local midnight, Asia/Bangkok, UTC midnight before 2026-09-27); an unparseable value is a 422. `sort` allows `created_at` (default `-created_at`), `due_date`, `title`. The Tasks page issues one query per due-date group (Overdue: `status=pending&due_before=<today>`; Today: `due_from=<today>&due_before=<tomorrow>`; Upcoming: `due_from=<tomorrow>`; Done: `status=done`), each paged independently. |
 | `POST` | `/tasks` | 🟢 | Create. `title` is required and `priority` must be valid (`422`). `assigned_to` must be an active user in a sales-pipeline role (Admin/Sales Rep/Sales Manager/Marketing), else `422` on field `assigned_to` (`validateAssignee`, same as Deals/Leads/Prospects); a Sales Rep/Marketing caller may only name themselves (`403`). `null` (unassigned) is fine. |
 | `PATCH` | `/tasks/:id` | 🟢 | Partial update of `title`/`description`/`due_date`/`priority`/`assigned_to` (since 2026-12-12 an omitted key keeps its value, `assigned_to: null` unassigns; before, every field was written; `related_type`/`related_id` are fixed after create and status changes go through toggle). The caller must be able to write the task (`403`). `assigned_to` gets the same `403` rule as Create, and the `422` check only when it changes, so a task whose owner was since deactivated can still be edited. |
-| `PATCH` | `/tasks/:id/toggle` | 🟢 | Flips `pending`⇄`done`: mirrors `stores/tasks.ts`'s `toggleDone`. Optional body `{ outcome }` (**added 2026-12-04**): `interested` / `not_now` / `not_interested` / `no_answer` / `wrong_contact`, stored on `tasks.outcome` when the call marks the task done (unknown value → 422); reopening clears it. No body = done without an outcome, as before. The frontend asks for it only on campaign tasks (the Done menu's "How did it go?"). |
+| `PATCH` | `/tasks/:id/toggle` | 🟢 | Flips `pending`⇄`done`: mirrors `stores/tasks.ts`'s `toggleDone`. Optional body `{ outcome }` (**added 2026-12-04**): `interested` / `not_now` / `not_interested` / `no_answer` / `wrong_contact`, stored on `tasks.outcome` when the call marks the task done (unknown value → 422); reopening clears it. No body = done without an outcome, as before. The frontend asks for it only on campaign tasks (the Done menu's "How did it go?"). Reopening a Task that closed itself also clears `auto_closed_at`, and it won't close itself again. Optional `status` in the body (**added 2026-12-30**, `pending` / `done`, else 422) is the status to go to: a Task already there is returned unchanged. The frontend always sends it, because a plain flip on a Task that has just closed itself **reopens** it. |
 | `PATCH` | `/tasks/bulk-mark-done` | 🟢 | Body: `{ ids: number[] }`. `FR-CRM-032`'s bulk mark-done on the all-tasks page. Unlike Deal/Lead bulk endpoints (Admin/Sales-Manager only), this is open to every authenticated role: ownership is enforced per row (the same `assigned_to`-or-unassigned rule `PATCH /tasks/:id/toggle` uses), since a Sales Rep bulk-clearing their own backlog is the primary use case. A forbidden row rolls back the whole call: no partial apply. |
 | `PATCH` | `/tasks/bulk-reassign` | 🟢 | Body: `{ ids: number[], assigned_to: number \| null }`. Same per-row ownership rule as above, checked against both the new assignee (once, up front) and each task's current assignee (per row): a Sales Rep may bulk-reassign their own tasks to themselves/unassigned, not to a different rep. A non-null `assigned_to` must pass the same active sales-role check as Create (`422` on `assigned_to`). |
 | `DELETE` | `/tasks/:id` | 🟢 | Hard delete (Tasks have no Trash). Same ownership rule as toggle (`403`). |
 | - | *(reminder notifications)* | 🟢 | `FR-CRM-032`'s "notification on due", **in-app since 2026-12-02** (§7.8). The 15-minute notifier pass (`internal/notifier/task_reminders.go`) claims each pending task once its `due_date` passes (conditional `UPDATE` of `notified_at`, at most once across instances) and, in the same transaction, writes a `task_due` notification for its active assignee; an email follows only when SMTP is configured. A task still pending 24 h after its due date gets one `task_overdue` notification, claimed the same way on the new `overdue_notified_at`. A workflow rule's alert Task (§8.8) gets its `task_due` notification when the rule creates it. `PATCH /tasks/:id` with a different `due_date` (a snooze) clears both stamps, so the reminders fire again for the new date. Tasks already past due when the column was added were stamped at migration, so no backlog fires. |
+
+**Alert Tasks close themselves (2026-12-30).** A Task a notification rule created (§8.8) is marked `done` with `auto_closed_at` set once its reason is gone; `null` means a person completed it. `internal/alerts` checks every open one on the 15-minute rules pass (those of deactivated rules too), and right after the writes that usually settle one, for that record: an activity, a Lead or Potential Customer update, status move or conversion, a Deal update or stage move, a quote or contract save, a quote delete, a contract upload, a payment, an installment change, a customer product update. It sends `task.updated` and `task.completed` and marks the Task's notification read, like a manual completion. The reason is gone when:
+
+| Rule | Closes when |
+|---|---|
+| `deal` | the Deal is closed, changed stage, or has an activity since the alert |
+| `deal_close_date` | the Deal is closed, or the date was changed or cleared |
+| `quote` | the quote is no longer Sent, its Deal is closed, or its validity date moved out past the window (one that simply expired stays open) |
+| `contract` | the contract is no longer Draft/Sent, or its Deal was lost |
+| `contract_expiry` | the end date changed |
+| `payment_installment` | it is paid, its Deal was lost, its due date moved out past the window, or its "overdue" Task replaced the "due soon" one |
+| `customer_product_renewal` | the product isn't Active any more, or the renewal date changed |
+| `prospect` | it was updated, changed status, or has an activity since the alert |
+| `lead` | anything was logged on it, or it was converted or left active work |
+| `company` | it has a company activity since, or was archived |
+
+A deleted record closes its alert Tasks too. Tasks created before 2026-12-30 aren't linked to their alert and stay as they are.
 
 **Task owners are sales-role users.** Production can't be given a Task: §1.7 limits it to Project `status`/`production_reference`, the frontend shows Production no Task lists, and moving a user to Production already hands their pending Tasks to a `reassign_to` user (§2 `PUT /users/:id`). So task `assigned_to` uses the same `validateAssignee` rule as Deals/Leads/Prospects rather than a looser "any active user" check. `FOCUSABLE_ROLES` in the frontend is the Admin's view-as switcher, not a list of task owners. Existing Tasks already owned by a Production or inactive user are left alone; they can still be edited and toggled.
 
@@ -937,6 +955,7 @@ type NotificationKind = 'task_due' | 'task_overdue' | 'mention'
   | 'content_request_dropped' | 'content_idea_received' | 'content_card_ready'      // §7.10 "Alerts",
   | 'content_card_overdue' | 'content_post_due' | 'content_results_due'             // the same
   | 'lead_assigned'                             // related_type 'lead'
+  | 'lead_uncontacted'                          // §8.8 rule "lead"; related_type 'lead'
 
 interface Notification {
   id: number
@@ -945,10 +964,11 @@ interface Notification {
   task_id: number | null       // task_due / task_overdue
   activity_id: number | null   // mention
   content_card_id: number | null // every content_* kind
-  lead_id: number | null       // lead_assigned
+  lead_id: number | null       // lead_assigned / lead_uncontacted
   actor_id: number | null      // the mentioning user; null for task reminders
   title: string                // Task title / Activity subject when it fired
-  body: string                 // mention: the first 140 characters of the notes; content_* kinds: see §7.10 "Alerts"; '' otherwise
+  body: string                 // mention: the first 140 characters of the notes; content_* kinds: see §7.10 "Alerts";
+                               // lead_uncontacted: the Lead owner's name, '' if unowned; '' otherwise
   read_at: string | null
   created_at: string
   // Resolved when listing, from the Task/Activity as it is now (so a merge
@@ -962,7 +982,7 @@ interface Notification {
 }
 ```
 
-Who gets what: `task_due`; a pending Task's active assignee when its `due_date` passes, or when a workflow rule creates an alert Task for them (§7.6 reminder row); `task_overdue`; the same assignee once more if the Task is still pending 24 h after its due date; `mention`; each teammate a new Activity's notes @mention (§7.2); `content_request_posted`: whoever sent an idea to Marketing, once, when its first post goes live; `lead_assigned`: the new owner of a Lead when someone else converts a Potential Customer into it, creates it for them or changes its owner (not on a bulk reassign). A notification whose Task, Activity, card or Lead has been deleted is no longer listed or counted. The other `content_*` kinds: §7.10 "Alerts".
+Who gets what: `task_due`; a pending Task's active assignee when its `due_date` passes, or when a workflow rule creates an alert Task for them (§7.6 reminder row); `task_overdue`; the same assignee once more if the Task is still pending 24 h after its due date; `mention`; each teammate a new Activity's notes @mention (§7.2); `content_request_posted`: whoever sent an idea to Marketing, once, when its first post goes live; `lead_assigned`: the new owner of a Lead when someone else converts a Potential Customer into it, creates it for them or changes its owner (not on a bulk reassign); `lead_uncontacted`: every active Sales Manager, once per Lead, from a `lead` rule with `owner_and_managers` (§8.8). A notification whose Task, Activity, card or Lead has been deleted is no longer listed or counted. The other `content_*` kinds: §7.10 "Alerts".
 
 | Method | Path | Status | Description |
 |---|---|---|---|
@@ -1544,10 +1564,12 @@ interface LeadEvent { id: number; lead_id: number; type: LeadEventType; note: st
 
 `GET /leads` also accepts `sort=-score` (the priority order: score, then `last_engaged_at` most recent first, then newest id) and `sort=score`.
 
-**Workflow notification rules** (`FR-CRM-100`–`102`, `prospect` added `FR-CRM-107`, `company` added for the dormant-customer / upsell-targeting feature): Admin-configurable thresholds for the in-app "this needs attention" notifications (a Deal idle in-stage, a Quote about to expire, a Contract stuck unsigned, a Prospect gone stale, a Company gone quiet):
+**Workflow notification rules** (`FR-CRM-100`–`102`, `prospect` added `FR-CRM-107`, `company` added for the dormant-customer / upsell-targeting feature): Admin-configurable thresholds for the in-app "this needs attention" notifications (a Deal idle in-stage, a Quote about to expire, a Contract stuck unsigned, a Prospect gone stale, a Company gone quiet, a new Lead nobody contacted, a Deal past its close date):
 
 ```ts
 type NotificationEntityType = 'deal' | 'quote' | 'contract' | 'prospect' | 'company' | 'payment_installment'
+  | 'customer_product_renewal' | 'contract_expiry'
+  | 'lead' | 'deal_close_date'   // added 2026-12-30
 type NotificationRecipientRole = 'owner' | 'owner_and_managers'
 
 interface NotificationRule {
@@ -1555,7 +1577,9 @@ interface NotificationRule {
   name: string
   entity_type: NotificationEntityType   // column widened varchar(16) → varchar(32) 2026-09-15 so
                                           // 'payment_installment' (20 chars) fits
-  threshold_days: number   // "deal": days idle in its current stage. "quote": days until validity_date.
+  threshold_days: number   // "deal": days since the last stage change or activity on the Deal
+                             // (activities count since 2026-12-30). "quote": days until
+                             // validity_date, on an open Deal.
                              // "contract": days sitting Draft/Sent without being signed.
                              // "prospect": days since updated_at with no change, while status is
                              // not yet Converted/Disqualified (added 2026-09-03, FR-CRM-107).
@@ -1570,6 +1594,11 @@ interface NotificationRule {
                              // and "already overdue" in one condition, same single-direction
                              // shape every other entity_type above uses. Since 2026-09-27 it
                              // fires once while due soon and once more when overdue.
+                             // "lead": days since created_at with nothing logged on a Lead still
+                             // in active work (not converted, not in a qualified/disqualified/
+                             // parked status). Not for a Lead older than threshold_days + 14.
+                             // "deal_close_date": days since an open Deal's expected_close_date
+                             // passed, at most threshold_days + 30.
   recipient_role: NotificationRecipientRole
   is_active: boolean
   created_at: string
@@ -1579,10 +1608,12 @@ interface NotificationLogEntry {
   id: number
   rule_id: number
   entity_id: number
-  context: string          // the dedupe key per entity: Deal stage ("deal"), Prospect status
+  context: string          // the dedupe key per entity: Deal stage ("deal"; "<stage>|<time>" when it
+                           // fires again there after another activity), Prospect status
                            // ("prospect"), stale tier ("company"), "due_soon"/"overdue"
                            // ("payment_installment", since 2026-09-27), the date
-                           // (renewal/contract_expiry); "" for "quote"/"contract"
+                           // (renewal/contract_expiry/deal_close_date), "first"/"late" ("lead");
+                           // "" for "quote"/"contract"
   notified_at: string
 }
 ```
@@ -1591,7 +1622,11 @@ interface NotificationLogEntry {
 |---|---|---|---|
 | `GET` / `POST` | `/admin/notification-rules` | Admin | List / create a `NotificationRule`. |
 | `PATCH` / `DELETE` | `/admin/notification-rules/:id` | Admin | Update / delete. |
-| `GET` | `/notification-log` | any authenticated | Recent rule firings for the caller's own entities (per-row ownership scoping happens inside the handler, not a role gate): powers an in-app notification feed. |
+| `GET` | `/notification-log` | any authenticated | Recent rule firings for the caller's own entities (per-row ownership scoping happens inside the handler, not a role gate): powers an in-app notification feed. A row names its record: `deal_id`/`deal_title`, `prospect_id`/`prospect_name`, `company_id`/`company_name` or (rule type `lead`) `lead_id`/`lead_name`. |
+
+**New Lead not contacted (`lead`, 2026-12-30).** The owner gets a Task (context `first`). With `owner_and_managers`, every active Sales Manager gets a `lead_uncontacted` bell notification 2 days later if there is still nothing logged (context `late`); a Lead with no active owner goes to them straight away, and its owner gets the Task once it has one.
+
+**Seeded rules.** At startup a deployment with no rule of that type gets "Product renewal coming up", "Contract ending soon" (30 days, owner) and, since 2026-12-30, "New lead not contacted" (`lead`, 1 day, `owner_and_managers`) and "Close date passed" (`deal_close_date`, 1 day, owner), all active.
 
 Rule owner (since 2026-09-27): a firing's Task and owner email go only to an **active** owner. A deactivated owner counts as no owner: with `owner_and_managers` the managers are still emailed and the firing is logged; with nobody at all to alert nothing is logged, so the rule fires for whoever the record is reassigned to.
 

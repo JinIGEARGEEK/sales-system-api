@@ -717,12 +717,12 @@ func (OpenAPIDocs) ActivitiesList() {}
 
 // ActivitiesCreate godoc
 // @Summary Log an activity (Open API)
-// @Description Body: type, subject, notes (sanitized HTML or plain text, max 20000 bytes), related_type, related_id. Shows on the record's timeline in the CRM. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.
+// @Description Body: type, subject, notes (sanitized HTML or plain text, max 20000 bytes), related_type, related_id. Shows on the record's timeline in the CRM. A call, email or meeting on a Lead still in its first status moves it to the next one when the key also has leads:write; lead_status is then the new status, absent otherwise. Needs the activities:write scope. See docs/OPEN_API_GUIDE.md.
 // @Tags open
 // @Security ApiKeyAuth
 // @Accept json
 // @Produce json
-// @Success 201 {object} models.Activity
+// @Success 201 {object} handlers.createdActivity
 // @Failure 401 {object} map[string]interface{} "Missing or invalid X-API-Key"
 // @Failure 403 {object} map[string]interface{} "Key lacks the scope, or its owner's role can't do this"
 // @Router /open/activities [post]

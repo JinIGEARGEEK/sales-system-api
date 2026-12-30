@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -197,7 +198,11 @@ func (h *TaskHandler) replace(c *fiber.Ctx) error {
 	return utils.OK(c, task)
 }
 
-// Toggle: PATCH /tasks/:id/toggle. Flips pending<->done.
+// Toggle: PATCH /tasks/:id/toggle. Flips pending<->done, or with a `status`
+// in the body goes to that status and changes nothing if the Task is already
+// there: an alert Task can close itself (internal/alerts) while someone's
+// screen still shows it open, and their Done must not reopen it. Reopening
+// clears the outcome and auto_closed_at.
 func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 	var task models.Task
 	if err := utils.FindByID(c, h.DB, &task, "Task not found"); err != nil {
@@ -207,8 +212,9 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 		return utils.Forbidden(c, "Not authorized to update this task")
 	}
 
-	// Optional body {"outcome": "..."}; how the follow-up went, recorded
-	// when this call marks the task done. Older clients send no body.
+	// Optional body {"status": "...", "outcome": "..."}; outcome is how the
+	// follow-up went, recorded when this call marks the task done. Older
+	// clients send no body.
 	var form taskToggleForm
 	if len(c.Body()) > 0 {
 		if err := c.BodyParser(&form); err != nil {
@@ -217,6 +223,14 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 	}
 	if form.Outcome != nil && *form.Outcome != "" && !models.IsValidTaskOutcome(*form.Outcome) {
 		return utils.ValidationError(c, "outcome is invalid", map[string][]string{"outcome": {"invalid"}})
+	}
+	if form.Status != nil {
+		if *form.Status != models.TaskStatusPending && *form.Status != models.TaskStatusDone {
+			return utils.ValidationError(c, "status is invalid", map[string][]string{"status": {"invalid"}})
+		}
+		if *form.Status == task.Status {
+			return utils.OK(c, task)
+		}
 	}
 
 	if task.Status == models.TaskStatusPending {
@@ -229,6 +243,14 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 		task.Status = models.TaskStatusPending
 		// Reopened: the old outcome no longer describes it.
 		task.Outcome = nil
+		// An alert Task whose reason is gone would be closed again within
+		// minutes. Whoever reopens it wants to keep it, so from here on it is
+		// an ordinary Task. One reopened while its reason still holds (an
+		// undo) goes on closing by itself.
+		if task.AutoClosedAt != nil || (task.NotificationLogID != nil && alerts.ReasonGone(h.DB, task.ID)) {
+			task.AutoClosedAt = nil
+			task.NotificationLogID = nil
+		}
 	}
 	if err := h.DB.Save(&task).Error; err != nil {
 		return utils.Internal(c, "Failed to toggle task")
@@ -241,6 +263,7 @@ func (h *TaskHandler) Toggle(c *fiber.Ctx) error {
 }
 
 type taskToggleForm struct {
+	Status  *models.TaskStatus  `json:"status"`
 	Outcome *models.TaskOutcome `json:"outcome"`
 }
 

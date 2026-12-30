@@ -8,6 +8,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -181,6 +182,7 @@ func (h *ContractHandler) saveContract(c *fiber.Ctx, contract *models.Contract, 
 		return respondLifecycleErr(c, err, "Contract not found", "Failed to update contract")
 	}
 	webhooks.Emit(h.DB, models.EventContractUpdated, contract)
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, contract.DealID)
 	return utils.OK(c, contract)
 }
 

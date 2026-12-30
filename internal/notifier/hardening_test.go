@@ -166,6 +166,7 @@ func TestQuoteExpiringRule(t *testing.T) {
 	_, db := testutil.App(t)
 	owner := testutil.CreateUser(t, db, models.RoleSalesRep)
 	deal := seedDealForNotifier(t, db, &owner.ID)
+	openDeal(t, db, deal)
 	now := time.Now()
 	date := func(days int) *string { s := now.AddDate(0, 0, days).Format("2006-01-02"); return &s }
 	number := "QT2026090001"
@@ -329,6 +330,7 @@ func TestQuoteExpiringRule_LastValidDayStillFires(t *testing.T) {
 	_, db := testutil.App(t)
 	owner := testutil.CreateUser(t, db, models.RoleSalesRep)
 	deal := seedDealForNotifier(t, db, &owner.ID)
+	openDeal(t, db, deal)
 	now := time.Date(2026, 9, 28, 10, 0, 0, 0, time.Local)
 	lastDay := "2026-09-28"
 	require.NoError(t, db.Create(&models.Quote{DealID: deal.ID, Status: models.QuoteStatusSent, ValidityDate: &lastDay}).Error)

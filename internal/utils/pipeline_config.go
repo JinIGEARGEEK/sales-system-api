@@ -61,6 +61,26 @@ func DefaultLeadStage(db *gorm.DB) models.LeadStatus {
 	return models.LeadStatusNew
 }
 
+// NextLeadStage is the active status right after name by sort order, or "" if
+// there is none or it carries a meaning (qualified, disqualified or parked).
+func NextLeadStage(db *gorm.DB, name models.LeadStatus) models.LeadStatus {
+	var stages []models.LeadStage
+	if err := db.Where("is_active = ?", true).Order("sort_order, id").Find(&stages).Error; err != nil {
+		return ""
+	}
+	for i := 0; i < len(stages)-1; i++ {
+		if stages[i].Name != string(name) {
+			continue
+		}
+		next := stages[i+1]
+		if next.IsQualifiedStage || next.IsDisqualifiedStage || next.IsParkedStage {
+			return ""
+		}
+		return models.LeadStatus(next.Name)
+	}
+	return ""
+}
+
 // QualifiedLeadStage is the stage flagged is_qualified_stage (where Convert
 // moves a Lead), else the seeded "Qualified".
 func QualifiedLeadStage(db *gorm.DB) models.LeadStatus {

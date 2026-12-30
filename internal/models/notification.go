@@ -53,6 +53,9 @@ const (
 	// a converted Potential Customer, a new Lead or a changed owner (not
 	// bulk reassigns).
 	NotificationKindLeadAssigned NotificationKind = "lead_assigned"
+	// NotificationKindLeadUncontacted: a new Lead nobody has contacted yet,
+	// brought to the Sales Managers by a "lead" notification rule.
+	NotificationKindLeadUncontacted NotificationKind = "lead_uncontacted"
 )
 
 // Notification is one in-app alert for one user: the bell in the top bar.
@@ -79,14 +82,15 @@ type Notification struct {
 	// ContentCardID: the marketing content card the alert is about; listed
 	// as related_type "content_card" / related_id.
 	ContentCardID *uint `gorm:"index" json:"content_card_id"`
-	// LeadID: the Lead of a lead_assigned alert.
+	// LeadID: the Lead of a lead_assigned or lead_uncontacted alert.
 	LeadID *uint `gorm:"index" json:"lead_id"`
 	// ActorID, who caused it: the mentioning user. Nil for task reminders.
 	ActorID *uint `json:"actor_id"`
 	// Title: the Task title or the Activity subject at the time of the
 	// alert, so the list reads the way it did when it fired.
 	Title string `json:"title"`
-	// Body: the start of the Activity notes for a mention; "" otherwise.
+	// Body: the start of the Activity notes for a mention, the Lead owner's
+	// name for lead_uncontacted ("" when nobody owns it); "" otherwise.
 	Body      string     `json:"body"`
 	ReadAt    *time.Time `gorm:"index:idx_notifications_user_read,priority:2" json:"read_at"`
 	CreatedAt time.Time  `gorm:"index" json:"created_at"`

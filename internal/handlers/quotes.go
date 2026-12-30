@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/alerts"
 	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -686,6 +687,7 @@ func (h *QuoteHandler) Delete(c *fiber.Ctx) error {
 	}
 	// Hard delete: an uploaded quote PDF goes with it.
 	removeUpload(h.Storage, quote.FileURL)
+	alerts.ResolveFor(h.DB, models.RelatedTypeDeal, quote.DealID)
 	return utils.NoContent(c)
 }
 
