@@ -230,7 +230,9 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		oldMqlThreshold != settings.LeadScoringMqlThreshold || oldRequireSignedContract != settings.RequireSignedContractBeforeWon ||
 		oldWeeklyDigest != settings.WeeklyDigestEnabled || oldProfile != settings.CompanyProfile ||
 		oldCampaignMax != settings.CampaignMaxTargets
-	err := utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error { return tx.Omit("last_weekly_digest_at").Save(&settings).Error },
+	err := utils.SaveWithAudit(h.DB, func(tx *gorm.DB) error {
+		return tx.Omit("last_weekly_digest_at", "last_results_reminder_at").Save(&settings).Error
+	},
 		changed, "settings", settings.ID, "updated", before, after, middleware.CurrentUserID(c))
 	if err != nil {
 		return utils.Internal(c, "Failed to update settings")

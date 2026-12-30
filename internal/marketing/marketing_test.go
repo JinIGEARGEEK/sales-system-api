@@ -119,3 +119,24 @@ func TestNextAction(t *testing.T) {
 	code, _, _ = NextAction(ActionInput{Today: today, HasResults: true})
 	assert.Equal(t, ActionPostRegularly, code)
 }
+
+func TestRepeatDue(t *testing.T) {
+	d := models.DefaultContentStageDays
+	for _, tc := range []struct {
+		posted string
+		repeat models.ContentRepeat
+		format models.ContentFormat
+		today  string
+		want   string
+	}{
+		{"2026-12-30", models.ContentRepeatWeekly, models.ContentFormatReel, "2026-12-30", "2027-01-02"},
+		{"2026-12-30", models.ContentRepeatBiweekly, models.ContentFormatVideo, "2026-12-30", "2027-01-07"},
+		// 31 January + a month is 28 February.
+		{"2027-01-31", models.ContentRepeatMonthly, models.ContentFormatPhoto, "2027-01-31", "2027-02-26"},
+		// Marked late: still two days for the script.
+		{"2026-12-20", models.ContentRepeatWeekly, models.ContentFormatVideo, "2026-12-30", "2027-01-01"},
+	} {
+		got := RepeatDue(day(tc.posted), tc.repeat, tc.format, d, day(tc.today))
+		assert.Equal(t, tc.want, got.Format("2006-01-02"), "%s %s", tc.posted, tc.repeat)
+	}
+}

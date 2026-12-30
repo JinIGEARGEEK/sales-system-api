@@ -747,6 +747,11 @@ definitions:
         $ref: '#/definitions/gorm.DeletedAt'
       deleted_by:
         type: integer
+      drop_reason:
+        description: |-
+          DropReason: why it was dropped, told to whoever sent it in from Sales;
+          "" while it isn't dropped.
+        type: string
       due_date:
         description: |-
           DueDate is reset on every stage change (see marketing.DueDate) and can
@@ -795,6 +800,12 @@ definitions:
         description: |-
           RelatedType/RelatedID: the Lead, Deal, ... the idea came up on ("" /
           nil = none).
+      repeat:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentRepeat'
+        description: |-
+          Repeat: how often this piece comes back; "none" again once the next
+          one has been added, so posting it a second time adds nothing.
       requested_by:
         description: |-
           RequestedBy: who sent the idea in from Sales (POST
@@ -820,6 +831,11 @@ definitions:
     type: object
   github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting:
     properties:
+      caption_ending:
+        description: |-
+          CaptionEnding closes every caption written for this channel (hashtags,
+          contact line); "{link}" in it stands for the post's tracked link.
+        type: string
       channel:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
       days_ahead:
@@ -918,6 +934,18 @@ definitions:
     - ContentPostPosted
     - ContentPostFailed
     - ContentPostCancelled
+  github_com_igeargeek_sales-system-api_internal_models.ContentRepeat:
+    enum:
+    - none
+    - weekly
+    - biweekly
+    - monthly
+    type: string
+    x-enum-varnames:
+    - ContentRepeatNone
+    - ContentRepeatWeekly
+    - ContentRepeatBiweekly
+    - ContentRepeatMonthly
   github_com_igeargeek_sales-system-api_internal_models.ContentSource:
     enum:
     - manual
@@ -1908,6 +1936,12 @@ definitions:
     - team_card_mention
     - content_card_assigned
     - content_request_posted
+    - content_idea_received
+    - content_request_dropped
+    - content_card_ready
+    - content_post_due
+    - content_card_overdue
+    - content_results_due
     - lead_assigned
     type: string
     x-enum-varnames:
@@ -1918,6 +1952,12 @@ definitions:
     - NotificationKindTeamCardMention
     - NotificationKindContentCardAssigned
     - NotificationKindContentRequestPosted
+    - NotificationKindContentIdeaReceived
+    - NotificationKindContentRequestDropped
+    - NotificationKindContentCardReady
+    - NotificationKindContentPostDue
+    - NotificationKindContentCardOverdue
+    - NotificationKindContentResultsDue
     - NotificationKindLeadAssigned
   github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole:
     enum:
@@ -3529,6 +3569,20 @@ definitions:
           type: integer
         type: array
     type: object
+  internal_handlers.channelSettingForm:
+    properties:
+      caption_ending:
+        description: 'CaptionEnding: omitted = kept, "" clears.'
+        type: string
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      days_ahead:
+        type: integer
+      enabled:
+        type: boolean
+      time:
+        type: string
+    type: object
   internal_handlers.companyForm:
     properties:
       address:
@@ -3636,6 +3690,9 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      drop_reason:
+        description: DropReason (PATCH only), with stage dropped.
+        type: string
       due_date:
         type: string
       file_public:
@@ -3655,6 +3712,8 @@ definitions:
       length:
         type: string
       note:
+        type: string
+      repeat:
         type: string
       script:
         type: string
@@ -4356,6 +4415,9 @@ definitions:
     properties:
       created_at:
         type: string
+      drop_reason:
+        description: 'DropReason: why Marketing dropped it, "" otherwise.'
+        type: string
       id:
         type: integer
       links:
@@ -4547,6 +4609,9 @@ definitions:
       new_ideas:
         type: integer
       overdue:
+        type: integer
+      posts_due:
+        description: 'PostsDue: posts whose planned time has come and nobody has marked.'
         type: integer
       ready_to_schedule:
         type: integer
@@ -4855,7 +4920,7 @@ definitions:
     properties:
       channels:
         items:
-          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting'
+          $ref: '#/definitions/internal_handlers.channelSettingForm'
         type: array
       graphics_maker_id:
         type: integer
@@ -12515,9 +12580,10 @@ paths:
         note or opening line, case-insensitive), posted_within_days=N (drops Posted
         cards that entered Posted more than N days ago; the rest is kept), results_due=true
         (cards with a post that has been out for 7 to 60 days and has no results yet),
-        post_from/post_to (YYYY-MM-DD: only cards with a post that isn''t cancelled
-        in that range, for the calendar). per_page up to 500 (default 20; a larger
-        or invalid value falls back to 20). api-system-spec.md §7.10.'
+        open_posts=true (cards with a post still to go out or failed), post_from/post_to
+        (YYYY-MM-DD: only cards with a post that isn''t cancelled in that range, for
+        the calendar). per_page up to 500 (default 20; a larger or invalid value falls
+        back to 20). api-system-spec.md §7.10.'
       parameters:
       - description: idea, script, production, ready, scheduled, posted, dropped (comma-separated)
         in: query
@@ -12538,6 +12604,10 @@ paths:
       - description: Only cards whose results are due
         in: query
         name: results_due
+        type: boolean
+      - description: Only cards with a post still to go out or failed
+        in: query
+        name: open_posts
         type: boolean
       - description: YYYY-MM-DD
         in: query
@@ -12579,11 +12649,13 @@ paths:
       description: 'title is required (max 200). stage may be idea (default) or script;
         a card added at script counts as approved. format defaults to reel, source
         to manual. hook_options: up to 3 opening lines, selected_hook the index in
-        use. captions: {channel: text}. due_date defaults to today plus the stage''s
-        days (GET /marketing/settings). assignee_ids: up to 10 active Admin/Sales
-        Manager/Marketing/Operation users, default the caller; each one but the caller
-        is notified (content_card_assigned). trend_id marks that trend as used and
-        links it to the card. 422 error.fields name each bad field.'
+        use. captions: {channel: text}. repeat: none (default), weekly, biweekly or
+        monthly: once the card is posted the next one is added at script. due_date
+        defaults to today plus the stage''s days (GET /marketing/settings). assignee_ids:
+        up to 10 active Admin/Sales Manager/Marketing/Operation users, default the
+        caller; each one but the caller is notified (content_card_assigned). trend_id
+        marks that trend as used and links it to the card. 422 error.fields name each
+        bad field.'
       parameters:
       - description: Card
         in: body
@@ -12667,9 +12739,12 @@ paths:
         (contract marketing.stage_moves): idea → script; script → production (needs
         a script); production → ready (needs file_url and file_public true, 422 on
         the missing field); one step back; any stage before scheduled → dropped; dropped
-        → idea. Scheduled and Posted are entered through the schedule. A move the
-        card''s current stage doesn''t allow is 409 (it was moved meanwhile). A stage
-        change resets due_date unless the body sends one, and a card entering production
+        → idea. drop_reason (max 300) goes with a move to dropped (422 invalid otherwise).
+        Whoever sent the idea in from Sales is told it was dropped and why (content_request_dropped);
+        an Operation user moving their card to ready tells the marketers on it (content_card_ready).
+        Scheduled and Posted are entered through the schedule. A move the card''s
+        current stage doesn''t allow is 409 (it was moved meanwhile). A stage change
+        resets due_date unless the body sends one, and a card entering production
         with nobody but its creator on it is handed to the video or graphics maker
         from the settings, unless the body sends assignee_ids; an idea with nobody
         on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every
@@ -12723,9 +12798,9 @@ paths:
     get:
       description: 'Newest first, paginated envelope: {id, action, user_id, user_name,
         details, created_at}. action: created, updated ({fields}), moved ({from, to}
-        stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel,
-        post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled
-        and results_saved ({channel, ...}).'
+        stages, with reason when it was dropped with one), reassigned ({added, removed}
+        user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled,
+        post_posted, post_failed, post_rescheduled and results_saved ({channel, ...}).'
       parameters:
       - description: Card ID
         in: path
@@ -12967,7 +13042,8 @@ paths:
   /marketing/idea-requests:
     get:
       description: 'The caller''s own, newest first, paginated: {id, title, stage,
-        created_at, links: [{channel, url}]}. links: where it is live.'
+        created_at, drop_reason, links: [{channel, url}]}. links: where it is live;
+        drop_reason: why it was dropped.'
       parameters:
       - description: Page (default 1)
         in: query
@@ -12997,7 +13073,9 @@ paths:
         idea in one line, note?, related_type? + related_id?: the deal, lead, prospect,
         company or contact it came up on}. It becomes an idea on the content board
         (source customer_question, requested_by the caller, nobody assigned). The
-        caller gets content_request_posted when its first post goes live.'
+        Marketing team is told (content_idea_received); the caller gets content_request_posted
+        when its first post goes live, or content_request_dropped with the reason
+        when it is dropped.'
       parameters:
       - description: Idea
         in: body
@@ -13099,7 +13177,9 @@ paths:
         scheduled post''s date and time. The card follows its posts: scheduled while
         any is to go out, posted once the rest is settled and at least one is out.
         The first post of an idea sent in by Sales alerts its sender (content_request_posted).
-        Returns the card. 409 for a cancelled post.'
+        A card that repeats gets its next one added at script when it becomes posted,
+        and its own repeat goes back to none. Returns the card. 409 for a cancelled
+        post.'
       parameters:
       - description: Post ID
         in: path
@@ -13193,8 +13273,9 @@ paths:
     get:
       description: '{video_maker_id, graphics_maker_id, stage_days: {idea, script,
         reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead,
-        time}], website_url (what tracked links open, "" = not set)}; the defaults
-        until someone saves.'
+        time, caption_ending (closes every caption for the channel; {link} in it stands
+        for the post''s tracked link)}], website_url (what tracked links open, ""
+        = not set)}; the defaults until someone saves.'
       produces:
       - application/json
       responses:
@@ -13212,7 +13293,8 @@ paths:
       - application/json
       description: 'Full update. video_maker_id/graphics_maker_id: active Admin/Sales
         Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1
-        to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM.
+        to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM,
+        caption_ending up to 1000 characters (omitted = kept; 422 on caption_ending.<channel>).
         website_url: an http(s) address, omitted = kept. Cards already on the board
         keep their due dates. Audited (marketing_settings/updated).'
       parameters:
@@ -13736,8 +13818,10 @@ paths:
     get:
       description: The caller's own notifications (task_due, task_overdue, mention,
         team_card_assigned, team_card_mention, content_card_assigned, content_request_posted,
-        lead_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name).
-        Any authenticated role.
+        content_request_dropped, content_idea_received, content_card_ready, content_card_overdue,
+        content_post_due, content_results_due, lead_assigned), newest first, each
+        with the CRM record to open (related_type/related_id/related_name). Any authenticated
+        role.
       parameters:
       - description: Only unread notifications
         in: query

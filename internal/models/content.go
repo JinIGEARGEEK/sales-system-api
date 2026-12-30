@@ -29,6 +29,21 @@ var ValidSocialChannels = []SocialChannel{
 
 func IsValidSocialChannel(c SocialChannel) bool { return slices.Contains(ValidSocialChannels, c) }
 
+// Label is the channel's own name, the same in every language.
+func (c SocialChannel) Label() string {
+	switch c {
+	case SocialChannelInstagram:
+		return "Instagram"
+	case SocialChannelTikTok:
+		return "TikTok"
+	case SocialChannelYouTube:
+		return "YouTube"
+	case SocialChannelFacebook:
+		return "Facebook"
+	}
+	return string(c)
+}
+
 // ContentFormat is what kind of piece a card is.
 type ContentFormat string
 
@@ -126,6 +141,22 @@ func IsValidContentIdeaStatus(s ContentIdeaStatus) bool {
 	return slices.Contains(ValidContentIdeaStatuses, s)
 }
 
+// ContentRepeat says how often a piece of regular content comes back: once a
+// repeating card is posted, the next one is added at Script.
+type ContentRepeat string
+
+const (
+	ContentRepeatNone     ContentRepeat = "none"
+	ContentRepeatWeekly   ContentRepeat = "weekly"
+	ContentRepeatBiweekly ContentRepeat = "biweekly"
+	ContentRepeatMonthly  ContentRepeat = "monthly"
+)
+
+// ValidContentRepeats in display order.
+var ValidContentRepeats = []ContentRepeat{
+	ContentRepeatNone, ContentRepeatWeekly, ContentRepeatBiweekly, ContentRepeatMonthly,
+}
+
 // ContentLinkCampaignPrefix + a card's ID is the utm_campaign of its tracked
 // links (utm_source is the channel, utm_medium ContentLinkMedium): a record
 // arriving with it is linked to the card (AdAttribution.ContentCardID).
@@ -147,6 +178,8 @@ const (
 	ContentMaxLength    = 40
 	ContentMaxAssignees = 10
 	ContentMaxReason    = 300
+	// ContentMaxCaptionEnding: a channel's saved caption ending (settings).
+	ContentMaxCaptionEnding = 1000
 )
 
 // ContentCard is one piece of content. Soft-deleted (AuditedModel).
@@ -177,6 +210,15 @@ type ContentCard struct {
 	DueDate        *DateOnly  `gorm:"type:date" json:"due_date"`
 	StageEnteredAt time.Time  `gorm:"not null;default:now()" json:"stage_entered_at"`
 	ApprovedAt     *time.Time `json:"approved_at"`
+	// Repeat: how often this piece comes back; "none" again once the next
+	// one has been added, so posting it a second time adds nothing.
+	Repeat ContentRepeat `gorm:"type:varchar(16);not null;default:'none'" json:"repeat"`
+	// DropReason: why it was dropped, told to whoever sent it in from Sales;
+	// "" while it isn't dropped.
+	DropReason string `gorm:"type:varchar(300);not null;default:''" json:"drop_reason"`
+	// OverdueNotifiedFor is the due date the assignees were last reminded
+	// about, so each due date is reminded once.
+	OverdueNotifiedFor *DateOnly `gorm:"type:date" json:"-"`
 	// RequestedBy: who sent the idea in from Sales (POST
 	// /marketing/idea-requests); they are told when the post goes live. Nil
 	// for a card Marketing added itself.
@@ -254,8 +296,11 @@ type ContentPost struct {
 	FailureReason string            `gorm:"type:varchar(300);not null;default:''" json:"failure_reason"`
 	PostURL       string            `gorm:"type:varchar(500);not null;default:''" json:"post_url"`
 	PostedAt      *time.Time        `json:"posted_at"`
-	CreatedAt     time.Time         `json:"created_at"`
-	UpdatedAt     time.Time         `json:"updated_at"`
+	// RemindedSlot is the "YYYY-MM-DD HH:MM" slot someone was last told to
+	// post, so each slot is reminded once and a new one again.
+	RemindedSlot string    `gorm:"type:varchar(16);not null;default:''" json:"-"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 
 	// Filled by the handlers. Results is the SocialPost recorded for this
 	// post (nil = none yet); ResultsDue: posted a week ago and still none
@@ -299,6 +344,9 @@ type ContentChannelSetting struct {
 	// DaysAhead and Time are the suggested slot, counted from today.
 	DaysAhead int    `json:"days_ahead"`
 	Time      string `json:"time"`
+	// CaptionEnding closes every caption written for this channel (hashtags,
+	// contact line); "{link}" in it stands for the post's tracked link.
+	CaptionEnding string `json:"caption_ending"`
 }
 
 // Bounds of the marketing settings, mirrored in the rules contract.

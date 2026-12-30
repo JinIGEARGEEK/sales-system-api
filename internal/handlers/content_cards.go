@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/calendar"
+	"github.com/igeargeek/sales-system-api/internal/contentalert"
 	"github.com/igeargeek/sales-system-api/internal/marketing"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -53,6 +54,9 @@ type contentCardForm struct {
 	Captions     map[string]string `json:"captions"`
 	AssigneeIDs  []uint            `json:"assignee_ids"`
 	DueDate      *string           `json:"due_date"`
+	Repeat       string            `json:"repeat"`
+	// DropReason (PATCH only), with stage dropped.
+	DropReason string `json:"drop_reason"`
 	// TrendID (POST only): the trend the idea was made from.
 	TrendID *uint `json:"trend_id"`
 }
@@ -142,7 +146,7 @@ func (h *ContentHandler) loadContentCard(c *fiber.Ctx) (card models.ContentCard,
 
 // List godoc
 // @Summary List content cards (Admin/Sales Manager/Marketing/Operation)
-// @Description Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), results_due=true (cards with a post that has been out for 7 to 60 days and has no results yet), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.
+// @Description Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), results_due=true (cards with a post that has been out for 7 to 60 days and has no results yet), open_posts=true (cards with a post still to go out or failed), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json
@@ -151,6 +155,7 @@ func (h *ContentHandler) loadContentCard(c *fiber.Ctx) (card models.ContentCard,
 // @Param q query string false "Search"
 // @Param posted_within_days query int false "Hide cards posted more than N days ago"
 // @Param results_due query bool false "Only cards whose results are due"
+// @Param open_posts query bool false "Only cards with a post still to go out or failed"
 // @Param post_from query string false "YYYY-MM-DD"
 // @Param post_to query string false "YYYY-MM-DD"
 // @Param page query int false "Page (default 1)"
@@ -193,7 +198,11 @@ func (h *ContentHandler) List(c *fiber.Ctx) error {
 		query = query.Where("NOT (stage = ? AND stage_entered_at < ?)", models.ContentStagePosted, time.Now().AddDate(0, 0, -n))
 	}
 	if c.QueryBool("results_due") {
-		query = query.Where("content_cards.id IN (?)", resultsDuePosts(h.DB, time.Now()).Select("content_posts.card_id"))
+		query = query.Where("content_cards.id IN (?)", contentalert.ResultsDuePosts(h.DB, time.Now()).Select("content_posts.card_id"))
+	}
+	if c.QueryBool("open_posts") {
+		query = query.Where("EXISTS (SELECT 1 FROM content_posts p WHERE p.card_id = content_cards.id AND p.status IN ?)",
+			[]models.ContentPostStatus{models.ContentPostScheduled, models.ContentPostFailed})
 	}
 	from, to, ok := queryDates(c, "post_from", "post_to")
 	if !ok {
@@ -278,6 +287,7 @@ func applyContentKeys(r *fieldReader, card *models.ContentCard) {
 	readEnum(r, "format", models.ValidContentFormats, false, false, &card.Format)
 	readEnum(r, "source", models.ValidContentSources, false, false, &card.Source)
 	readEnum(r, "idea_status", models.ValidContentIdeaStatuses, false, false, &card.IdeaStatus)
+	readEnum(r, "repeat", models.ValidContentRepeats, false, false, &card.Repeat)
 	r.text("hot_reason", models.ContentMaxHotReason, false, &card.HotReason)
 	r.text("note", models.ContentMaxNote, false, &card.Note)
 	r.text("script", models.ContentMaxScript, false, &card.Script)
@@ -439,6 +449,9 @@ func enterStage(card *models.ContentCard, stage models.ContentStage, settings mo
 		card.ApprovedAt = nil
 		card.IdeaStatus = models.ContentIdeaNew
 	}
+	if stage != models.ContentStageDropped {
+		card.DropReason = ""
+	}
 	if !keepDue {
 		card.DueDate = marketing.DueDate(stage, card.Format, settings.StageDays, card.Posts, calendar.Today(now))
 	}
@@ -496,6 +509,7 @@ func contentChangedFields(a, b models.ContentCard) []string {
 	add("file_public", a.FilePublic != b.FilePublic)
 	add("length", a.Length != b.Length)
 	add("due_date", !sameDueDate(a.DueDate, b.DueDate))
+	add("repeat", a.Repeat != b.Repeat)
 	ca, _ := json.Marshal(a.Captions)
 	cb, _ := json.Marshal(b.Captions)
 	add("captions", string(ca) != string(cb))
@@ -542,7 +556,7 @@ func saveContentAssignees(tx *gorm.DB, card models.ContentCard, before []uint, a
 
 // Create godoc
 // @Summary Add a content card (Admin/Sales Manager/Marketing)
-// @Description title is required (max 200). stage may be idea (default) or script; a card added at script counts as approved. format defaults to reel, source to manual. hook_options: up to 3 opening lines, selected_hook the index in use. captions: {channel: text}. due_date defaults to today plus the stage's days (GET /marketing/settings). assignee_ids: up to 10 active Admin/Sales Manager/Marketing/Operation users, default the caller; each one but the caller is notified (content_card_assigned). trend_id marks that trend as used and links it to the card. 422 error.fields name each bad field.
+// @Description title is required (max 200). stage may be idea (default) or script; a card added at script counts as approved. format defaults to reel, source to manual. hook_options: up to 3 opening lines, selected_hook the index in use. captions: {channel: text}. repeat: none (default), weekly, biweekly or monthly: once the card is posted the next one is added at script. due_date defaults to today plus the stage's days (GET /marketing/settings). assignee_ids: up to 10 active Admin/Sales Manager/Marketing/Operation users, default the caller; each one but the caller is notified (content_card_assigned). trend_id marks that trend as used and links it to the card. 422 error.fields name each bad field.
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -563,7 +577,7 @@ func (h *ContentHandler) Create(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
 	card := models.ContentCard{
 		Format: models.ContentFormatReel, Source: models.ContentSourceManual,
-		Stage: models.ContentStageIdea, IdeaStatus: models.ContentIdeaNew,
+		Stage: models.ContentStageIdea, IdeaStatus: models.ContentIdeaNew, Repeat: models.ContentRepeatNone,
 	}
 	card.CreatedBy = &actorID
 	r := newFieldReader(keys, true)
@@ -617,7 +631,7 @@ func (h *ContentHandler) Create(c *fiber.Ctx) error {
 
 // Patch godoc
 // @Summary Edit a content card or move it to another stage
-// @Description Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids; an idea with nobody on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).
+// @Description Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. drop_reason (max 300) goes with a move to dropped (422 invalid otherwise). Whoever sent the idea in from Sales is told it was dropped and why (content_request_dropped); an Operation user moving their card to ready tells the marketers on it (content_card_ready). Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids; an idea with nobody on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -671,6 +685,13 @@ func (h *ContentHandler) Patch(c *fiber.Ctx) error {
 		}
 		checkStageNeeds(r, &card, stage)
 	}
+	if keys.has("drop_reason") {
+		if stage != models.ContentStageDropped {
+			r.fail("drop_reason", "invalid")
+		} else {
+			r.text("drop_reason", models.ContentMaxReason, false, &card.DropReason)
+		}
+	}
 	if card.AssigneeIDs, err = h.readContentAssignees(r, card.AssigneeIDs); err != nil {
 		return utils.Internal(c, "Failed to validate the content")
 	}
@@ -710,7 +731,10 @@ func (h *ContentHandler) Patch(c *fiber.Ctx) error {
 			}
 		}
 		if moved {
-			if err := writeContentMove(tx, card.ID, before.Stage, card.Stage, actorID); err != nil {
+			if err := writeContentMove(tx, card, before.Stage, actorID); err != nil {
+				return err
+			}
+			if err := alertContentMove(tx, card, marketer, actorID); err != nil {
 				return err
 			}
 		}
@@ -722,9 +746,29 @@ func (h *ContentHandler) Patch(c *fiber.Ctx) error {
 	return utils.OK(c, card)
 }
 
-func writeContentMove(tx *gorm.DB, cardID uint, from, to models.ContentStage, actorID uint) error {
-	return utils.WriteAuditLog(tx, entityContentCard, cardID, "moved",
-		models.JSONMap{"stage": from}, models.JSONMap{"stage": to}, actorID)
+func writeContentMove(tx *gorm.DB, card models.ContentCard, from models.ContentStage, actorID uint) error {
+	after := models.JSONMap{"stage": card.Stage}
+	if card.DropReason != "" {
+		after["reason"] = card.DropReason
+	}
+	return utils.WriteAuditLog(tx, entityContentCard, card.ID, "moved", models.JSONMap{"stage": from}, after, actorID)
+}
+
+// alertContentMove tells the next person a move concerns: whoever sent the
+// idea in when it is dropped, and the marketers when its maker hands in the
+// finished file.
+func alertContentMove(tx *gorm.DB, card models.ContentCard, byMarketer bool, actorID uint) error {
+	switch {
+	case card.Stage == models.ContentStageDropped && card.RequestedBy != nil:
+		return contentalert.Send(tx, models.NotificationKindContentRequestDropped, card, card.DropReason, []uint{*card.RequestedBy}, &actorID)
+	case card.Stage == models.ContentStageReady && !byMarketer:
+		owners, err := contentalert.Owners(tx, []models.ContentCard{card}, models.MarketingRoles)
+		if err != nil {
+			return err
+		}
+		return contentalert.Send(tx, models.NotificationKindContentCardReady, card, "", owners[card.ID], &actorID)
+	}
+	return nil
 }
 
 // Delete godoc
@@ -763,7 +807,11 @@ func (h *ContentHandler) Delete(c *fiber.Ctx) error {
 func contentHistoryDetails(e models.AuditLogEntry) map[string]interface{} {
 	switch e.Action {
 	case "moved":
-		return map[string]interface{}{"from": e.Before["stage"], "to": e.After["stage"]}
+		details := map[string]interface{}{"from": e.Before["stage"], "to": e.After["stage"]}
+		if reason := e.After["reason"]; reason != nil {
+			details["reason"] = reason
+		}
+		return details
 	case "reassigned":
 		return map[string]interface{}{"added": auditUserIDs(e.After["added"]), "removed": auditUserIDs(e.After["removed"])}
 	case "updated":
@@ -776,7 +824,7 @@ func contentHistoryDetails(e models.AuditLogEntry) map[string]interface{} {
 
 // History godoc
 // @Summary A content card's history (Admin/Sales Manager/Marketing/Operation)
-// @Description Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled and results_saved ({channel, ...}).
+// @Description Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages, with reason when it was dropped with one), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled and results_saved ({channel, ...}).
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json

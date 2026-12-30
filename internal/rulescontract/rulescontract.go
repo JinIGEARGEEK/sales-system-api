@@ -61,6 +61,7 @@ type Marketing struct {
 	IdeaStatuses   []models.ContentIdeaStatus                    `json:"idea_statuses"`
 	PostStatuses   []models.ContentPostStatus                    `json:"post_statuses"`
 	TrendDecisions []models.TrendDecision                        `json:"trend_decisions"`
+	Repeats        []models.ContentRepeat                        `json:"repeats"`
 	Limits         MarketingLimits                               `json:"limits"`
 	Results        MarketingResults                              `json:"results"`
 	Links          MarketingLinks                                `json:"links"`
@@ -82,6 +83,8 @@ type MarketingLimits struct {
 	MinStageDays int `json:"min_stage_days"`
 	MaxStageDays int `json:"max_stage_days"`
 	MaxDaysAhead int `json:"max_days_ahead"`
+	MaxReason    int `json:"max_reason_length"`
+	MaxEnding    int `json:"max_caption_ending_length"`
 }
 
 // MarketingResults are the constants the results are judged by.
@@ -302,11 +305,13 @@ func marketingRules() Marketing {
 		IdeaStatuses:   models.ValidContentIdeaStatuses,
 		PostStatuses:   models.ValidContentPostStatuses,
 		TrendDecisions: models.ValidTrendDecisions,
+		Repeats:        models.ValidContentRepeats,
 		Limits: MarketingLimits{
 			MaxTitle: models.ContentMaxTitle, MaxHotReason: models.ContentMaxHotReason, MaxNote: models.ContentMaxNote,
 			MaxScript: models.ContentMaxScript, MaxHooks: models.ContentMaxHooks, MaxHook: models.ContentMaxHook,
 			MaxCaption: models.ContentMaxCaption, MaxAssignees: models.ContentMaxAssignees,
 			MinStageDays: models.ContentMinStageDays, MaxStageDays: models.ContentMaxStageDays, MaxDaysAhead: models.ContentMaxDaysAhead,
+			MaxReason: models.ContentMaxReason, MaxEnding: models.ContentMaxCaptionEnding,
 		},
 		Results: MarketingResults{
 			PeriodDays: marketing.PeriodDays, PostWindowDays: marketing.PostWindowDays,

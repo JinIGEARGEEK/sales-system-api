@@ -25,18 +25,27 @@ func loadMarketingSettings(db *gorm.DB) (models.MarketingSettings, error) {
 	return rows[0], nil
 }
 
+type channelSettingForm struct {
+	Channel   models.SocialChannel `json:"channel"`
+	Enabled   bool                 `json:"enabled"`
+	DaysAhead int                  `json:"days_ahead"`
+	Time      string               `json:"time"`
+	// CaptionEnding: omitted = kept, "" clears.
+	CaptionEnding *string `json:"caption_ending"`
+}
+
 type marketingSettingsForm struct {
-	VideoMakerID    *uint                          `json:"video_maker_id"`
-	GraphicsMakerID *uint                          `json:"graphics_maker_id"`
-	StageDays       models.ContentStageDays        `json:"stage_days"`
-	Channels        []models.ContentChannelSetting `json:"channels"`
+	VideoMakerID    *uint                   `json:"video_maker_id"`
+	GraphicsMakerID *uint                   `json:"graphics_maker_id"`
+	StageDays       models.ContentStageDays `json:"stage_days"`
+	Channels        []channelSettingForm    `json:"channels"`
 	// WebsiteURL: omitted = kept, "" clears.
 	WebsiteURL *string `json:"website_url"`
 }
 
 // GetSettings godoc
 // @Summary Marketing settings (Admin/Sales Manager/Marketing/Operation)
-// @Description {video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time}], website_url (what tracked links open, "" = not set)}; the defaults until someone saves.
+// @Description {video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time, caption_ending (closes every caption for the channel; {link} in it stands for the post's tracked link)}], website_url (what tracked links open, "" = not set)}; the defaults until someone saves.
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json
@@ -52,7 +61,7 @@ func (h *ContentHandler) GetSettings(c *fiber.Ctx) error {
 
 // UpdateSettings godoc
 // @Summary Save the marketing settings (Admin/Sales Manager/Marketing)
-// @Description Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM. website_url: an http(s) address, omitted = kept. Cards already on the board keep their due dates. Audited (marketing_settings/updated).
+// @Description Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM, caption_ending up to 1000 characters (omitted = kept; 422 on caption_ending.<channel>). website_url: an http(s) address, omitted = kept. Cards already on the board keep their due dates. Audited (marketing_settings/updated).
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -89,8 +98,22 @@ func (h *ContentHandler) UpdateSettings(c *fiber.Ctx) error {
 			errs["stage_days"] = []string{"out_of_range"}
 		}
 	}
+	endings := map[models.SocialChannel]string{}
+	for _, ch := range before.Channels {
+		endings[ch.Channel] = ch.CaptionEnding
+	}
 	seen := map[models.SocialChannel]bool{}
+	channels := make([]models.ContentChannelSetting, 0, len(form.Channels))
 	for _, ch := range form.Channels {
+		if ch.CaptionEnding != nil {
+			endings[ch.Channel] = strings.TrimSpace(*ch.CaptionEnding)
+			if utf8.RuneCountInString(endings[ch.Channel]) > models.ContentMaxCaptionEnding {
+				errs["caption_ending."+string(ch.Channel)] = []string{"too_long"}
+			}
+		}
+		channels = append(channels, models.ContentChannelSetting{
+			Channel: ch.Channel, Enabled: ch.Enabled, DaysAhead: ch.DaysAhead, Time: ch.Time, CaptionEnding: endings[ch.Channel],
+		})
 		if !models.IsValidSocialChannel(ch.Channel) || seen[ch.Channel] || !clockRe.MatchString(ch.Time) ||
 			ch.DaysAhead < 0 || ch.DaysAhead > models.ContentMaxDaysAhead {
 			errs["channels"] = []string{"invalid"}
@@ -117,7 +140,7 @@ func (h *ContentHandler) UpdateSettings(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
 	s := models.MarketingSettings{
 		ID: 1, VideoMakerID: form.VideoMakerID, GraphicsMakerID: form.GraphicsMakerID,
-		StageDays: form.StageDays, Channels: form.Channels, WebsiteURL: website, UpdatedBy: &actorID,
+		StageDays: form.StageDays, Channels: channels, WebsiteURL: website, UpdatedBy: &actorID,
 	}
 	audit := func(v models.MarketingSettings) models.JSONMap {
 		return models.JSONMap{

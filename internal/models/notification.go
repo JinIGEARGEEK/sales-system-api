@@ -30,6 +30,25 @@ const (
 	// NotificationKindContentRequestPosted: an idea the recipient sent to
 	// Marketing went live (once per card, on its first post).
 	NotificationKindContentRequestPosted NotificationKind = "content_request_posted"
+	// NotificationKindContentIdeaReceived: Sales sent an idea in; goes to the
+	// Marketing team (contentalert.Team).
+	NotificationKindContentIdeaReceived NotificationKind = "content_idea_received"
+	// NotificationKindContentRequestDropped: Marketing dropped an idea the
+	// recipient sent in; Body is the reason.
+	NotificationKindContentRequestDropped NotificationKind = "content_request_dropped"
+	// NotificationKindContentCardReady: the maker handed in the finished
+	// file, so the card can be scheduled.
+	NotificationKindContentCardReady NotificationKind = "content_card_ready"
+	// NotificationKindContentPostDue: a post's planned time has come and
+	// someone has to post it by hand; Body lists the channels and times.
+	NotificationKindContentPostDue NotificationKind = "content_post_due"
+	// NotificationKindContentCardOverdue: a card is still in the same stage
+	// the day after its due date (one reminder per due date).
+	NotificationKindContentCardOverdue NotificationKind = "content_card_overdue"
+	// NotificationKindContentResultsDue: the weekly reminder of posts that
+	// have been out for a week without results; about the oldest one, Body
+	// lists the titles.
+	NotificationKindContentResultsDue NotificationKind = "content_results_due"
 	// NotificationKindLeadAssigned: someone else gave the recipient a Lead:
 	// a converted Potential Customer, a new Lead or a changed owner (not
 	// bulk reassigns).

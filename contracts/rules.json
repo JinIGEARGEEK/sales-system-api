@@ -727,6 +727,12 @@
       "use",
       "skip"
     ],
+    "repeats": [
+      "none",
+      "weekly",
+      "biweekly",
+      "monthly"
+    ],
     "limits": {
       "max_title_length": 200,
       "max_hot_reason_length": 300,
@@ -738,7 +744,9 @@
       "max_assignees": 10,
       "min_stage_days": 1,
       "max_stage_days": 60,
-      "max_days_ahead": 60
+      "max_days_ahead": 60,
+      "max_reason_length": 300,
+      "max_caption_ending_length": 1000
     },
     "results": {
       "period_days": 7,
@@ -767,25 +775,29 @@
         "channel": "instagram",
         "enabled": true,
         "days_ahead": 1,
-        "time": "07:30"
+        "time": "07:30",
+        "caption_ending": ""
       },
       {
         "channel": "tiktok",
         "enabled": true,
         "days_ahead": 1,
-        "time": "19:00"
+        "time": "19:00",
+        "caption_ending": ""
       },
       {
         "channel": "youtube",
         "enabled": true,
         "days_ahead": 2,
-        "time": "12:00"
+        "time": "12:00",
+        "caption_ending": ""
       },
       {
         "channel": "facebook",
         "enabled": false,
         "days_ahead": 2,
-        "time": "20:00"
+        "time": "20:00",
+        "caption_ending": ""
       }
     ]
   }

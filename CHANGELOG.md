@@ -4,7 +4,18 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history: going forward, add an entry here in the same PR that ships the change.
 
-## Unreleased: Marketing mode, working with Sales
+## Unreleased: Marketing mode, less work by hand
+
+- **Added:** alerts, in-app only (spec §7.10 "Alerts"): `content_idea_received` (Sales sent an idea in), `content_request_dropped` (your idea was dropped, `body` is the reason), `content_card_ready` (the maker handed in the file), and three from a new background job: `content_post_due` (a post's time has come), `content_card_overdue` (once per due date, from 09:00) and `content_results_due` (one a week per person, from Monday 09:00). Who hears is decided in `internal/contentalert`.
+- **Added:** `drop_reason` on a content card, sent with `stage: "dropped"`, cleared when it is restored, and shown to the sender in `GET /marketing/idea-requests`.
+- **Added:** `repeat` on a content card (`none`, `weekly`, `biweekly`, `monthly`): once it is posted the next one is added at script and carries the repeat on.
+- **Added:** `caption_ending` per channel in `/marketing/settings` (omitted on `PUT` = kept).
+- **Added:** `work.posts_due` in `GET /marketing/insights`, and `open_posts=true` on `GET /marketing/contents` (cards with a post still to go out or failed).
+- **Rules contract:** `marketing.repeats`, `max_reason_length`, `max_caption_ending_length`, and `caption_ending` in `default_channels`.
+- **Migration:** nullable or defaulted columns only, by `AutoMigrate`. **Deploy this API before the frontend.** On the first run the job announces only posts due in the last 48 hours and cards late by up to 7 days, and sends that week's results reminder.
+- **Tests:** `internal/notifier/content_reminders_test.go`, `tests/marketing_automation_test.go`.
+
+## 2026-12-30: Marketing mode, working with Sales
 
 - **Added:** an idea sent to Marketing from a record, `POST /marketing/idea-requests` (`GET` lists the caller's own). It lands on the content board with `requested_by`, `related_type`/`related_id`, and the sender gets `content_request_posted` when its first post goes live. Spec §7.10 "With Sales".
 - **Added:** `GET /marketing/shared-content` (live posts with an address, for passing on to a customer) and `GET /marketing/post-options` (the "came from this post" picker). Both for Sales roles too.
@@ -17,7 +28,7 @@ Entries before this file existed are reconstructed from git/PR history: going fo
 - **Migration:** nullable or defaulted columns only, by `AutoMigrate`. **Deploy this API before the frontend.**
 - **Tests:** `tests/marketing_sales_test.go`.
 
-## Unreleased: Marketing mode
+## 2026-12-30: Marketing mode
 
 - **Added:** `/marketing/*` for the frontend's Marketing mode: a content board (`/marketing/contents`, stages idea to posted, hand-off to a video or graphics maker, due dates per stage), a post schedule per social channel (`PUT`/`DELETE .../schedule`, `PATCH /marketing/posts/:id`), social results typed in or imported (`/marketing/social-posts`, `/marketing/social-stats`), one endpoint for the overview and analytics (`GET /marketing/insights`), and research (`/marketing/competitors`, `/trends`, `/hooks`). Nothing calls or publishes to a social platform. Spec §7.10.
 - **Roles:** Admin, Sales Manager and Marketing; Operation reads the content board and works on its own cards in production (`models.MarketingRoles`, `models.MarketingContentRoles`).

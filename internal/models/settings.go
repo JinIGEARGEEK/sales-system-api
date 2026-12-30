@@ -69,7 +69,10 @@ type AppSettings struct {
 	// LastWeeklyDigestAt, when the digest last went out; server-set only,
 	// so a restart mid-Monday can't send the same week twice.
 	LastWeeklyDigestAt *time.Time `json:"last_weekly_digest_at"`
-	UpdatedAt          time.Time  `json:"updated_at"`
+	// LastResultsReminderAt, when Marketing was last reminded of the posts
+	// without results (once a week, internal/notifier/content_reminders.go).
+	LastResultsReminderAt *time.Time `json:"-"`
+	UpdatedAt             time.Time  `json:"updated_at"`
 	// SMTPConfigured: read-only, derived from config.Config.SMTPHost at
 	// request time (SettingsHandler.Get/Update set it), never persisted
 	// (gorm:"-"). Task due-date email reminders (internal/notifier,
