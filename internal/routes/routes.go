@@ -69,6 +69,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	teamBoardCommentH := handlers.NewTeamBoardCommentHandler(db)
 	campaignH := handlers.NewCampaignHandler(db)
 	adCampaignH := handlers.NewAdCampaignHandler(db)
+	contentH := handlers.NewContentHandler(db)
+	marketingResearchH := handlers.NewMarketingResearchHandler(db)
+	socialH := handlers.NewSocialHandler(db)
 	contractH := handlers.NewContractHandler(db, storage)
 	productH := handlers.NewProductHandler(db)
 	projectH := handlers.NewProjectHandler(db, storage)
@@ -694,6 +697,56 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	adCampaigns.Put("/:id/spend", adCampaignWrite, adCampaignH.UpsertSpend)
 	adCampaigns.Delete("/:id/spend/:month", adCampaignWrite, adCampaignH.DeleteSpend)
 
+	// Marketing mode (api-system-spec.md §7.10). The content board is also
+	// open to Operation, who edit only their own cards (checked in Patch), and
+	// Sales Reps get a few routes of their own; everything else is the
+	// marketing roles'. Not on the Open API.
+	marketingRoles := middleware.RequireRoles(models.MarketingRoles...)
+	contentRoles := middleware.RequireRoles(models.MarketingContentRoles...)
+	marketing := authed.Group("/marketing")
+	marketing.Get("/contents", contentRoles, contentH.List)
+	marketing.Post("/contents", marketingRoles, contentH.Create)
+	marketing.Get("/contents/:id", contentRoles, contentH.Get)
+	marketing.Patch("/contents/:id", contentRoles, contentH.Patch)
+	marketing.Delete("/contents/:id", marketingRoles, contentH.Delete)
+	marketing.Get("/contents/:id/history", contentRoles, contentH.History)
+	marketing.Put("/contents/:id/schedule", marketingRoles, contentH.Schedule)
+	marketing.Delete("/contents/:id/schedule", marketingRoles, contentH.CancelSchedule)
+	marketing.Patch("/posts/:id", marketingRoles, contentH.PatchPost)
+	marketing.Put("/posts/:id/results", marketingRoles, contentH.SaveResults)
+	// What Sales uses of marketing mode: send an idea in, find posts to pass
+	// on, and say which post brought a customer.
+	marketing.Get("/idea-requests", salesPipelineRoles, contentH.ListIdeaRequests)
+	marketing.Post("/idea-requests", salesPipelineRoles, contentH.CreateIdeaRequest)
+	marketing.Get("/shared-content", salesPipelineRoles, contentH.SharedContent)
+	marketing.Get("/post-options", salesPipelineRoles, contentH.PostOptions)
+	// What Sales did with what Marketing brought in.
+	marketing.Get("/handover", marketingRoles, contentH.Handover)
+	marketing.Get("/content-leads", marketingRoles, contentH.ContentLeads)
+	marketing.Get("/settings", contentRoles, contentH.GetSettings)
+	marketing.Put("/settings", marketingRoles, contentH.UpdateSettings)
+	marketing.Get("/insights", marketingRoles, socialH.Insights)
+	marketing.Get("/social-posts", marketingRoles, socialH.ListPosts)
+	marketing.Post("/social-posts", marketingRoles, socialH.CreatePost)
+	marketing.Post("/social-posts/import", marketingRoles, socialH.ImportPosts)
+	marketing.Patch("/social-posts/:id", marketingRoles, socialH.PatchPost)
+	marketing.Delete("/social-posts/:id", marketingRoles, socialH.DeletePost)
+	marketing.Get("/social-stats", marketingRoles, socialH.ListStats)
+	marketing.Put("/social-stats", marketingRoles, socialH.UpsertStat)
+	marketing.Post("/social-stats/import", marketingRoles, socialH.ImportStats)
+	marketing.Delete("/social-stats/:id", marketingRoles, socialH.DeleteStat)
+	marketing.Get("/competitors", marketingRoles, marketingResearchH.ListCompetitors)
+	marketing.Post("/competitors", marketingRoles, marketingResearchH.CreateCompetitor)
+	marketing.Patch("/competitors/:id", marketingRoles, marketingResearchH.PatchCompetitor)
+	marketing.Delete("/competitors/:id", marketingRoles, marketingResearchH.DeleteCompetitor)
+	marketing.Get("/trends", marketingRoles, marketingResearchH.ListTrends)
+	marketing.Post("/trends", marketingRoles, marketingResearchH.CreateTrend)
+	marketing.Patch("/trends/:id", marketingRoles, marketingResearchH.PatchTrend)
+	marketing.Delete("/trends/:id", marketingRoles, marketingResearchH.DeleteTrend)
+	marketing.Get("/hooks", marketingRoles, marketingResearchH.Hooks)
+	marketing.Post("/hooks", marketingRoles, marketingResearchH.CreateHook)
+	marketing.Delete("/hooks/:id", marketingRoles, marketingResearchH.DeleteHook)
+
 	// Products: catalog writes are Admin/Sales Manager/Marketing
 	// (models.ProductCatalogRoles; Admin only until 2026-12-05). List is open
 	// to every role, since Deal/Quote line-item forms need the catalog.
@@ -729,6 +782,7 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Get("/reports/prospect-source-conversion/export", salesPipelineRoles, reportH.ProspectSourceConversionExport)
 	authed.Get("/reports/ad-performance", adReportRoles, reportH.AdPerformance)
 	authed.Get("/reports/ad-performance/export", adReportRoles, reportH.AdPerformanceExport)
+	authed.Get("/reports/ad-performance/monthly", adReportRoles, reportH.AdPerformanceMonthly)
 
 	// Reports: Sales Manager/Admin only.
 	reports := authed.Group("/reports", managerRoles)

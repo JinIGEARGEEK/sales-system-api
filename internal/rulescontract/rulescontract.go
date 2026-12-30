@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"encoding/json"
 
+	"github.com/igeargeek/sales-system-api/internal/marketing"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/scoring"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -43,6 +44,64 @@ type Rules struct {
 	// TeamBoard: card priorities, recurrences and limits (lanes are
 	// configurable: GET /team-board/lanes).
 	TeamBoard TeamBoard `json:"team_board"`
+	// Marketing: marketing mode's content workflow, limits and result rules.
+	Marketing Marketing `json:"marketing"`
+}
+
+// Marketing is marketing mode's fixed vocabulary (models/content.go,
+// models/marketing_research.go) and result rules (internal/marketing).
+type Marketing struct {
+	Channels []models.SocialChannel `json:"channels"`
+	Formats  []models.ContentFormat `json:"formats"`
+	Sources  []models.ContentSource `json:"sources"`
+	Stages   []models.ContentStage  `json:"stages"`
+	// StageMoves: stage -> where a person may move a card (scheduled and
+	// posted are entered through the schedule).
+	StageMoves     map[models.ContentStage][]models.ContentStage `json:"stage_moves"`
+	IdeaStatuses   []models.ContentIdeaStatus                    `json:"idea_statuses"`
+	PostStatuses   []models.ContentPostStatus                    `json:"post_statuses"`
+	TrendDecisions []models.TrendDecision                        `json:"trend_decisions"`
+	Limits         MarketingLimits                               `json:"limits"`
+	Results        MarketingResults                              `json:"results"`
+	Links          MarketingLinks                                `json:"links"`
+	// Defaults until someone saves PUT /marketing/settings.
+	DefaultStageDays models.ContentStageDays        `json:"default_stage_days"`
+	DefaultChannels  []models.ContentChannelSetting `json:"default_channels"`
+}
+
+// MarketingLimits are the content card and settings limits.
+type MarketingLimits struct {
+	MaxTitle     int `json:"max_title_length"`
+	MaxHotReason int `json:"max_hot_reason_length"`
+	MaxNote      int `json:"max_note_length"`
+	MaxScript    int `json:"max_script_length"`
+	MaxHooks     int `json:"max_hooks"`
+	MaxHook      int `json:"max_hook_length"`
+	MaxCaption   int `json:"max_caption_length"`
+	MaxAssignees int `json:"max_assignees"`
+	MinStageDays int `json:"min_stage_days"`
+	MaxStageDays int `json:"max_stage_days"`
+	MaxDaysAhead int `json:"max_days_ahead"`
+}
+
+// MarketingResults are the constants the results are judged by.
+type MarketingResults struct {
+	PeriodDays      int     `json:"period_days"`
+	PostWindowDays  int     `json:"post_window_days"`
+	WinningMultiple float64 `json:"winning_multiple"`
+	SilentDays      int     `json:"silent_days"`
+	WeeklyPostGoal  int     `json:"weekly_post_goal"`
+	// A posted card asks for its numbers from ResultsDueDays after it went
+	// out until ResultsDueUntilDays.
+	ResultsDueDays      int `json:"results_due_days"`
+	ResultsDueUntilDays int `json:"results_due_until_days"`
+}
+
+// MarketingLinks is how a content card's tracked link is tagged:
+// utm_campaign = CampaignPrefix + card id, utm_medium = Medium.
+type MarketingLinks struct {
+	CampaignPrefix string `json:"campaign_prefix"`
+	Medium         string `json:"medium"`
 }
 
 // TeamBoard is the Team Board's fixed vocabulary (models/team_board.go).
@@ -136,6 +195,8 @@ type Roles struct {
 	AdCampaignWrite     []models.Role `json:"ad_campaign_write"`
 	AdReport            []models.Role `json:"ad_report"`
 	AttachmentUpload    []models.Role `json:"attachment_upload"`
+	Marketing           []models.Role `json:"marketing"`
+	MarketingContent    []models.Role `json:"marketing_content"`
 }
 
 type LeadScoring struct {
@@ -211,6 +272,8 @@ func Build() Rules {
 			AdCampaignWrite:     models.AdCampaignWriteRoles,
 			AdReport:            models.AdReportRoles,
 			AttachmentUpload:    models.AttachmentUploadRoles,
+			Marketing:           models.MarketingRoles,
+			MarketingContent:    models.MarketingContentRoles,
 		},
 		LeadScoring:           leadScoring(),
 		LeadDisqualifyReasons: append([]models.LeadDisqualifyReason{}, models.ValidLeadDisqualifyReasons...),
@@ -225,6 +288,34 @@ func Build() Rules {
 				MaxLaneName:      models.TeamBoardMaxLaneName, MaxLaneDesc: models.TeamBoardMaxLaneDesc,
 			},
 		},
+		Marketing: marketingRules(),
+	}
+}
+
+func marketingRules() Marketing {
+	return Marketing{
+		Channels:       models.ValidSocialChannels,
+		Formats:        models.ValidContentFormats,
+		Sources:        models.ValidContentSources,
+		Stages:         models.ValidContentStages,
+		StageMoves:     models.ContentStageMoves,
+		IdeaStatuses:   models.ValidContentIdeaStatuses,
+		PostStatuses:   models.ValidContentPostStatuses,
+		TrendDecisions: models.ValidTrendDecisions,
+		Limits: MarketingLimits{
+			MaxTitle: models.ContentMaxTitle, MaxHotReason: models.ContentMaxHotReason, MaxNote: models.ContentMaxNote,
+			MaxScript: models.ContentMaxScript, MaxHooks: models.ContentMaxHooks, MaxHook: models.ContentMaxHook,
+			MaxCaption: models.ContentMaxCaption, MaxAssignees: models.ContentMaxAssignees,
+			MinStageDays: models.ContentMinStageDays, MaxStageDays: models.ContentMaxStageDays, MaxDaysAhead: models.ContentMaxDaysAhead,
+		},
+		Results: MarketingResults{
+			PeriodDays: marketing.PeriodDays, PostWindowDays: marketing.PostWindowDays,
+			WinningMultiple: marketing.WinningMultiple, SilentDays: marketing.SilentDays, WeeklyPostGoal: marketing.WeeklyPostGoal,
+			ResultsDueDays: marketing.ResultsDueDays, ResultsDueUntilDays: marketing.ResultsDueUntilDays,
+		},
+		Links:            MarketingLinks{CampaignPrefix: models.ContentLinkCampaignPrefix, Medium: models.ContentLinkMedium},
+		DefaultStageDays: models.DefaultContentStageDays,
+		DefaultChannels:  models.DefaultContentChannels,
 	}
 }
 

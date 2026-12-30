@@ -594,6 +594,9 @@ func (h *ProspectHandler) Convert(c *fiber.Ctx) error {
 		if err := tx.Create(&lead).Error; err != nil {
 			return err
 		}
+		if err := notifyLeadAssigned(tx, lead, nil, middleware.CurrentUserID(c)); err != nil {
+			return err
+		}
 
 		// Carry any Prospect attachments over to the new Lead rather than
 		// leaving them stranded on a Prospect that's no longer actively

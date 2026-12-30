@@ -639,6 +639,10 @@ func seedDemoData(db *gorm.DB) {
 		}
 	}
 
+	if err := seedDemoMarketing(db, marketingID, staff[3].ID, salesRepID); err != nil {
+		log.Printf("seedDemoData: failed to seed marketing data: %v", err)
+	}
+
 	log.Printf("Seeded demo data: %d companies, %d contacts, %d prospects, %d leads, %d deals, %d tasks, %d projects",
 		len(companies), len(contacts), len(prospects), len(leads), len(deals), len(tasks), len(projects))
 }

@@ -115,6 +115,16 @@ var tables = []string{
 	// Point at deals/leads by id, which restart with those tables.
 	"outcome_reviews",
 	"outcome_notes",
+	"content_cards",
+	"content_card_assignees",
+	"content_posts",
+	"marketing_settings",
+	"marketing_competitors",
+	"marketing_competitor_counts",
+	"marketing_trends",
+	"marketing_hooks",
+	"social_posts",
+	"social_daily_stats",
 }
 
 var (

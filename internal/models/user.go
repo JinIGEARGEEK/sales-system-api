@@ -62,6 +62,13 @@ var AdCampaignWriteRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
 // AdReportRoles may read the ad performance report.
 var AdReportRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
 
+// MarketingRoles run marketing mode: content, research, social results and
+// settings (api-system-spec.md §7.10). MarketingContentRoles may also open
+// the content board and be assigned a card: Operation (the people who edit
+// the video or draw the graphics) works only on its own cards, in production.
+var MarketingRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing}
+var MarketingContentRoles = []Role{RoleAdmin, RoleSalesManager, RoleMarketing, RoleOperation}
+
 var ProjectCloseRoles = []Role{RoleAdmin, RoleSalesRep, RoleSalesManager, RoleMarketing, RoleOperation}
 
 // TaskAssigneeRoles may be assigned a Task: the Sales roles plus Operation

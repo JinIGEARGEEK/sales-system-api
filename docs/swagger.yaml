@@ -1,5 +1,17 @@
 basePath: /api/v1
 definitions:
+  github_com_igeargeek_sales-system-api_internal_marketing.ActionCode:
+    enum:
+    - add_numbers
+    - channel_silent
+    - repeat_winner
+    - post_regularly
+    type: string
+    x-enum-varnames:
+    - ActionAddNumbers
+    - ActionChannelSilent
+    - ActionRepeatWinner
+    - ActionPostRegularly
   github_com_igeargeek_sales-system-api_internal_models.APIKey:
     properties:
       created_at:
@@ -201,10 +213,18 @@ definitions:
         type: integer
       amount:
         type: number
+      clicks:
+        type: integer
       id:
+        type: integer
+      impressions:
+        description: Delivery as the platform reports it for the month; nil = not
+          recorded.
         type: integer
       month:
         type: string
+      reach:
+        type: integer
     type: object
   github_com_igeargeek_sales-system-api_internal_models.AppSettings:
     properties:
@@ -705,6 +725,252 @@ definitions:
       updated_by:
         type: integer
     type: object
+  github_com_igeargeek_sales-system-api_internal_models.ContentCard:
+    properties:
+      approved_at:
+        type: string
+      assignee_ids:
+        description: Filled by the handlers, never null.
+        items:
+          type: integer
+        type: array
+      captions:
+        additionalProperties:
+          type: string
+        description: Captions per channel; a channel without one is absent.
+        type: object
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      due_date:
+        description: |-
+          DueDate is reset on every stage change (see marketing.DueDate) and can
+          be edited; nil once posted or dropped.
+        type: string
+      file_public:
+        type: boolean
+      file_url:
+        description: |-
+          FileURL + FilePublic: the finished file and the tick that anyone with
+          the link can open it; both are needed to leave production.
+        type: string
+      format:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat'
+      hook_options:
+        description: 'HookOptions: up to 3 opening lines; SelectedHook is the index
+          in use.'
+        items:
+          type: string
+        type: array
+      hot_reason:
+        description: 'HotReason: why it is worth doing now; "" = no "worth doing"
+          mark.'
+        type: string
+      id:
+        type: integer
+      idea_status:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentIdeaStatus'
+        description: IdeaStatus only means something while Stage is idea.
+      length:
+        type: string
+      note:
+        type: string
+      posts:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPost'
+        type: array
+      related_id:
+        type: integer
+      related_name:
+        type: string
+      related_type:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
+        description: |-
+          RelatedType/RelatedID: the Lead, Deal, ... the idea came up on ("" /
+          nil = none).
+      requested_by:
+        description: |-
+          RequestedBy: who sent the idea in from Sales (POST
+          /marketing/idea-requests); they are told when the post goes live. Nil
+          for a card Marketing added itself.
+        type: integer
+      script:
+        type: string
+      selected_hook:
+        type: integer
+      source:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentSource'
+      stage:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStage'
+      stage_entered_at:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      days_ahead:
+        description: DaysAhead and Time are the suggested slot, counted from today.
+        type: integer
+      enabled:
+        description: 'Enabled: switched on when a card is scheduled.'
+        type: boolean
+      time:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ContentFormat:
+    enum:
+    - reel
+    - video
+    - carousel
+    - photo
+    type: string
+    x-enum-varnames:
+    - ContentFormatReel
+    - ContentFormatVideo
+    - ContentFormatCarousel
+    - ContentFormatPhoto
+  github_com_igeargeek_sales-system-api_internal_models.ContentIdeaStatus:
+    enum:
+    - new
+    - considering
+    type: string
+    x-enum-varnames:
+    - ContentIdeaNew
+    - ContentIdeaConsidering
+  github_com_igeargeek_sales-system-api_internal_models.ContentPost:
+    properties:
+      card_id:
+        type: integer
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      created_at:
+        type: string
+      failure_reason:
+        type: string
+      id:
+        type: integer
+      post_date:
+        description: PostDate/PostTime are the planned slot in the server's local
+          time.
+        type: string
+      post_time:
+        type: string
+      post_url:
+        type: string
+      posted_at:
+        type: string
+      results:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostResults'
+        description: |-
+          Filled by the handlers. Results is the SocialPost recorded for this
+          post (nil = none yet); ResultsDue: posted a week ago and still none
+          (marketing.ResultsDueWindow).
+      results_due:
+        type: boolean
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus'
+      updated_at:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ContentPostResults:
+    properties:
+      comments:
+        type: integer
+      likes:
+        type: integer
+      reach:
+        type: integer
+      saves:
+        type: integer
+      shares:
+        type: integer
+      social_post_id:
+        type: integer
+      updated_at:
+        type: string
+      views:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus:
+    enum:
+    - scheduled
+    - posted
+    - failed
+    - cancelled
+    type: string
+    x-enum-varnames:
+    - ContentPostScheduled
+    - ContentPostPosted
+    - ContentPostFailed
+    - ContentPostCancelled
+  github_com_igeargeek_sales-system-api_internal_models.ContentSource:
+    enum:
+    - manual
+    - own_results
+    - competitor
+    - trend
+    - market_gap
+    - customer_question
+    - hook
+    type: string
+    x-enum-varnames:
+    - ContentSourceManual
+    - ContentSourceOwnResults
+    - ContentSourceCompetitor
+    - ContentSourceTrend
+    - ContentSourceMarketGap
+    - ContentSourceCustomerQuestion
+    - ContentSourceHook
+  github_com_igeargeek_sales-system-api_internal_models.ContentStage:
+    enum:
+    - idea
+    - script
+    - production
+    - ready
+    - scheduled
+    - posted
+    - dropped
+    type: string
+    x-enum-varnames:
+    - ContentStageIdea
+    - ContentStageScript
+    - ContentStageProduction
+    - ContentStageReady
+    - ContentStageScheduled
+    - ContentStagePosted
+    - ContentStageDropped
+  github_com_igeargeek_sales-system-api_internal_models.ContentStageDays:
+    properties:
+      carousel:
+        type: integer
+      idea:
+        type: integer
+      photo:
+        type: integer
+      ready:
+        type: integer
+      reel:
+        type: integer
+      script:
+        type: integer
+      video:
+        type: integer
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.Contract:
     properties:
       created_at:
@@ -898,6 +1164,11 @@ definitions:
       company_id:
         type: integer
       contact_id:
+        type: integer
+      content_card_id:
+        description: |-
+          ContentCardID: the marketing content card (organic post) that brought
+          them in, from its tracked link or picked by hand.
         type: integer
       created_at:
         type: string
@@ -1154,6 +1425,11 @@ definitions:
           LeadHandler.Convert when the request names no contact_id. Server-
           written only: never read from a POST/PUT/PATCH body. nil = none known.
           Startup backfill: database.BackfillLeadContactIDs.
+        type: integer
+      content_card_id:
+        description: |-
+          ContentCardID: the marketing content card (organic post) that brought
+          them in, from its tracked link or picked by hand.
         type: integer
       converted_deal_id:
         description: |-
@@ -1478,6 +1754,131 @@ definitions:
     - LostReasonCompetitor
     - LostReasonNoBudget
     - LostReasonOther
+  github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor:
+    properties:
+      best_hook:
+        type: string
+      best_hook_views:
+        type: integer
+      change_since:
+        description: ChangeSince is the date of the count FollowersChange compares
+          with.
+        type: string
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      checked_on:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      followers:
+        description: |-
+          Followers as last counted, on CheckedOn. Each count is also kept in
+          MarketingCompetitorCount, which the 7-day change is read from.
+        type: integer
+      followers_change:
+        description: |-
+          FollowersChange is Followers minus the newest count at least 7 days
+          older than CheckedOn; nil without one. Computed, never stored.
+        type: integer
+      handle:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      note:
+        description: 'Note: what they are doing.'
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      url:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.MarketingHook:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      competitor_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      id:
+        type: integer
+      text:
+        type: string
+      views:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.MarketingSettings:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting'
+        type: array
+      graphics_maker_id:
+        type: integer
+      stage_days:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStageDays'
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      video_maker_id:
+        description: |-
+          VideoMakerID/GraphicsMakerID: who a card goes to when it enters
+          production with nobody but its creator on it (video for Reel/Video,
+          graphics for Carousel/Photo). Nil = no hand-off.
+        type: integer
+      website_url:
+        description: |-
+          WebsiteURL is the page tracked links open unless another is typed in;
+          "" = not set.
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.MarketingTrend:
+    properties:
+      category:
+        type: string
+      content_card_id:
+        description: 'ContentCardID: the idea made from it, if any.'
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      decision:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.TrendDecision'
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      id:
+        type: integer
+      note:
+        type: string
+      source_name:
+        type: string
+      source_url:
+        type: string
+      spotted_on:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.NotificationEntityType:
     enum:
     - deal
@@ -1505,6 +1906,9 @@ definitions:
     - mention
     - team_card_assigned
     - team_card_mention
+    - content_card_assigned
+    - content_request_posted
+    - lead_assigned
     type: string
     x-enum-varnames:
     - NotificationKindTaskDue
@@ -1512,6 +1916,9 @@ definitions:
     - NotificationKindMention
     - NotificationKindTeamCardAssigned
     - NotificationKindTeamCardMention
+    - NotificationKindContentCardAssigned
+    - NotificationKindContentRequestPosted
+    - NotificationKindLeadAssigned
   github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole:
     enum:
     - owner
@@ -1947,6 +2354,11 @@ definitions:
         type: string
       consent_updated_at:
         type: string
+      content_card_id:
+        description: |-
+          ContentCardID: the marketing content card (organic post) that brought
+          them in, from its tracked link or picked by hand.
+        type: integer
       converted_lead_id:
         description: |-
           ConvertedLeadID is set once this Prospect has been converted into a Lead
@@ -2320,6 +2732,83 @@ definitions:
       year:
         type: integer
     type: object
+  github_com_igeargeek_sales-system-api_internal_models.SocialChannel:
+    enum:
+    - instagram
+    - tiktok
+    - youtube
+    - facebook
+    type: string
+    x-enum-varnames:
+    - SocialChannelInstagram
+    - SocialChannelTikTok
+    - SocialChannelYouTube
+    - SocialChannelFacebook
+  github_com_igeargeek_sales-system-api_internal_models.SocialDailyStat:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      day:
+        type: string
+      engagements:
+        type: integer
+      followers:
+        description: Followers is the account's total that day; nil when not recorded.
+        type: integer
+      id:
+        type: integer
+      new_followers:
+        type: integer
+      reach:
+        type: integer
+      shares:
+        type: integer
+      updated_at:
+        type: string
+      views:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.SocialPost:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      comments:
+        type: integer
+      content_post_id:
+        description: |-
+          ContentPostID: the content board's post these results belong to; nil
+          for a post made outside the board.
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      format:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat'
+        description: Format may be "" when the export doesn't say.
+      id:
+        type: integer
+      likes:
+        type: integer
+      posted_on:
+        type: string
+      reach:
+        type: integer
+      saves:
+        type: integer
+      shares:
+        type: integer
+      title:
+        description: 'Title is the post''s first line: what the hook library ranks.'
+        type: string
+      updated_at:
+        type: string
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.Tag:
     properties:
       category:
@@ -2633,6 +3122,16 @@ definitions:
     - TeamBoardRecurrenceDaily
     - TeamBoardRecurrenceWeekly
     - TeamBoardRecurrenceMonthly
+  github_com_igeargeek_sales-system-api_internal_models.TrendDecision:
+    enum:
+    - undecided
+    - use
+    - skip
+    type: string
+    x-enum-varnames:
+    - TrendUndecided
+    - TrendUse
+    - TrendSkip
   github_com_igeargeek_sales-system-api_internal_models.User:
     properties:
       accepted_consent_id:
@@ -2748,19 +3247,53 @@ definitions:
     type: object
   internal_handlers.adPerformanceCounts:
     properties:
+      clicks:
+        type: integer
       cost_per_lead:
         description: 'Derived: null when the divisor is 0.'
         type: number
       cost_per_won_deal:
         type: number
+      cpc:
+        type: number
+      cpm:
+        type: number
+      ctr:
+        description: |-
+          CTR is clicks per 100 impressions; CPC spend per click and CPM spend
+          per 1,000 impressions, both over the months that recorded them;
+          Frequency impressions per person reached. Null when the divisor is 0.
+        type: number
       deals:
+        type: integer
+      frequency:
+        type: number
+      impressions:
+        description: |-
+          Delivery as the platforms report it; 0 when never recorded. Reach is
+          the sum of each month's reach.
         type: integer
       leads:
         type: integer
       qualified_leads:
         type: integer
+      reach:
+        type: integer
       roas:
         type: number
+      spend:
+        type: number
+      won_deals:
+        type: integer
+      won_value:
+        type: number
+    type: object
+  internal_handlers.adPerformanceMonth:
+    properties:
+      leads:
+        type: integer
+      month:
+        type: string
       spend:
         type: number
       won_deals:
@@ -2781,12 +3314,31 @@ definitions:
     properties:
       ad_campaign_id:
         type: integer
+      clicks:
+        type: integer
       cost_per_lead:
         description: 'Derived: null when the divisor is 0.'
         type: number
       cost_per_won_deal:
         type: number
+      cpc:
+        type: number
+      cpm:
+        type: number
+      ctr:
+        description: |-
+          CTR is clicks per 100 impressions; CPC spend per click and CPM spend
+          per 1,000 impressions, both over the months that recorded them;
+          Frequency impressions per person reached. Null when the divisor is 0.
+        type: number
       deals:
+        type: integer
+      frequency:
+        type: number
+      impressions:
+        description: |-
+          Delivery as the platforms report it; 0 when never recorded. Reach is
+          the sum of each month's reach.
         type: integer
       leads:
         type: integer
@@ -2795,6 +3347,8 @@ definitions:
       platform:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform'
       qualified_leads:
+        type: integer
+      reach:
         type: integer
       roas:
         type: number
@@ -2811,8 +3365,16 @@ definitions:
     properties:
       amount:
         type: number
+      clicks:
+        type: integer
+      impressions:
+        description: 'Delivery, optional: omitted keeps the stored number, null clears
+          it.'
+        type: integer
       month:
         type: string
+      reach:
+        type: integer
     type: object
   internal_handlers.adSpendImportForm:
     properties:
@@ -2842,7 +3404,20 @@ definitions:
         items:
           type: integer
         type: array
+      clicks:
+        items:
+          type: integer
+        type: array
       date:
+        items:
+          type: integer
+        type: array
+      impressions:
+        description: Delivery, optional; an empty cell counts as not given.
+        items:
+          type: integer
+        type: array
+      reach:
         items:
           type: integer
         type: array
@@ -2992,6 +3567,27 @@ definitions:
       website:
         type: string
     type: object
+  internal_handlers.competitorForm:
+    properties:
+      best_hook:
+        type: string
+      best_hook_views:
+        type: integer
+      channel:
+        type: string
+      checked_on:
+        type: string
+      followers:
+        type: integer
+      handle:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      url:
+        type: string
+    type: object
   internal_handlers.consentForm:
     properties:
       marketing_consent:
@@ -3029,6 +3625,122 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  internal_handlers.contentCardForm:
+    properties:
+      assignee_ids:
+        items:
+          type: integer
+        type: array
+      captions:
+        additionalProperties:
+          type: string
+        type: object
+      due_date:
+        type: string
+      file_public:
+        type: boolean
+      file_url:
+        type: string
+      format:
+        type: string
+      hook_options:
+        items:
+          type: string
+        type: array
+      hot_reason:
+        type: string
+      idea_status:
+        type: string
+      length:
+        type: string
+      note:
+        type: string
+      script:
+        type: string
+      selected_hook:
+        type: integer
+      source:
+        type: string
+      stage:
+        type: string
+      title:
+        type: string
+      trend_id:
+        description: 'TrendID (POST only): the trend the idea was made from.'
+        type: integer
+    type: object
+  internal_handlers.contentLeadsRow:
+    properties:
+      card_id:
+        type: integer
+      deals:
+        type: integer
+      format:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat'
+      leads:
+        type: integer
+      title:
+        type: string
+      won_deals:
+        type: integer
+      won_value:
+        type: number
+    type: object
+  internal_handlers.contentLink:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      url:
+        type: string
+    type: object
+  internal_handlers.contentPostForm:
+    properties:
+      failure_reason:
+        type: string
+      post_date:
+        type: string
+      post_time:
+        type: string
+      post_url:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus'
+    type: object
+  internal_handlers.contentResultsForm:
+    properties:
+      comments:
+        type: integer
+      likes:
+        type: integer
+      post_url:
+        type: string
+      reach:
+        type: integer
+      saves:
+        type: integer
+      shares:
+        type: integer
+      views:
+        type: integer
+    type: object
+  internal_handlers.contentScheduleForm:
+    properties:
+      captions:
+        type: object
+      posts:
+        items:
+          $ref: '#/definitions/internal_handlers.contentSlotForm'
+        type: array
+    type: object
+  internal_handlers.contentSlotForm:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      post_date:
+        type: string
+      post_time:
+        type: string
     type: object
   internal_handlers.contractForm:
     properties:
@@ -3176,6 +3888,11 @@ definitions:
         type: integer
       contact_id:
         type: integer
+      content_card_id:
+        description: |-
+          ContentCardID: the marketing content card (organic post) that brought
+          them in, from its tracked link or picked by hand.
+        type: integer
       created_at:
         type: string
       created_by:
@@ -3297,6 +4014,9 @@ definitions:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.LeadSource'
       click_id:
         type: string
+      content_card_id:
+        description: 'ContentCardID: the marketing post that brought them in.'
+        type: integer
       expected_close_date:
         type: string
       lost_reason:
@@ -3337,6 +4057,9 @@ definitions:
       company_id:
         type: integer
       contact_id:
+        type: integer
+      content_card_id:
+        description: 'ContentCardID: the marketing post that brought them in.'
         type: integer
       expected_close_date:
         type: string
@@ -3521,6 +4244,141 @@ definitions:
       c:
         type: integer
     type: object
+  internal_handlers.handoverLead:
+    properties:
+      assigned_to:
+        type: integer
+      company_name:
+        type: string
+      deal_id:
+        type: integer
+      handed_over_at:
+        type: string
+      lead_id:
+        type: integer
+      name:
+        type: string
+      prospect_id:
+        type: integer
+      reason:
+        type: string
+      result:
+        type: string
+      stage:
+        description: 'Stage: the Deal''s stage once there is one, else the Lead''s
+          status.'
+        type: string
+      value:
+        description: 'Value: the Deal''s value; null without a Deal.'
+        type: number
+    type: object
+  internal_handlers.handoverReason:
+    properties:
+      count:
+        type: integer
+      reason:
+        type: string
+      source:
+        description: |-
+          Source says which list Reason is from: lead (disqualified_reason) or
+          deal (lost_reason). Reason "" = none given.
+        type: string
+    type: object
+  internal_handlers.handoverSummary:
+    properties:
+      days:
+        type: integer
+      handed_over:
+        type: integer
+      open:
+        type: integer
+      reasons:
+        items:
+          $ref: '#/definitions/internal_handlers.handoverReason'
+        type: array
+      recent:
+        description: 'Recent: the newest hand-overs, at most 20.'
+        items:
+          $ref: '#/definitions/internal_handlers.handoverLead'
+        type: array
+      turned_down:
+        type: integer
+      unassigned:
+        description: 'Unassigned: still open with no owner.'
+        type: integer
+      won:
+        type: integer
+      won_value:
+        type: number
+    type: object
+  internal_handlers.hookChannel:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      median_views:
+        type: number
+      posts:
+        type: integer
+      winners:
+        type: integer
+    type: object
+  internal_handlers.hookForm:
+    properties:
+      channel:
+        type: string
+      competitor_id:
+        type: integer
+      text:
+        type: string
+      views:
+        type: integer
+    type: object
+  internal_handlers.hookLibrary:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/internal_handlers.hookChannel'
+        type: array
+      own:
+        items:
+          $ref: '#/definitions/internal_handlers.ownHook'
+        type: array
+      own_total:
+        type: integer
+      saved:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingHook'
+        type: array
+      winners:
+        type: integer
+    type: object
+  internal_handlers.ideaRequest:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      links:
+        description: 'Links: where it is live, never null.'
+        items:
+          $ref: '#/definitions/internal_handlers.contentLink'
+        type: array
+      stage:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStage'
+      title:
+        type: string
+    type: object
+  internal_handlers.ideaRequestForm:
+    properties:
+      note:
+        type: string
+      related_id:
+        type: integer
+      related_type:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType'
+      title:
+        type: string
+    type: object
   internal_handlers.importError:
     properties:
       message:
@@ -3539,6 +4397,165 @@ definitions:
       skipped:
         type: integer
       updated:
+        type: integer
+    type: object
+  internal_handlers.insightsAction:
+    properties:
+      channel:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+        description: 'Channel and Days: which channel is silent and for how long.'
+      code:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_marketing.ActionCode'
+      days:
+        type: integer
+      post:
+        allOf:
+        - $ref: '#/definitions/internal_handlers.insightsPost'
+        description: 'Post: the winner to repeat.'
+      posts_this_week:
+        description: 'PostsThisWeek: posts in the last 7 days, every channel.'
+        type: integer
+    type: object
+  internal_handlers.insightsChannel:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      current:
+        $ref: '#/definitions/internal_handlers.insightsTotals'
+      followers:
+        description: 'Followers: the newest recorded total; null when never recorded.'
+        type: integer
+      last_post_on:
+        type: string
+      normal_views:
+        type: number
+      posts_30d:
+        description: |-
+          Posts30d is the larger of the posts with results and the content posts
+          marked as posted, so a post in both isn't counted twice.
+        type: integer
+      previous:
+        $ref: '#/definitions/internal_handlers.insightsTotals'
+    type: object
+  internal_handlers.insightsDay:
+    properties:
+      day:
+        type: string
+      views:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: Views per channel; a channel with nothing recorded that day is
+          absent.
+        type: object
+    type: object
+  internal_handlers.insightsFormat:
+    properties:
+      format:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat'
+      median_views:
+        type: number
+      posts:
+        type: integer
+      times_normal:
+        type: number
+    type: object
+  internal_handlers.insightsPeriod:
+    properties:
+      from:
+        type: string
+      prev_from:
+        type: string
+      prev_to:
+        type: string
+      to:
+        type: string
+    type: object
+  internal_handlers.insightsPost:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      comments:
+        type: integer
+      content_post_id:
+        description: |-
+          ContentPostID: the content board's post these results belong to; nil
+          for a post made outside the board.
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      format:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat'
+        description: Format may be "" when the export doesn't say.
+      id:
+        type: integer
+      likes:
+        type: integer
+      posted_on:
+        type: string
+      reach:
+        type: integer
+      saves:
+        type: integer
+      shares:
+        type: integer
+      times_normal:
+        type: number
+      title:
+        description: 'Title is the post''s first line: what the hook library ranks.'
+        type: string
+      updated_at:
+        type: string
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
+  internal_handlers.insightsTotals:
+    properties:
+      engagements:
+        type: integer
+      new_followers:
+        type: integer
+      reach:
+        type: integer
+      shares:
+        type: integer
+      views:
+        type: integer
+    type: object
+  internal_handlers.insightsWeekday:
+    properties:
+      avg_reach:
+        type: number
+      weekday:
+        description: 'Weekday: 0 Sunday .. 6 Saturday.'
+        type: integer
+    type: object
+  internal_handlers.insightsWork:
+    properties:
+      approved_this_week:
+        type: integer
+      failed_posts:
+        type: integer
+      in_production:
+        type: integer
+      new_ideas:
+        type: integer
+      overdue:
+        type: integer
+      ready_to_schedule:
+        type: integer
+      results_due:
+        description: 'ResultsDue: posts out for a week with no numbers yet.'
+        type: integer
+      scheduled:
+        type: integer
+      scripts_to_approve:
         type: integer
     type: object
   internal_handlers.leadEventForm:
@@ -3582,6 +4599,9 @@ definitions:
       click_id:
         type: string
       company_id:
+        type: integer
+      content_card_id:
+        description: 'ContentCardID: the marketing post that brought them in.'
         type: integer
       disqualified_reason:
         description: |-
@@ -3793,6 +4813,60 @@ definitions:
       row:
         type: integer
     type: object
+  internal_handlers.marketingInsights:
+    properties:
+      action:
+        $ref: '#/definitions/internal_handlers.insightsAction'
+      best_weekday:
+        type: integer
+      channel:
+        allOf:
+        - $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+        description: |-
+          Channel is the one weekdays, formats and the analytics list are about:
+          the requested one, else the one with the most views in 30 days.
+      channels:
+        items:
+          $ref: '#/definitions/internal_handlers.insightsChannel'
+        type: array
+      daily:
+        items:
+          $ref: '#/definitions/internal_handlers.insightsDay'
+        type: array
+      formats:
+        items:
+          $ref: '#/definitions/internal_handlers.insightsFormat'
+        type: array
+      period:
+        $ref: '#/definitions/internal_handlers.insightsPeriod'
+      posts:
+        description: Posts of the last 30 days, every channel, most views first.
+        items:
+          $ref: '#/definitions/internal_handlers.insightsPost'
+        type: array
+      weekdays:
+        items:
+          $ref: '#/definitions/internal_handlers.insightsWeekday'
+        type: array
+      work:
+        $ref: '#/definitions/internal_handlers.insightsWork'
+    type: object
+  internal_handlers.marketingSettingsForm:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting'
+        type: array
+      graphics_maker_id:
+        type: integer
+      stage_days:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStageDays'
+      video_maker_id:
+        type: integer
+      website_url:
+        description: 'WebsiteURL: omitted = kept, "" clears.'
+        type: string
+    type: object
   internal_handlers.mergeConflict:
     properties:
       field:
@@ -3840,6 +4914,11 @@ definitions:
       body:
         description: 'Body: the start of the Activity notes for a mention; "" otherwise.'
         type: string
+      content_card_id:
+        description: |-
+          ContentCardID: the marketing content card the alert is about; listed
+          as related_type "content_card" / related_id.
+        type: integer
       created_at:
         type: string
       due_date:
@@ -3848,6 +4927,9 @@ definitions:
         type: integer
       kind:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationKind'
+      lead_id:
+        description: 'LeadID: the Lead of a lead_assigned alert.'
+        type: integer
       read_at:
         type: string
       related_id:
@@ -4163,6 +5245,23 @@ definitions:
       won_value:
         type: number
     type: object
+  internal_handlers.ownHook:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      post_id:
+        type: integer
+      posted_on:
+        type: string
+      text:
+        type: string
+      times_normal:
+        type: number
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
   internal_handlers.partNumbers:
     properties:
       behavior:
@@ -4231,6 +5330,13 @@ definitions:
       sort_order:
         type: integer
     type: object
+  internal_handlers.postOption:
+    properties:
+      id:
+        type: integer
+      title:
+        type: string
+    type: object
   internal_handlers.productForm:
     properties:
       category:
@@ -4282,6 +5388,9 @@ definitions:
             type: integer
           click_id:
             type: string
+          content_card_id:
+            description: 'ContentCardID: the marketing post that brought them in.'
+            type: integer
           utm_campaign:
             type: string
           utm_content:
@@ -4307,6 +5416,9 @@ definitions:
       click_id:
         type: string
       company_id:
+        type: integer
+      content_card_id:
+        description: 'ContentCardID: the marketing post that brought them in.'
         type: integer
       email:
         type: string
@@ -4700,6 +5812,77 @@ definitions:
       weekly_digest_enabled:
         type: boolean
     type: object
+  internal_handlers.socialImportForm:
+    properties:
+      channel:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel'
+      rows:
+        items:
+          type: object
+        type: array
+    type: object
+  internal_handlers.socialImportResult:
+    properties:
+      created:
+        type: integer
+      skipped:
+        items:
+          $ref: '#/definitions/internal_handlers.socialImportSkip'
+        type: array
+      updated:
+        type: integer
+    type: object
+  internal_handlers.socialImportSkip:
+    properties:
+      reason:
+        type: string
+      row:
+        type: integer
+    type: object
+  internal_handlers.socialPostForm:
+    properties:
+      channel:
+        type: string
+      comments:
+        type: integer
+      format:
+        type: string
+      likes:
+        type: integer
+      posted_on:
+        type: string
+      reach:
+        type: integer
+      saves:
+        type: integer
+      shares:
+        type: integer
+      title:
+        type: string
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
+  internal_handlers.socialStatForm:
+    properties:
+      channel:
+        type: string
+      day:
+        type: string
+      engagements:
+        type: integer
+      followers:
+        type: integer
+      new_followers:
+        type: integer
+      reach:
+        type: integer
+      shares:
+        type: integer
+      views:
+        type: integer
+    type: object
   internal_handlers.sourcePerformanceRow:
     properties:
       deals_won:
@@ -4867,6 +6050,23 @@ definitions:
         description: |-
           Role lets pickers offer only users who may own a record: assigned_to
           accepts Admin, Sales Rep, Sales Manager and Marketing, not Operation.
+    type: object
+  internal_handlers.trendForm:
+    properties:
+      category:
+        type: string
+      decision:
+        type: string
+      note:
+        type: string
+      source_name:
+        type: string
+      source_url:
+        type: string
+      spotted_on:
+        type: string
+      title:
+        type: string
     type: object
   internal_handlers.userDeleteForm:
     properties:
@@ -5179,9 +6379,11 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Body {month: ''YYYY-MM'', amount: number ≥ 0 (satang-rounded)}.
-        Sets that month''s amount (creates or replaces it). Returns the campaign with
-        spend and total_spend. Audited (ad_campaign/spend_updated).'
+      description: 'Body {month: ''YYYY-MM'', amount: number ≥ 0 (satang-rounded),
+        impressions?, reach?, clicks?: whole numbers ≥ 0 or null}. Sets that month''s
+        amount (creates or replaces it); an omitted delivery number keeps the stored
+        one, null clears it. Returns the campaign with spend and total_spend. Audited
+        (ad_campaign/spend_updated).'
       parameters:
       - description: Ad campaign ID
         in: path
@@ -5253,14 +6455,17 @@ paths:
     post:
       consumes:
       - application/json
-      description: 'Body {rows: [{campaign, date, amount}]} (1 to 5000 rows). campaign
-        matches a live ad campaign by utm_campaign, then by name (case-insensitive,
-        trimmed; a name shared by several campaigns matches none). date is YYYY-MM,
-        YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows
-        are summed per (campaign, month) and each sum replaces that month''s amount,
-        so re-importing the same export is idempotent. All in one transaction. Returns
-        months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign
-        | invalid_date | invalid_amount}].'
+      description: 'Body {rows: [{campaign, date, amount, impressions?, reach?, clicks?}]}
+        (1 to 5000 rows). campaign matches a live ad campaign by utm_campaign, then
+        by name (case-insensitive, trimmed; a name shared by several campaigns matches
+        none). date is YYYY-MM, YYYY-MM-DD or an ISO datetime → its month. amount
+        is a number ≥ 0. Valid rows are summed per (campaign, month) and each sum
+        replaces that month''s amount, so re-importing the same export is idempotent.
+        impressions/reach/clicks are summed the same way when any of the month''s
+        rows carries one, and otherwise keep the stored number (daily reach adds up
+        to more than the month''s real reach, since people see an ad on several days).
+        All in one transaction. Returns months_updated, rows_used and skipped [{row
+        (1-based), reason: unknown_campaign | invalid_date | invalid_amount | invalid_number}].'
       parameters:
       - description: Rows to import
         in: body
@@ -11163,6 +12368,1349 @@ paths:
       summary: List deleted leads (Admin/Sales Manager only)
       tags:
       - leads
+  /marketing/competitors:
+    get:
+      description: Every tracked account, most followers first. followers_change compares
+        followers with the newest count at least 7 days older than checked_on (change_since);
+        both are null without one.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List competitors (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    post:
+      consumes:
+      - application/json
+      description: name and channel are required. checked_on defaults to today; the
+        follower count is kept for that day, so later counts show the change.
+      parameters:
+      - description: Competitor
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.competitorForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Track a competitor (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/competitors/{id}:
+    delete:
+      parameters:
+      - description: Competitor ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Competitor not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Stop tracking a competitor (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    patch:
+      consumes:
+      - application/json
+      description: Only the keys sent change. A new followers count without checked_on
+        is dated today.
+      parameters:
+      - description: Competitor ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.competitorForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor'
+        "404":
+          description: Competitor not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a competitor (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/content-leads:
+    get:
+      description: 'Content cards that Potential Customers, Leads or Deals of the
+        last days (default 90) came from (content_card_id), most won value first:
+        {card_id, title, format, leads, deals, won_deals, won_value}. Counted like
+        GET /reports/ad-performance: leads are Potential Customers plus Leads that
+        didn''t come from one, so nobody counts twice.'
+      parameters:
+      - description: How far back, 1 to 3650 (default 90)
+        in: query
+        name: days
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_handlers.contentLeadsRow'
+            type: array
+        "422":
+          description: Invalid days
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Which posts brought in leads (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/contents:
+    get:
+      description: 'Paginated content cards with their assignee_ids and posts, due
+        first (cards without a due date last). Filters: stage (one or several, comma-separated),
+        assigned_to (user id: cards with that user among the assignees), q (title,
+        note or opening line, case-insensitive), posted_within_days=N (drops Posted
+        cards that entered Posted more than N days ago; the rest is kept), results_due=true
+        (cards with a post that has been out for 7 to 60 days and has no results yet),
+        post_from/post_to (YYYY-MM-DD: only cards with a post that isn''t cancelled
+        in that range, for the calendar). per_page up to 500 (default 20; a larger
+        or invalid value falls back to 20). api-system-spec.md §7.10.'
+      parameters:
+      - description: idea, script, production, ready, scheduled, posted, dropped (comma-separated)
+        in: query
+        name: stage
+        type: string
+      - description: User id
+        in: query
+        name: assigned_to
+        type: integer
+      - description: Search
+        in: query
+        name: q
+        type: string
+      - description: Hide cards posted more than N days ago
+        in: query
+        name: posted_within_days
+        type: integer
+      - description: Only cards whose results are due
+        in: query
+        name: results_due
+        type: boolean
+      - description: YYYY-MM-DD
+        in: query
+        name: post_from
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: post_to
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 500 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of cards
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Invalid filter
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List content cards (Admin/Sales Manager/Marketing/Operation)
+      tags:
+      - marketing
+    post:
+      consumes:
+      - application/json
+      description: 'title is required (max 200). stage may be idea (default) or script;
+        a card added at script counts as approved. format defaults to reel, source
+        to manual. hook_options: up to 3 opening lines, selected_hook the index in
+        use. captions: {channel: text}. due_date defaults to today plus the stage''s
+        days (GET /marketing/settings). assignee_ids: up to 10 active Admin/Sales
+        Manager/Marketing/Operation users, default the caller; each one but the caller
+        is notified (content_card_assigned). trend_id marks that trend as used and
+        links it to the card. 422 error.fields name each bad field.'
+      parameters:
+      - description: Card
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contentCardForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a content card (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/contents/{id}:
+    delete:
+      description: Soft delete; its posts leave the calendar with it. To put an idea
+        aside, move it to dropped instead.
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Not the creator or a manager
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Content not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a content card (its creator, or Admin/Sales Manager)
+      tags:
+      - marketing
+    get:
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "404":
+          description: Content not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a content card (Admin/Sales Manager/Marketing/Operation)
+      tags:
+      - marketing
+    patch:
+      consumes:
+      - application/json
+      description: 'Only the keys sent change. stage moves the card along the workflow
+        (contract marketing.stage_moves): idea → script; script → production (needs
+        a script); production → ready (needs file_url and file_public true, 422 on
+        the missing field); one step back; any stage before scheduled → dropped; dropped
+        → idea. Scheduled and Posted are entered through the schedule. A move the
+        card''s current stage doesn''t allow is 409 (it was moved meanwhile). A stage
+        change resets due_date unless the body sends one, and a card entering production
+        with nobody but its creator on it is handed to the video or graphics maker
+        from the settings, unless the body sends assignee_ids; an idea with nobody
+        on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every
+        card; Operation only cards assigned to them: note, file_url, file_public,
+        length, and production → ready (403 otherwise).'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contentCardForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "403":
+          description: Not the caller's card, or a field Operation can't change
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Content not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: The card can't move there from its current stage
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a content card or move it to another stage
+      tags:
+      - marketing
+  /marketing/contents/{id}/history:
+    get:
+      description: 'Newest first, paginated envelope: {id, action, user_id, user_name,
+        details, created_at}. action: created, updated ({fields}), moved ({from, to}
+        stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel,
+        post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled
+        and results_saved ({channel, ...}).'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of history items
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Content not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: A content card's history (Admin/Sales Manager/Marketing/Operation)
+      tags:
+      - marketing
+  /marketing/contents/{id}/schedule:
+    delete:
+      description: Every post still scheduled or failed becomes cancelled. With nothing
+        posted yet the card goes back to ready, otherwise it ends up in posted. 409
+        when the card isn't scheduled.
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "404":
+          description: Content not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: The card isn't scheduled
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Call off a content card's schedule (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    put:
+      consumes:
+      - application/json
+      description: 'Body {posts: [{channel, post_date: YYYY-MM-DD, post_time: HH:MM}],
+        captions?: {channel: text}}: the whole plan, at least one channel, each once.
+        The card must be ready, scheduled or posted (409 otherwise). A channel left
+        out is cancelled unless it is already posted; a failed one gets its new slot.
+        422 error.fields: posts required/invalid/duplicate, posts.<channel> invalid,
+        in_past (server time) or already_posted. The card moves to scheduled, due
+        on its first post date. The CRM never publishes: mark each post with PATCH
+        /marketing/posts/{id}.'
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Schedule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contentScheduleForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "404":
+          description: Content not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: The card isn't ready to schedule
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set when and where a content card is posted (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/handover:
+    get:
+      description: 'Leads converted from a Potential Customer in the last days (default
+        90): won (its Deal is won), turned_down (its Deal is lost, or the Lead was
+        disqualified) or open. {days, handed_over, open, won, turned_down, won_value,
+        unassigned (open with no owner), reasons: [{source: lead | deal, reason (""
+        = none given), count}] most frequent first, recent: the 20 newest}.'
+      parameters:
+      - description: How far back, 1 to 3650 (default 90)
+        in: query
+        name: days
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.handoverSummary'
+        "422":
+          description: Invalid days
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: What became of the leads Marketing handed over (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/hooks:
+    get:
+      description: 'own: the first lines of the team''s own posts of the last 365
+        days, most views first (limit, default 12, max 100; own_total is how many
+        match), each with times_normal (views over its channel''s median in that window).
+        saved: lines saved by hand or from a competitor, most views first. channels:
+        posts, median_views and winners (at least 2 times the median) per channel,
+        unaffected by q. Filters: q (text), channel.'
+      parameters:
+      - description: Search the text
+        in: query
+        name: q
+        type: string
+      - description: instagram, tiktok, youtube or facebook
+        in: query
+        name: channel
+        type: string
+      - description: Own hooks to return, 1 to 100 (default 12)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.hookLibrary'
+        "422":
+          description: Invalid channel
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: The hook library (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    post:
+      consumes:
+      - application/json
+      description: text (required, max 300; 409 when the same line is already saved,
+        ignoring case), channel (optional), views (optional), competitor_id (optional,
+        whose line it is).
+      parameters:
+      - description: Hook
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.hookForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingHook'
+        "409":
+          description: Already in the library
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Save an opening line to the hook library (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/hooks/{id}:
+    delete:
+      parameters:
+      - description: Hook ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Hook not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Remove a saved hook (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/idea-requests:
+    get:
+      description: 'The caller''s own, newest first, paginated: {id, title, stage,
+        created_at, links: [{channel, url}]}. links: where it is live.'
+      parameters:
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of ideas
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: The ideas I sent to Marketing (Admin/Sales Manager/Sales Rep/Marketing)
+      tags:
+      - marketing
+    post:
+      consumes:
+      - application/json
+      description: 'Body {title (required, max 200): the customer''s question or the
+        idea in one line, note?, related_type? + related_id?: the deal, lead, prospect,
+        company or contact it came up on}. It becomes an idea on the content board
+        (source customer_question, requested_by the caller, nobody assigned). The
+        caller gets content_request_posted when its first post goes live.'
+      parameters:
+      - description: Idea
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.ideaRequestForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_handlers.ideaRequest'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Send a content idea to Marketing (Admin/Sales Manager/Sales Rep/Marketing)
+      tags:
+      - marketing
+  /marketing/insights:
+    get:
+      description: 'Everything the Marketing overview and Analytics pages show. period:
+        the 7 full days before today, against the 7 before. channels: totals for both
+        periods (null when no day was recorded), latest followers, posts in 30 days,
+        last post date and normal_views (the median views of the channel''s posts
+        of the last 30 days). daily: views per channel for those 14 days. posts: the
+        last 30 days'' posts, most views first, with times_normal (views over their
+        channel''s normal). For channel (the query param, else the channel with the
+        most views in 30 days, else instagram): weekdays (average daily reach over
+        the last 4 weeks) with best_weekday, and formats (median views against normal).
+        action: the one thing to do, first match wins: add_numbers (no results yet),
+        channel_silent (a channel with no post for more than 30 days), repeat_winner
+        (a post at least 2 times normal), post_regularly. work: content cards that
+        need someone.'
+      parameters:
+      - description: instagram, tiktok, youtube or facebook
+        in: query
+        name: channel
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.marketingInsights'
+        "422":
+          description: Invalid channel
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Marketing overview and analytics (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/post-options:
+    get:
+      description: 'For the "came from this post" picker on Potential Customers, Leads
+        and Deals: up to 50 content cards that are out or scheduled, newest first,
+        as {id, title}. q searches the title; include=<id> always returns that card
+        too (a record''s current one).'
+      parameters:
+      - description: Search the title
+        in: query
+        name: q
+        type: string
+      - description: A card id to always return
+        in: query
+        name: include
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_handlers.postOption'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Posts a customer may have come from (Admin/Sales Manager/Sales Rep/Marketing)
+      tags:
+      - marketing
+  /marketing/posts/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: 'Body, all optional: status posted (stamps posted_at; post_url
+        may come with it), failed (failure_reason, max 300) or scheduled (a failed
+        post needs a new post_date and post_time that haven''t passed; a posted one
+        is put back, for a wrong click). Without a status it edits post_url, or a
+        scheduled post''s date and time. The card follows its posts: scheduled while
+        any is to go out, posted once the rest is settled and at least one is out.
+        The first post of an idea sent in by Sales alerts its sender (content_request_posted).
+        Returns the card. 409 for a cancelled post.'
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Changes
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contentPostForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "404":
+          description: Post not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: The post was cancelled
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mark a scheduled post, or edit it (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/posts/{id}/results:
+    put:
+      consumes:
+      - application/json
+      description: 'Body: views, reach, likes, comments, saves, shares (whole numbers;
+        one left out keeps the stored number, 0 at first; views is required the first
+        time), and optionally post_url. The numbers are kept as the post''s social
+        post (GET /marketing/social-posts), so Analytics shows them without a second
+        entry; an imported row with the same address is reused. Returns the card.
+        409 when the post isn''t marked as posted, or its address is already recorded
+        for another card.'
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Results
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.contentResultsForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard'
+        "404":
+          description: Post not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Not posted yet, or recorded for another card
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Record a posted post's results on its card (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/settings:
+    get:
+      description: '{video_maker_id, graphics_maker_id, stage_days: {idea, script,
+        reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead,
+        time}], website_url (what tracked links open, "" = not set)}; the defaults
+        until someone saves.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingSettings'
+      security:
+      - BearerAuth: []
+      summary: Marketing settings (Admin/Sales Manager/Marketing/Operation)
+      tags:
+      - marketing
+    put:
+      consumes:
+      - application/json
+      description: 'Full update. video_maker_id/graphics_maker_id: active Admin/Sales
+        Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1
+        to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM.
+        website_url: an http(s) address, omitted = kept. Cards already on the board
+        keep their due dates. Audited (marketing_settings/updated).'
+      parameters:
+      - description: Settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.marketingSettingsForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingSettings'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Save the marketing settings (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/shared-content:
+    get:
+      description: 'Everything with a public address, newest first, paginated: posted
+        content cards, and recorded social posts made outside the board. {key, card_id
+        | null, title, text (the caption), format, posted_on, links: [{channel, url}]}.
+        q searches the title, opening lines and caption; card_id narrows to one card
+        (the content_request_posted alert).'
+      parameters:
+      - description: Search
+        in: query
+        name: q
+        type: string
+      - description: One card
+        in: query
+        name: card_id
+        type: integer
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of content
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Live posts to pass on to a customer (Admin/Sales Manager/Sales Rep/Marketing)
+      tags:
+      - marketing
+  /marketing/social-posts:
+    get:
+      description: 'Paginated, newest first. Filters: channel, q (title), posted_from/posted_to
+        (YYYY-MM-DD). sort: posted_on, views, saves, shares, title; - prefix for descending
+        (default -posted_on).'
+      parameters:
+      - description: instagram, tiktok, youtube or facebook
+        in: query
+        name: channel
+        type: string
+      - description: Search the title
+        in: query
+        name: q
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: posted_from
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: posted_to
+        type: string
+      - description: Sort column
+        in: query
+        name: sort
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of social posts
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List social posts and their results (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    post:
+      consumes:
+      - application/json
+      description: channel, title (its first line, max 300) and posted_on (YYYY-MM-DD)
+        are required; format, url and the counts (whole numbers, default 0) are optional.
+        The same post twice (same URL, or same day and title without one) is 409.
+      parameters:
+      - description: Post and results
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.socialPostForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialPost'
+        "409":
+          description: Already recorded
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Record a social post's results (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/social-posts/{id}:
+    delete:
+      parameters:
+      - description: Social post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Post not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a social post's results (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    patch:
+      consumes:
+      - application/json
+      description: Only the keys sent change.
+      parameters:
+      - description: Social post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.socialPostForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialPost'
+        "404":
+          description: Post not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Already recorded
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a social post's results (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/social-posts/import:
+    post:
+      consumes:
+      - application/json
+      description: 'Body {channel, rows: [{title, date, format, url, views, reach,
+        likes, comments, saves, shares}]}, 1 to 5000 rows. title keeps its first line
+        (max 300 characters); date is YYYY-MM-DD or an ISO datetime; an unknown format
+        is left empty; counts are numbers or numeric strings, an empty cell keeps
+        the stored number. A post already recorded (same URL, or same day and title
+        without one) is updated, so importing the same export again changes nothing.
+        A post whose URL is on a content card''s posted post becomes that post''s
+        results. All in one transaction. Returns created, updated and skipped [{row
+        (1-based), reason: missing_title | invalid_date | invalid_number}].'
+      parameters:
+      - description: Channel and rows
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.socialImportForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.socialImportResult'
+        "422":
+          description: channel invalid, rows missing or more than 5000
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Import a platform's post export (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/social-stats:
+    get:
+      description: 'Paginated, newest day first. Filters: channel, day_from/day_to
+        (YYYY-MM-DD).'
+      parameters:
+      - description: instagram, tiktok, youtube or facebook
+        in: query
+        name: channel
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: day_from
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: day_to
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of daily totals
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List daily account totals (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    put:
+      consumes:
+      - application/json
+      description: channel and day (YYYY-MM-DD, not in the future) are required. Creates
+        that day's row or changes the numbers sent, keeping the others. followers
+        is the account's total that day (null = not recorded).
+      parameters:
+      - description: Totals
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.socialStatForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialDailyStat'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set an account's totals for a day (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/social-stats/{id}:
+    delete:
+      parameters:
+      - description: Row ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a day's totals (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/social-stats/import:
+    post:
+      consumes:
+      - application/json
+      description: 'Body {channel, rows: [{date, views, reach, engagements, shares,
+        new_followers, followers}]}, 1 to 5000 rows, one per day. A day already recorded
+        is updated; an empty cell keeps the stored number. Same result shape and rules
+        as the post import; skipped reasons: invalid_date (also a future day) | invalid_number.'
+      parameters:
+      - description: Channel and rows
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.socialImportForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handlers.socialImportResult'
+        "422":
+          description: channel invalid, rows missing or more than 5000
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Import a platform's daily export (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/trends:
+    get:
+      description: 'Newest first, paginated. Filters: decision (undecided, use or
+        skip), q (title, category or source), spotted_from (YYYY-MM-DD).'
+      parameters:
+      - description: undecided, use or skip
+        in: query
+        name: decision
+        type: string
+      - description: Search
+        in: query
+        name: q
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: spotted_from
+        type: string
+      - description: Page (default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Page size, max 200 (default 20)
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Paginated envelope of trends
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Invalid filter
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List trends (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    post:
+      consumes:
+      - application/json
+      description: title is required; spotted_on defaults to today, decision to undecided.
+        To make an idea from it, POST /marketing/contents with trend_id.
+      parameters:
+      - description: Trend
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.trendForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingTrend'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a trend (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+  /marketing/trends/{id}:
+    delete:
+      parameters:
+      - description: Trend ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Trend not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a trend (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
+    patch:
+      consumes:
+      - application/json
+      description: Only the keys sent change.
+      parameters:
+      - description: Trend ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.trendForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingTrend'
+        "404":
+          description: Trend not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a trend or decide on it (Admin/Sales Manager/Marketing)
+      tags:
+      - marketing
   /meta/rules:
     get:
       description: 'Read-only, any signed-in user. The same document as contracts/rules.json
@@ -11187,8 +13735,9 @@ paths:
   /notifications:
     get:
       description: The caller's own notifications (task_due, task_overdue, mention,
-        team_card_assigned, team_card_mention), newest first, each with the CRM record
-        to open (related_type/related_id/related_name). Any authenticated role.
+        team_card_assigned, team_card_mention, content_card_assigned, content_request_posted,
+        lead_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name).
+        Any authenticated role.
       parameters:
       - description: Only unread notifications
         in: query
@@ -15367,10 +17916,13 @@ paths:
         (of those, reached the Qualified Lead stage or converted to a Deal; a Potential
         Customer counts through the Lead it became), deals (Deals with the campaign
         created in the window), won_deals, won_value (pre-VAT), cost_per_lead, cost_per_won_deal
-        and roas (won_value / spend), null when the divisor is 0. Every campaign is
-        listed, zeros included, by spend desc then name; totals add the rows up. Money
-        is satang-rounded. date_from/date_to are YYYY-MM-DD, inclusive; malformed
-        or reversed → 422.'
+        and roas (won_value / spend), null when the divisor is 0. Delivery as the
+        platforms report it: impressions, reach (each month''s reach added up) and
+        clicks, with ctr (clicks per 100 impressions), cpc, cpm and frequency (impressions
+        per person reached); each ratio uses only the months that recorded both numbers,
+        null when there are none. Every campaign is listed, zeros included, by spend
+        desc then name; totals add the rows up. Money is satang-rounded. date_from/date_to
+        are YYYY-MM-DD, inclusive; malformed or reversed → 422.'
       parameters:
       - description: Inclusive lower bound (YYYY-MM-DD)
         in: query
@@ -15433,6 +17985,35 @@ paths:
       security:
       - BearerAuth: []
       summary: Export the ad performance report as CSV (Admin/Sales Manager/Marketing)
+      tags:
+      - reports
+  /reports/ad-performance/monthly:
+    get:
+      description: 'The totals of GET /reports/ad-performance for each of the last
+        months calendar months (1 to 12, default 6), oldest first, the current month
+        included: [{month: ''YYYY-MM'', spend, leads, won_deals, won_value}]. platform
+        narrows it.'
+      parameters:
+      - description: 1 to 12 (default 6)
+        in: query
+        name: months
+        type: integer
+      - description: Platform filter
+        in: query
+        name: platform
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_handlers.adPerformanceMonth'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Ad spend and results per month (Admin/Sales Manager/Marketing)
       tags:
       - reports
   /reports/contracts-stuck:

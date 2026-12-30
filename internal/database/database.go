@@ -191,6 +191,16 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.DuplicateDismissal{},
 		&models.OutcomeReview{},
 		&models.OutcomeNote{},
+		&models.ContentCard{},
+		&models.ContentCardAssignee{},
+		&models.ContentPost{},
+		&models.MarketingSettings{},
+		&models.MarketingCompetitor{},
+		&models.MarketingCompetitorCount{},
+		&models.MarketingTrend{},
+		&models.MarketingHook{},
+		&models.SocialPost{},
+		&models.SocialDailyStat{},
 	); err != nil {
 		return err
 	}

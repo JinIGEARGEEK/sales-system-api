@@ -736,8 +736,20 @@ Content-Type: application/json
 | `tags` | string[] | | |
 | `business_unit` | string \| null | | `"Project"` or `"Product"`. |
 | `business_unit_item` | string \| null | | |
+| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `click_id` | string | | The tags in the address the visitor arrived on, each at most 255 characters. Send them as they are: a `utm_campaign` that belongs to an ad campaign, or to a tracked link of a social post (`post-<number>`), links the record to it. See "Website forms" below. |
 
 `201 Created` on success. `422 Unprocessable Entity` for a missing `name`, an invalid `email`, a `source`/`status`/`business_unit` that isn't valid, an `assigned_to` that isn't an active sales-role user (§1), or an attempt to set `status: "Converted"` directly. `403 Forbidden` if `assigned_to` names someone other than the key's own owner while acting as a Sales Rep or Marketing user. `409 Conflict` if another Prospect has the same email or phone, unless `?allow_duplicate=true` (§12c).
+
+**Website forms.** Marketing shares links that look like `https://your-site.com/contact?utm_source=instagram&utm_medium=social&utm_campaign=post-42`. The CRM can only tell which post or ad brought someone in if your form passes those tags on. Read them when the page opens (a visitor may browse before filling the form, so keep them, for example in `sessionStorage`), then send them with the Prospect or Lead from your server:
+
+```json
+{
+  "name": "Riley Chen", "email": "riley@example.com", "source": "Website",
+  "utm_source": "instagram", "utm_medium": "social", "utm_campaign": "post-42"
+}
+```
+
+An unknown campaign is stored and links nothing; it is never an error. Never call this API from the browser: the key would be public.
 
 ### `GET /api/v1/open/prospects/:id`, Get
 
@@ -852,6 +864,7 @@ Content-Type: application/json
 | `classification` | string | | Only `"sql"` is honored as an explicit override; any other value (including omitted) is auto-computed from the Lead's score. |
 | `business_unit` | string \| null | | `"Project"` or `"Product"`. |
 | `business_unit_item` | string \| null | | |
+| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `click_id` | string | | The tags in the address the visitor arrived on, each at most 255 characters. Send them as they are: a `utm_campaign` that belongs to an ad campaign, or to a tracked link of a social post (`post-<number>`), links the record to it. See "Website forms" under Prospects (§10). |
 
 `201 Created` on success. `422 Unprocessable Entity` for a missing `name`, invalid `email`, invalid `source`/`business_unit`, or an `assigned_to` that isn't an active sales-role user (§1). `403 Forbidden` if `assigned_to` names someone other than the key's own owner while acting as a Sales Rep or Marketing user. `404 Not Found` if `company_id` names no Company. `409 Conflict` if another Lead has the same email or phone, unless `?allow_duplicate=true` (§12c).
 

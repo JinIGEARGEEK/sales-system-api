@@ -26,6 +26,8 @@ type attributionForm struct {
 	UTMContent   *string `json:"utm_content"`
 	UTMTerm      *string `json:"utm_term"`
 	ClickID      *string `json:"click_id"`
+	// ContentCardID: the marketing post that brought them in.
+	ContentCardID *uint `json:"content_card_id"`
 }
 
 // resolveAttribution returns base with the attribution keys present in keys
@@ -72,8 +74,39 @@ func resolveAttribution(c *fiber.Ctx, db *gorm.DB, form attributionForm, keys bo
 		}
 		out.AdCampaignID = form.AdCampaignID
 	}
+	if present("content_card_id") {
+		if form.ContentCardID != nil && !utils.UintPtrEqual(form.ContentCardID, base.ContentCardID) {
+			var count int64
+			if err := db.Model(&models.ContentCard{}).Where("id = ?", *form.ContentCardID).Count(&count).Error; err != nil || count == 0 {
+				_ = utils.ValidationError(c, "content_card_id is invalid", map[string][]string{"content_card_id": {"invalid"}})
+				return base, utils.ErrHandled
+			}
+		}
+		out.ContentCardID = form.ContentCardID
+	}
 	autoLinkAdCampaign(db, &out)
+	autoLinkContentCard(db, &out)
 	return out, nil
+}
+
+// autoLinkContentCard sets a.ContentCardID when it's empty and a's
+// utm_campaign is a live card's tracked link ("post-<id>").
+func autoLinkContentCard(db *gorm.DB, a *models.AdAttribution) {
+	utm := strings.ToLower(strings.TrimSpace(a.UTMCampaign))
+	number, isLink := strings.CutPrefix(utm, models.ContentLinkCampaignPrefix)
+	if a.ContentCardID != nil || !isLink {
+		return
+	}
+	id, err := strconv.ParseUint(number, 10, 32)
+	if err != nil {
+		return
+	}
+	var count int64
+	if err := db.Model(&models.ContentCard{}).Where("id = ?", id).Count(&count).Error; err != nil || count == 0 {
+		return
+	}
+	cardID := uint(id)
+	a.ContentCardID = &cardID
 }
 
 // autoLinkAdCampaign sets a.AdCampaignID when it's empty and exactly one

@@ -23,6 +23,17 @@ const (
 	// NotificationKindTeamCardMention: someone @mentioned the recipient in
 	// a Team Board card comment.
 	NotificationKindTeamCardMention NotificationKind = "team_card_mention"
+	// NotificationKindContentCardAssigned: a marketing content card was
+	// assigned to the recipient (by someone else, or handed to them when it
+	// entered production).
+	NotificationKindContentCardAssigned NotificationKind = "content_card_assigned"
+	// NotificationKindContentRequestPosted: an idea the recipient sent to
+	// Marketing went live (once per card, on its first post).
+	NotificationKindContentRequestPosted NotificationKind = "content_request_posted"
+	// NotificationKindLeadAssigned: someone else gave the recipient a Lead:
+	// a converted Potential Customer, a new Lead or a changed owner (not
+	// bulk reassigns).
+	NotificationKindLeadAssigned NotificationKind = "lead_assigned"
 )
 
 // Notification is one in-app alert for one user: the bell in the top bar.
@@ -30,7 +41,7 @@ const (
 // entity, with no recipient), each row here belongs to exactly one
 // recipient and carries its own read state.
 //
-// Exactly one of TaskID/ActivityID/TeamCardID is set: the record the alert is about.
+// Exactly one of TaskID/ActivityID/TeamCardID/ContentCardID/LeadID is set: the record the alert is about.
 // The CRM record to open (related_type/related_id) and its display name are
 // resolved from that source when listing, not copied here, so a Company/
 // Contact merge that re-points the Task or Activity is followed, and a
@@ -46,6 +57,11 @@ type Notification struct {
 	// TeamCardID: the Team Board card the alert is about (team_card_*
 	// kinds); listed as related_type "team_card" / related_id.
 	TeamCardID *uint `gorm:"index" json:"team_card_id"`
+	// ContentCardID: the marketing content card the alert is about; listed
+	// as related_type "content_card" / related_id.
+	ContentCardID *uint `gorm:"index" json:"content_card_id"`
+	// LeadID: the Lead of a lead_assigned alert.
+	LeadID *uint `gorm:"index" json:"lead_id"`
 	// ActorID, who caused it: the mentioning user. Nil for task reminders.
 	ActorID *uint `json:"actor_id"`
 	// Title: the Task title or the Activity subject at the time of the

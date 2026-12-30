@@ -351,6 +351,10 @@ func (h *LeadHandler) Create(c *fiber.Ctx) error {
 		return utils.Internal(c, "Failed to create lead")
 	}
 	auditOwnerOnCreate(h.DB, "lead", lead.ID, lead.AssignedTo, middleware.CurrentUserID(c))
+	if err := notifyLeadAssigned(h.DB, lead, nil, middleware.CurrentUserID(c)); err != nil {
+		// The Lead is saved; a missing alert must not fail the request.
+		log.Printf("notify lead %d assignment: %v", lead.ID, err)
+	}
 	h.rescoreCompanies(lead.ID, lead.CompanyID)
 	webhooks.Emit(h.DB, models.EventLeadCreated, lead)
 	return utils.Created(c, lead)
@@ -622,6 +626,9 @@ func (h *LeadHandler) Update(c *fiber.Ctx) error {
 			return err
 		}
 		if err := auditOwnerChange(tx, "lead", lead.ID, oldAssignee, lead.AssignedTo, middleware.CurrentUserID(c)); err != nil {
+			return err
+		}
+		if err := notifyLeadAssigned(tx, lead, oldAssignee, middleware.CurrentUserID(c)); err != nil {
 			return err
 		}
 		return utils.LogStatusChangeActivity(tx, "Lead", oldStatus, lead.Status, lead.CompanyID, oldCompanyID, middleware.CurrentUserID(c))

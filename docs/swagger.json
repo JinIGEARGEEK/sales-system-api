@@ -114,7 +114,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Body {rows: [{campaign, date, amount}]} (1 to 5000 rows). campaign matches a live ad campaign by utm_campaign, then by name (case-insensitive, trimmed; a name shared by several campaigns matches none). date is YYYY-MM, YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows are summed per (campaign, month) and each sum replaces that month's amount, so re-importing the same export is idempotent. All in one transaction. Returns months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign | invalid_date | invalid_amount}].",
+                "description": "Body {rows: [{campaign, date, amount, impressions?, reach?, clicks?}]} (1 to 5000 rows). campaign matches a live ad campaign by utm_campaign, then by name (case-insensitive, trimmed; a name shared by several campaigns matches none). date is YYYY-MM, YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows are summed per (campaign, month) and each sum replaces that month's amount, so re-importing the same export is idempotent. impressions/reach/clicks are summed the same way when any of the month's rows carries one, and otherwise keep the stored number (daily reach adds up to more than the month's real reach, since people see an ad on several days). All in one transaction. Returns months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign | invalid_date | invalid_amount | invalid_number}].",
                 "consumes": [
                     "application/json"
                 ],
@@ -299,7 +299,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Body {month: 'YYYY-MM', amount: number ≥ 0 (satang-rounded)}. Sets that month's amount (creates or replaces it). Returns the campaign with spend and total_spend. Audited (ad_campaign/spend_updated).",
+                "description": "Body {month: 'YYYY-MM', amount: number ≥ 0 (satang-rounded), impressions?, reach?, clicks?: whole numbers ≥ 0 or null}. Sets that month's amount (creates or replaces it); an omitted delivery number keeps the stored one, null clears it. Returns the campaign with spend and total_spend. Audited (ad_campaign/spend_updated).",
                 "consumes": [
                     "application/json"
                 ],
@@ -8681,6 +8681,1912 @@
                 }
             }
         },
+        "/marketing/competitors": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every tracked account, most followers first. followers_change compares followers with the newest count at least 7 days older than checked_on (change_since); both are null without one.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "List competitors (Admin/Sales Manager/Marketing)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "name and channel are required. checked_on defaults to today; the follower count is kept for that day, so later counts show the change.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Track a competitor (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Competitor",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.competitorForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/competitors/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Stop tracking a competitor (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Competitor ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Competitor not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change. A new followers count without checked_on is dated today.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Edit a competitor (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Competitor ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.competitorForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor"
+                        }
+                    },
+                    "404": {
+                        "description": "Competitor not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/content-leads": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Content cards that Potential Customers, Leads or Deals of the last days (default 90) came from (content_card_id), most won value first: {card_id, title, format, leads, deals, won_deals, won_value}. Counted like GET /reports/ad-performance: leads are Potential Customers plus Leads that didn't come from one, so nobody counts twice.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Which posts brought in leads (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "How far back, 1 to 3650 (default 90)",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.contentLeadsRow"
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid days",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/contents": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Paginated content cards with their assignee_ids and posts, due first (cards without a due date last). Filters: stage (one or several, comma-separated), assigned_to (user id: cards with that user among the assignees), q (title, note or opening line, case-insensitive), posted_within_days=N (drops Posted cards that entered Posted more than N days ago; the rest is kept), results_due=true (cards with a post that has been out for 7 to 60 days and has no results yet), post_from/post_to (YYYY-MM-DD: only cards with a post that isn't cancelled in that range, for the calendar). per_page up to 500 (default 20; a larger or invalid value falls back to 20). api-system-spec.md §7.10.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "List content cards (Admin/Sales Manager/Marketing/Operation)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "idea, script, production, ready, scheduled, posted, dropped (comma-separated)",
+                        "name": "stage",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "User id",
+                        "name": "assigned_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Hide cards posted more than N days ago",
+                        "name": "posted_within_days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only cards whose results are due",
+                        "name": "results_due",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "post_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "post_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 500 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of cards",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid filter",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "title is required (max 200). stage may be idea (default) or script; a card added at script counts as approved. format defaults to reel, source to manual. hook_options: up to 3 opening lines, selected_hook the index in use. captions: {channel: text}. due_date defaults to today plus the stage's days (GET /marketing/settings). assignee_ids: up to 10 active Admin/Sales Manager/Marketing/Operation users, default the caller; each one but the caller is notified (content_card_assigned). trend_id marks that trend as used and links it to the card. 422 error.fields name each bad field.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Add a content card (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Card",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contentCardForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/contents/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Get a content card (Admin/Sales Manager/Marketing/Operation)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "404": {
+                        "description": "Content not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Soft delete; its posts leave the calendar with it. To put an idea aside, move it to dropped instead.",
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Delete a content card (its creator, or Admin/Sales Manager)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Not the creator or a manager",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Content not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change. stage moves the card along the workflow (contract marketing.stage_moves): idea → script; script → production (needs a script); production → ready (needs file_url and file_public true, 422 on the missing field); one step back; any stage before scheduled → dropped; dropped → idea. Scheduled and Posted are entered through the schedule. A move the card's current stage doesn't allow is 409 (it was moved meanwhile). A stage change resets due_date unless the body sends one, and a card entering production with nobody but its creator on it is handed to the video or graphics maker from the settings, unless the body sends assignee_ids; an idea with nobody on it goes to whoever approves it. Admin/Sales Manager/Marketing edit every card; Operation only cards assigned to them: note, file_url, file_public, length, and production → ready (403 otherwise).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Edit a content card or move it to another stage",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contentCardForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the caller's card, or a field Operation can't change",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Content not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "The card can't move there from its current stage",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/contents/{id}/history": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, paginated envelope: {id, action, user_id, user_name, details, created_at}. action: created, updated ({fields}), moved ({from, to} stages), reassigned ({added, removed} user ids), scheduled ({posts: [{channel, post_date, post_time}]}), schedule_cancelled, post_posted, post_failed, post_rescheduled and results_saved ({channel, ...}).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "A content card's history (Admin/Sales Manager/Marketing/Operation)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of history items",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Content not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/contents/{id}/schedule": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {posts: [{channel, post_date: YYYY-MM-DD, post_time: HH:MM}], captions?: {channel: text}}: the whole plan, at least one channel, each once. The card must be ready, scheduled or posted (409 otherwise). A channel left out is cancelled unless it is already posted; a failed one gets its new slot. 422 error.fields: posts required/invalid/duplicate, posts.\u003cchannel\u003e invalid, in_past (server time) or already_posted. The card moves to scheduled, due on its first post date. The CRM never publishes: mark each post with PATCH /marketing/posts/{id}.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Set when and where a content card is posted (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Schedule",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contentScheduleForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "404": {
+                        "description": "Content not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "The card isn't ready to schedule",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every post still scheduled or failed becomes cancelled. With nothing posted yet the card goes back to ready, otherwise it ends up in posted. 409 when the card isn't scheduled.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Call off a content card's schedule (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "404": {
+                        "description": "Content not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "The card isn't scheduled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/handover": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Leads converted from a Potential Customer in the last days (default 90): won (its Deal is won), turned_down (its Deal is lost, or the Lead was disqualified) or open. {days, handed_over, open, won, turned_down, won_value, unassigned (open with no owner), reasons: [{source: lead | deal, reason (\"\" = none given), count}] most frequent first, recent: the 20 newest}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "What became of the leads Marketing handed over (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "How far back, 1 to 3650 (default 90)",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.handoverSummary"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid days",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/hooks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "own: the first lines of the team's own posts of the last 365 days, most views first (limit, default 12, max 100; own_total is how many match), each with times_normal (views over its channel's median in that window). saved: lines saved by hand or from a competitor, most views first. channels: posts, median_views and winners (at least 2 times the median) per channel, unaffected by q. Filters: q (text), channel.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "The hook library (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search the text",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "instagram, tiktok, youtube or facebook",
+                        "name": "channel",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Own hooks to return, 1 to 100 (default 12)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.hookLibrary"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid channel",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "text (required, max 300; 409 when the same line is already saved, ignoring case), channel (optional), views (optional), competitor_id (optional, whose line it is).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Save an opening line to the hook library (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Hook",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.hookForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingHook"
+                        }
+                    },
+                    "409": {
+                        "description": "Already in the library",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/hooks/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Remove a saved hook (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Hook ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Hook not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/idea-requests": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's own, newest first, paginated: {id, title, stage, created_at, links: [{channel, url}]}. links: where it is live.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "The ideas I sent to Marketing (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of ideas",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {title (required, max 200): the customer's question or the idea in one line, note?, related_type? + related_id?: the deal, lead, prospect, company or contact it came up on}. It becomes an idea on the content board (source customer_question, requested_by the caller, nobody assigned). The caller gets content_request_posted when its first post goes live.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Send a content idea to Marketing (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Idea",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.ideaRequestForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.ideaRequest"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/insights": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Everything the Marketing overview and Analytics pages show. period: the 7 full days before today, against the 7 before. channels: totals for both periods (null when no day was recorded), latest followers, posts in 30 days, last post date and normal_views (the median views of the channel's posts of the last 30 days). daily: views per channel for those 14 days. posts: the last 30 days' posts, most views first, with times_normal (views over their channel's normal). For channel (the query param, else the channel with the most views in 30 days, else instagram): weekdays (average daily reach over the last 4 weeks) with best_weekday, and formats (median views against normal). action: the one thing to do, first match wins: add_numbers (no results yet), channel_silent (a channel with no post for more than 30 days), repeat_winner (a post at least 2 times normal), post_regularly. work: content cards that need someone.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Marketing overview and analytics (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "instagram, tiktok, youtube or facebook",
+                        "name": "channel",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.marketingInsights"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid channel",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/post-options": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For the \"came from this post\" picker on Potential Customers, Leads and Deals: up to 50 content cards that are out or scheduled, newest first, as {id, title}. q searches the title; include=\u003cid\u003e always returns that card too (a record's current one).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Posts a customer may have come from (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search the title",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "A card id to always return",
+                        "name": "include",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.postOption"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/posts/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. The first post of an idea sent in by Sales alerts its sender (content_request_posted). Returns the card. 409 for a cancelled post.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Mark a scheduled post, or edit it (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Post ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contentPostForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "404": {
+                        "description": "Post not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "The post was cancelled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/posts/{id}/results": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body: views, reach, likes, comments, saves, shares (whole numbers; one left out keeps the stored number, 0 at first; views is required the first time), and optionally post_url. The numbers are kept as the post's social post (GET /marketing/social-posts), so Analytics shows them without a second entry; an imported row with the same address is reused. Returns the card. 409 when the post isn't marked as posted, or its address is already recorded for another card.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Record a posted post's results on its card (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Post ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Results",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.contentResultsForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentCard"
+                        }
+                    },
+                    "404": {
+                        "description": "Post not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Not posted yet, or recorded for another card",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/settings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "{video_maker_id, graphics_maker_id, stage_days: {idea, script, reel, video, carousel, photo, ready}, channels: [{channel, enabled, days_ahead, time}], website_url (what tracked links open, \"\" = not set)}; the defaults until someone saves.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Marketing settings (Admin/Sales Manager/Marketing/Operation)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingSettings"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Full update. video_maker_id/graphics_maker_id: active Admin/Sales Manager/Marketing/Operation users, or null for no hand-off. stage_days: 1 to 60 each. channels: every channel once, days_ahead 0 to 60, time HH:MM. website_url: an http(s) address, omitted = kept. Cards already on the board keep their due dates. Audited (marketing_settings/updated).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Save the marketing settings (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.marketingSettingsForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingSettings"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/shared-content": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Everything with a public address, newest first, paginated: posted content cards, and recorded social posts made outside the board. {key, card_id | null, title, text (the caption), format, posted_on, links: [{channel, url}]}. q searches the title, opening lines and caption; card_id narrows to one card (the content_request_posted alert).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Live posts to pass on to a customer (Admin/Sales Manager/Sales Rep/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "One card",
+                        "name": "card_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of content",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/social-posts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Paginated, newest first. Filters: channel, q (title), posted_from/posted_to (YYYY-MM-DD). sort: posted_on, views, saves, shares, title; - prefix for descending (default -posted_on).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "List social posts and their results (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "instagram, tiktok, youtube or facebook",
+                        "name": "channel",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search the title",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "posted_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "posted_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of social posts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "channel, title (its first line, max 300) and posted_on (YYYY-MM-DD) are required; format, url and the counts (whole numbers, default 0) are optional. The same post twice (same URL, or same day and title without one) is 409.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Record a social post's results (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Post and results",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialPostForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialPost"
+                        }
+                    },
+                    "409": {
+                        "description": "Already recorded",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/social-posts/import": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {channel, rows: [{title, date, format, url, views, reach, likes, comments, saves, shares}]}, 1 to 5000 rows. title keeps its first line (max 300 characters); date is YYYY-MM-DD or an ISO datetime; an unknown format is left empty; counts are numbers or numeric strings, an empty cell keeps the stored number. A post already recorded (same URL, or same day and title without one) is updated, so importing the same export again changes nothing. A post whose URL is on a content card's posted post becomes that post's results. All in one transaction. Returns created, updated and skipped [{row (1-based), reason: missing_title | invalid_date | invalid_number}].",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Import a platform's post export (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Channel and rows",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialImportForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialImportResult"
+                        }
+                    },
+                    "422": {
+                        "description": "channel invalid, rows missing or more than 5000",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/social-posts/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Delete a social post's results (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Social post ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Post not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Edit a social post's results (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Social post ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialPostForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialPost"
+                        }
+                    },
+                    "404": {
+                        "description": "Post not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Already recorded",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/social-stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Paginated, newest day first. Filters: channel, day_from/day_to (YYYY-MM-DD).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "List daily account totals (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "instagram, tiktok, youtube or facebook",
+                        "name": "channel",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "day_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "day_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of daily totals",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "channel and day (YYYY-MM-DD, not in the future) are required. Creates that day's row or changes the numbers sent, keeping the others. followers is the account's total that day (null = not recorded).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Set an account's totals for a day (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Totals",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialStatForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialDailyStat"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/social-stats/import": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Body {channel, rows: [{date, views, reach, engagements, shares, new_followers, followers}]}, 1 to 5000 rows, one per day. A day already recorded is updated; an empty cell keeps the stored number. Same result shape and rules as the post import; skipped reasons: invalid_date (also a future day) | invalid_number.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Import a platform's daily export (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Channel and rows",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialImportForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.socialImportResult"
+                        }
+                    },
+                    "422": {
+                        "description": "channel invalid, rows missing or more than 5000",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/social-stats/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Delete a day's totals (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Row ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/trends": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, paginated. Filters: decision (undecided, use or skip), q (title, category or source), spotted_from (YYYY-MM-DD).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "List trends (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "undecided, use or skip",
+                        "name": "decision",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD",
+                        "name": "spotted_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, max 200 (default 20)",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated envelope of trends",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid filter",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "title is required; spotted_on defaults to today, decision to undecided. To make an idea from it, POST /marketing/contents with trend_id.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Add a trend (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Trend",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.trendForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingTrend"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/marketing/trends/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Delete a trend (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trend ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Trend not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "marketing"
+                ],
+                "summary": "Edit a trend or decide on it (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trend ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.trendForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingTrend"
+                        }
+                    },
+                    "404": {
+                        "description": "Trend not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/meta/rules": {
             "get": {
                 "security": [
@@ -8714,7 +10620,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
+                "description": "The caller's own notifications (task_due, task_overdue, mention, team_card_assigned, team_card_mention, content_card_assigned, content_request_posted, lead_assigned), newest first, each with the CRM record to open (related_type/related_id/related_name). Any authenticated role.",
                 "produces": [
                     "application/json"
                 ],
@@ -14798,7 +16704,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Per live ad campaign (platform filter optional), in the date window: spend (monthly spend of every month the window touches; all months without a window), leads (Potential Customers created with the campaign + Leads created with it that did not come from a Potential Customer conversion), qualified_leads (of those, reached the Qualified Lead stage or converted to a Deal; a Potential Customer counts through the Lead it became), deals (Deals with the campaign created in the window), won_deals, won_value (pre-VAT), cost_per_lead, cost_per_won_deal and roas (won_value / spend), null when the divisor is 0. Every campaign is listed, zeros included, by spend desc then name; totals add the rows up. Money is satang-rounded. date_from/date_to are YYYY-MM-DD, inclusive; malformed or reversed → 422.",
+                "description": "Per live ad campaign (platform filter optional), in the date window: spend (monthly spend of every month the window touches; all months without a window), leads (Potential Customers created with the campaign + Leads created with it that did not come from a Potential Customer conversion), qualified_leads (of those, reached the Qualified Lead stage or converted to a Deal; a Potential Customer counts through the Lead it became), deals (Deals with the campaign created in the window), won_deals, won_value (pre-VAT), cost_per_lead, cost_per_won_deal and roas (won_value / spend), null when the divisor is 0. Delivery as the platforms report it: impressions, reach (each month's reach added up) and clicks, with ctr (clicks per 100 impressions), cpc, cpm and frequency (impressions per person reached); each ratio uses only the months that recorded both numbers, null when there are none. Every campaign is listed, zeros included, by spend desc then name; totals add the rows up. Money is satang-rounded. date_from/date_to are YYYY-MM-DD, inclusive; malformed or reversed → 422.",
                 "produces": [
                     "application/json"
                 ],
@@ -14890,6 +16796,48 @@
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/ad-performance/monthly": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The totals of GET /reports/ad-performance for each of the last months calendar months (1 to 12, default 6), oldest first, the current month included: [{month: 'YYYY-MM', spend, leads, won_deals, won_value}]. platform narrows it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "summary": "Ad spend and results per month (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "1 to 12 (default 6)",
+                        "name": "months",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Platform filter",
+                        "name": "platform",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.adPerformanceMonth"
+                            }
                         }
                     }
                 }
@@ -17812,6 +19760,21 @@
         }
     },
     "definitions": {
+        "github_com_igeargeek_sales-system-api_internal_marketing.ActionCode": {
+            "type": "string",
+            "enum": [
+                "add_numbers",
+                "channel_silent",
+                "repeat_winner",
+                "post_regularly"
+            ],
+            "x-enum-varnames": [
+                "ActionAddNumbers",
+                "ActionChannelSilent",
+                "ActionRepeatWinner",
+                "ActionPostRegularly"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.APIKey": {
             "type": "object",
             "properties": {
@@ -18053,11 +20016,21 @@
                 "amount": {
                     "type": "number"
                 },
+                "clicks": {
+                    "type": "integer"
+                },
                 "id": {
+                    "type": "integer"
+                },
+                "impressions": {
+                    "description": "Delivery as the platform reports it for the month; nil = not recorded.",
                     "type": "integer"
                 },
                 "month": {
                     "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
                 }
             }
         },
@@ -18668,6 +20641,337 @@
                 }
             }
         },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentCard": {
+            "type": "object",
+            "properties": {
+                "approved_at": {
+                    "type": "string"
+                },
+                "assignee_ids": {
+                    "description": "Filled by the handlers, never null.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "captions": {
+                    "description": "Captions per channel; a channel without one is absent.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "due_date": {
+                    "description": "DueDate is reset on every stage change (see marketing.DueDate) and can\nbe edited; nil once posted or dropped.",
+                    "type": "string"
+                },
+                "file_public": {
+                    "type": "boolean"
+                },
+                "file_url": {
+                    "description": "FileURL + FilePublic: the finished file and the tick that anyone with\nthe link can open it; both are needed to leave production.",
+                    "type": "string"
+                },
+                "format": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat"
+                },
+                "hook_options": {
+                    "description": "HookOptions: up to 3 opening lines; SelectedHook is the index in use.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "hot_reason": {
+                    "description": "HotReason: why it is worth doing now; \"\" = no \"worth doing\" mark.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "idea_status": {
+                    "description": "IdeaStatus only means something while Stage is idea.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentIdeaStatus"
+                        }
+                    ]
+                },
+                "length": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "posts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPost"
+                    }
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_name": {
+                    "type": "string"
+                },
+                "related_type": {
+                    "description": "RelatedType/RelatedID: the Lead, Deal, ... the idea came up on (\"\" /\nnil = none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                        }
+                    ]
+                },
+                "requested_by": {
+                    "description": "RequestedBy: who sent the idea in from Sales (POST\n/marketing/idea-requests); they are told when the post goes live. Nil\nfor a card Marketing added itself.",
+                    "type": "integer"
+                },
+                "script": {
+                    "type": "string"
+                },
+                "selected_hook": {
+                    "type": "integer"
+                },
+                "source": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentSource"
+                },
+                "stage": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStage"
+                },
+                "stage_entered_at": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "days_ahead": {
+                    "description": "DaysAhead and Time are the suggested slot, counted from today.",
+                    "type": "integer"
+                },
+                "enabled": {
+                    "description": "Enabled: switched on when a card is scheduled.",
+                    "type": "boolean"
+                },
+                "time": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentFormat": {
+            "type": "string",
+            "enum": [
+                "reel",
+                "video",
+                "carousel",
+                "photo"
+            ],
+            "x-enum-varnames": [
+                "ContentFormatReel",
+                "ContentFormatVideo",
+                "ContentFormatCarousel",
+                "ContentFormatPhoto"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentIdeaStatus": {
+            "type": "string",
+            "enum": [
+                "new",
+                "considering"
+            ],
+            "x-enum-varnames": [
+                "ContentIdeaNew",
+                "ContentIdeaConsidering"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentPost": {
+            "type": "object",
+            "properties": {
+                "card_id": {
+                    "type": "integer"
+                },
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "failure_reason": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "post_date": {
+                    "description": "PostDate/PostTime are the planned slot in the server's local time.",
+                    "type": "string"
+                },
+                "post_time": {
+                    "type": "string"
+                },
+                "post_url": {
+                    "type": "string"
+                },
+                "posted_at": {
+                    "type": "string"
+                },
+                "results": {
+                    "description": "Filled by the handlers. Results is the SocialPost recorded for this\npost (nil = none yet); ResultsDue: posted a week ago and still none\n(marketing.ResultsDueWindow).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostResults"
+                        }
+                    ]
+                },
+                "results_due": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentPostResults": {
+            "type": "object",
+            "properties": {
+                "comments": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "social_post_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus": {
+            "type": "string",
+            "enum": [
+                "scheduled",
+                "posted",
+                "failed",
+                "cancelled"
+            ],
+            "x-enum-varnames": [
+                "ContentPostScheduled",
+                "ContentPostPosted",
+                "ContentPostFailed",
+                "ContentPostCancelled"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentSource": {
+            "type": "string",
+            "enum": [
+                "manual",
+                "own_results",
+                "competitor",
+                "trend",
+                "market_gap",
+                "customer_question",
+                "hook"
+            ],
+            "x-enum-varnames": [
+                "ContentSourceManual",
+                "ContentSourceOwnResults",
+                "ContentSourceCompetitor",
+                "ContentSourceTrend",
+                "ContentSourceMarketGap",
+                "ContentSourceCustomerQuestion",
+                "ContentSourceHook"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentStage": {
+            "type": "string",
+            "enum": [
+                "idea",
+                "script",
+                "production",
+                "ready",
+                "scheduled",
+                "posted",
+                "dropped"
+            ],
+            "x-enum-varnames": [
+                "ContentStageIdea",
+                "ContentStageScript",
+                "ContentStageProduction",
+                "ContentStageReady",
+                "ContentStageScheduled",
+                "ContentStagePosted",
+                "ContentStageDropped"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ContentStageDays": {
+            "type": "object",
+            "properties": {
+                "carousel": {
+                    "type": "integer"
+                },
+                "idea": {
+                    "type": "integer"
+                },
+                "photo": {
+                    "type": "integer"
+                },
+                "ready": {
+                    "type": "integer"
+                },
+                "reel": {
+                    "type": "integer"
+                },
+                "script": {
+                    "type": "integer"
+                },
+                "video": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.Contract": {
             "type": "object",
             "properties": {
@@ -18915,6 +21219,10 @@
                     "type": "integer"
                 },
                 "contact_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
                     "type": "integer"
                 },
                 "created_at": {
@@ -19222,6 +21530,10 @@
                 },
                 "contact_id": {
                     "description": "ContactID is the Contact this person became (or already was) at the\nLead's Company: set by ProspectHandler.Convert to the Contact it\nresolved or created, repointed by a Contact merge, and reused by\nLeadHandler.Convert when the request names no contact_id. Server-\nwritten only: never read from a POST/PUT/PATCH body. nil = none known.\nStartup backfill: database.BackfillLeadContactIDs.",
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
                     "type": "integer"
                 },
                 "converted_deal_id": {
@@ -19629,6 +21941,177 @@
                 "LostReasonOther"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.MarketingCompetitor": {
+            "type": "object",
+            "properties": {
+                "best_hook": {
+                    "type": "string"
+                },
+                "best_hook_views": {
+                    "type": "integer"
+                },
+                "change_since": {
+                    "description": "ChangeSince is the date of the count FollowersChange compares with.",
+                    "type": "string"
+                },
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "checked_on": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "followers": {
+                    "description": "Followers as last counted, on CheckedOn. Each count is also kept in\nMarketingCompetitorCount, which the 7-day change is read from.",
+                    "type": "integer"
+                },
+                "followers_change": {
+                    "description": "FollowersChange is Followers minus the newest count at least 7 days\nolder than CheckedOn; nil without one. Computed, never stored.",
+                    "type": "integer"
+                },
+                "handle": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "description": "Note: what they are doing.",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.MarketingHook": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "competitor_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.MarketingSettings": {
+            "type": "object",
+            "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting"
+                    }
+                },
+                "graphics_maker_id": {
+                    "type": "integer"
+                },
+                "stage_days": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStageDays"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "video_maker_id": {
+                    "description": "VideoMakerID/GraphicsMakerID: who a card goes to when it enters\nproduction with nobody but its creator on it (video for Reel/Video,\ngraphics for Carousel/Photo). Nil = no hand-off.",
+                    "type": "integer"
+                },
+                "website_url": {
+                    "description": "WebsiteURL is the page tracked links open unless another is typed in;\n\"\" = not set.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.MarketingTrend": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the idea made from it, if any.",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "decision": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.TrendDecision"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "source_name": {
+                    "type": "string"
+                },
+                "source_url": {
+                    "type": "string"
+                },
+                "spotted_on": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.NotificationEntityType": {
             "type": "string",
             "enum": [
@@ -19659,14 +22142,20 @@
                 "task_overdue",
                 "mention",
                 "team_card_assigned",
-                "team_card_mention"
+                "team_card_mention",
+                "content_card_assigned",
+                "content_request_posted",
+                "lead_assigned"
             ],
             "x-enum-varnames": [
                 "NotificationKindTaskDue",
                 "NotificationKindTaskOverdue",
                 "NotificationKindMention",
                 "NotificationKindTeamCardAssigned",
-                "NotificationKindTeamCardMention"
+                "NotificationKindTeamCardMention",
+                "NotificationKindContentCardAssigned",
+                "NotificationKindContentRequestPosted",
+                "NotificationKindLeadAssigned"
             ]
         },
         "github_com_igeargeek_sales-system-api_internal_models.NotificationRecipientRole": {
@@ -20227,6 +22716,10 @@
                 "consent_updated_at": {
                     "type": "string"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
+                    "type": "integer"
+                },
                 "converted_lead_id": {
                     "description": "ConvertedLeadID is set once this Prospect has been converted into a Lead\n(nil = not yet converted). Prevents double-conversion, same guard as\nLead.ConvertedDealID.",
                     "type": "integer"
@@ -20666,6 +23159,117 @@
                 }
             }
         },
+        "github_com_igeargeek_sales-system-api_internal_models.SocialChannel": {
+            "type": "string",
+            "enum": [
+                "instagram",
+                "tiktok",
+                "youtube",
+                "facebook"
+            ],
+            "x-enum-varnames": [
+                "SocialChannelInstagram",
+                "SocialChannelTikTok",
+                "SocialChannelYouTube",
+                "SocialChannelFacebook"
+            ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.SocialDailyStat": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "day": {
+                    "type": "string"
+                },
+                "engagements": {
+                    "type": "integer"
+                },
+                "followers": {
+                    "description": "Followers is the account's total that day; nil when not recorded.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "new_followers": {
+                    "type": "integer"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.SocialPost": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "comments": {
+                    "type": "integer"
+                },
+                "content_post_id": {
+                    "description": "ContentPostID: the content board's post these results belong to; nil\nfor a post made outside the board.",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "format": {
+                    "description": "Format may be \"\" when the export doesn't say.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat"
+                        }
+                    ]
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "posted_on": {
+                    "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "title": {
+                    "description": "Title is the post's first line: what the hook library ranks.",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_igeargeek_sales-system-api_internal_models.Tag": {
             "type": "object",
             "properties": {
@@ -21069,6 +23673,19 @@
                 "TeamBoardRecurrenceMonthly"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.TrendDecision": {
+            "type": "string",
+            "enum": [
+                "undecided",
+                "use",
+                "skip"
+            ],
+            "x-enum-varnames": [
+                "TrendUndecided",
+                "TrendUse",
+                "TrendSkip"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.User": {
             "type": "object",
             "properties": {
@@ -21230,6 +23847,9 @@
         "internal_handlers.adPerformanceCounts": {
             "type": "object",
             "properties": {
+                "clicks": {
+                    "type": "integer"
+                },
                 "cost_per_lead": {
                     "description": "Derived: null when the divisor is 0.",
                     "type": "number"
@@ -21237,7 +23857,24 @@
                 "cost_per_won_deal": {
                     "type": "number"
                 },
+                "cpc": {
+                    "type": "number"
+                },
+                "cpm": {
+                    "type": "number"
+                },
+                "ctr": {
+                    "description": "CTR is clicks per 100 impressions; CPC spend per click and CPM spend\nper 1,000 impressions, both over the months that recorded them;\nFrequency impressions per person reached. Null when the divisor is 0.",
+                    "type": "number"
+                },
                 "deals": {
+                    "type": "integer"
+                },
+                "frequency": {
+                    "type": "number"
+                },
+                "impressions": {
+                    "description": "Delivery as the platforms report it; 0 when never recorded. Reach is\nthe sum of each month's reach.",
                     "type": "integer"
                 },
                 "leads": {
@@ -21246,8 +23883,31 @@
                 "qualified_leads": {
                     "type": "integer"
                 },
+                "reach": {
+                    "type": "integer"
+                },
                 "roas": {
                     "type": "number"
+                },
+                "spend": {
+                    "type": "number"
+                },
+                "won_deals": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.adPerformanceMonth": {
+            "type": "object",
+            "properties": {
+                "leads": {
+                    "type": "integer"
+                },
+                "month": {
+                    "type": "string"
                 },
                 "spend": {
                     "type": "number"
@@ -21280,6 +23940,9 @@
                 "ad_campaign_id": {
                     "type": "integer"
                 },
+                "clicks": {
+                    "type": "integer"
+                },
                 "cost_per_lead": {
                     "description": "Derived: null when the divisor is 0.",
                     "type": "number"
@@ -21287,7 +23950,24 @@
                 "cost_per_won_deal": {
                     "type": "number"
                 },
+                "cpc": {
+                    "type": "number"
+                },
+                "cpm": {
+                    "type": "number"
+                },
+                "ctr": {
+                    "description": "CTR is clicks per 100 impressions; CPC spend per click and CPM spend\nper 1,000 impressions, both over the months that recorded them;\nFrequency impressions per person reached. Null when the divisor is 0.",
+                    "type": "number"
+                },
                 "deals": {
+                    "type": "integer"
+                },
+                "frequency": {
+                    "type": "number"
+                },
+                "impressions": {
+                    "description": "Delivery as the platforms report it; 0 when never recorded. Reach is\nthe sum of each month's reach.",
                     "type": "integer"
                 },
                 "leads": {
@@ -21300,6 +23980,9 @@
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.AdPlatform"
                 },
                 "qualified_leads": {
+                    "type": "integer"
+                },
+                "reach": {
                     "type": "integer"
                 },
                 "roas": {
@@ -21325,8 +24008,18 @@
                 "amount": {
                     "type": "number"
                 },
+                "clicks": {
+                    "type": "integer"
+                },
+                "impressions": {
+                    "description": "Delivery, optional: omitted keeps the stored number, null clears it.",
+                    "type": "integer"
+                },
                 "month": {
                     "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
                 }
             }
         },
@@ -21373,7 +24066,26 @@
                         "type": "integer"
                     }
                 },
+                "clicks": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "date": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "impressions": {
+                    "description": "Delivery, optional; an empty cell counts as not given.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "reach": {
                     "type": "array",
                     "items": {
                         "type": "integer"
@@ -21598,6 +24310,38 @@
                 }
             }
         },
+        "internal_handlers.competitorForm": {
+            "type": "object",
+            "properties": {
+                "best_hook": {
+                    "type": "string"
+                },
+                "best_hook_views": {
+                    "type": "integer"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "checked_on": {
+                    "type": "string"
+                },
+                "followers": {
+                    "type": "integer"
+                },
+                "handle": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.consentForm": {
             "type": "object",
             "properties": {
@@ -21644,6 +24388,183 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "internal_handlers.contentCardForm": {
+            "type": "object",
+            "properties": {
+                "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "captions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "file_public": {
+                    "type": "boolean"
+                },
+                "file_url": {
+                    "type": "string"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "hook_options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "hot_reason": {
+                    "type": "string"
+                },
+                "idea_status": {
+                    "type": "string"
+                },
+                "length": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "script": {
+                    "type": "string"
+                },
+                "selected_hook": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "stage": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "trend_id": {
+                    "description": "TrendID (POST only): the trend the idea was made from.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.contentLeadsRow": {
+            "type": "object",
+            "properties": {
+                "card_id": {
+                    "type": "integer"
+                },
+                "deals": {
+                    "type": "integer"
+                },
+                "format": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat"
+                },
+                "leads": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "won_deals": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.contentLink": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.contentPostForm": {
+            "type": "object",
+            "properties": {
+                "failure_reason": {
+                    "type": "string"
+                },
+                "post_date": {
+                    "type": "string"
+                },
+                "post_time": {
+                    "type": "string"
+                },
+                "post_url": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentPostStatus"
+                }
+            }
+        },
+        "internal_handlers.contentResultsForm": {
+            "type": "object",
+            "properties": {
+                "comments": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "post_url": {
+                    "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.contentScheduleForm": {
+            "type": "object",
+            "properties": {
+                "captions": {
+                    "type": "object"
+                },
+                "posts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.contentSlotForm"
+                    }
+                }
+            }
+        },
+        "internal_handlers.contentSlotForm": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "post_date": {
+                    "type": "string"
+                },
+                "post_time": {
+                    "type": "string"
                 }
             }
         },
@@ -21851,6 +24772,10 @@
                 "contact_id": {
                     "type": "integer"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card (organic post) that brought\nthem in, from its tracked link or picked by hand.",
+                    "type": "integer"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -21986,6 +24911,10 @@
                 "click_id": {
                     "type": "string"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
+                    "type": "integer"
+                },
                 "expected_close_date": {
                     "type": "string"
                 },
@@ -22048,6 +24977,10 @@
                     "type": "integer"
                 },
                 "contact_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
                     "type": "integer"
                 },
                 "expected_close_date": {
@@ -22311,6 +25244,205 @@
                 }
             }
         },
+        "internal_handlers.handoverLead": {
+            "type": "object",
+            "properties": {
+                "assigned_to": {
+                    "type": "integer"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "deal_id": {
+                    "type": "integer"
+                },
+                "handed_over_at": {
+                    "type": "string"
+                },
+                "lead_id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "prospect_id": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "stage": {
+                    "description": "Stage: the Deal's stage once there is one, else the Lead's status.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value: the Deal's value; null without a Deal.",
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.handoverReason": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source says which list Reason is from: lead (disqualified_reason) or\ndeal (lost_reason). Reason \"\" = none given.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.handoverSummary": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer"
+                },
+                "handed_over": {
+                    "type": "integer"
+                },
+                "open": {
+                    "type": "integer"
+                },
+                "reasons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.handoverReason"
+                    }
+                },
+                "recent": {
+                    "description": "Recent: the newest hand-overs, at most 20.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.handoverLead"
+                    }
+                },
+                "turned_down": {
+                    "type": "integer"
+                },
+                "unassigned": {
+                    "description": "Unassigned: still open with no owner.",
+                    "type": "integer"
+                },
+                "won": {
+                    "type": "integer"
+                },
+                "won_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.hookChannel": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "median_views": {
+                    "type": "number"
+                },
+                "posts": {
+                    "type": "integer"
+                },
+                "winners": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.hookForm": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "competitor_id": {
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.hookLibrary": {
+            "type": "object",
+            "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.hookChannel"
+                    }
+                },
+                "own": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.ownHook"
+                    }
+                },
+                "own_total": {
+                    "type": "integer"
+                },
+                "saved": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.MarketingHook"
+                    }
+                },
+                "winners": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.ideaRequest": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "links": {
+                    "description": "Links: where it is live, never null.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.contentLink"
+                    }
+                },
+                "stage": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStage"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.ideaRequestForm": {
+            "type": "object",
+            "properties": {
+                "note": {
+                    "type": "string"
+                },
+                "related_id": {
+                    "type": "integer"
+                },
+                "related_type": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ActivityRelatedType"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.importError": {
             "type": "object",
             "properties": {
@@ -22338,6 +25470,243 @@
                     "type": "integer"
                 },
                 "updated": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.insightsAction": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "description": "Channel and Days: which channel is silent and for how long.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                        }
+                    ]
+                },
+                "code": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_marketing.ActionCode"
+                },
+                "days": {
+                    "type": "integer"
+                },
+                "post": {
+                    "description": "Post: the winner to repeat.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_handlers.insightsPost"
+                        }
+                    ]
+                },
+                "posts_this_week": {
+                    "description": "PostsThisWeek: posts in the last 7 days, every channel.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.insightsChannel": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "current": {
+                    "$ref": "#/definitions/internal_handlers.insightsTotals"
+                },
+                "followers": {
+                    "description": "Followers: the newest recorded total; null when never recorded.",
+                    "type": "integer"
+                },
+                "last_post_on": {
+                    "type": "string"
+                },
+                "normal_views": {
+                    "type": "number"
+                },
+                "posts_30d": {
+                    "description": "Posts30d is the larger of the posts with results and the content posts\nmarked as posted, so a post in both isn't counted twice.",
+                    "type": "integer"
+                },
+                "previous": {
+                    "$ref": "#/definitions/internal_handlers.insightsTotals"
+                }
+            }
+        },
+        "internal_handlers.insightsDay": {
+            "type": "object",
+            "properties": {
+                "day": {
+                    "type": "string"
+                },
+                "views": {
+                    "description": "Views per channel; a channel with nothing recorded that day is absent.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            }
+        },
+        "internal_handlers.insightsFormat": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat"
+                },
+                "median_views": {
+                    "type": "number"
+                },
+                "posts": {
+                    "type": "integer"
+                },
+                "times_normal": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_handlers.insightsPeriod": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "type": "string"
+                },
+                "prev_from": {
+                    "type": "string"
+                },
+                "prev_to": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.insightsPost": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "comments": {
+                    "type": "integer"
+                },
+                "content_post_id": {
+                    "description": "ContentPostID: the content board's post these results belong to; nil\nfor a post made outside the board.",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "format": {
+                    "description": "Format may be \"\" when the export doesn't say.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentFormat"
+                        }
+                    ]
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "posted_on": {
+                    "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "times_normal": {
+                    "type": "number"
+                },
+                "title": {
+                    "description": "Title is the post's first line: what the hook library ranks.",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.insightsTotals": {
+            "type": "object",
+            "properties": {
+                "engagements": {
+                    "type": "integer"
+                },
+                "new_followers": {
+                    "type": "integer"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.insightsWeekday": {
+            "type": "object",
+            "properties": {
+                "avg_reach": {
+                    "type": "number"
+                },
+                "weekday": {
+                    "description": "Weekday: 0 Sunday .. 6 Saturday.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.insightsWork": {
+            "type": "object",
+            "properties": {
+                "approved_this_week": {
+                    "type": "integer"
+                },
+                "failed_posts": {
+                    "type": "integer"
+                },
+                "in_production": {
+                    "type": "integer"
+                },
+                "new_ideas": {
+                    "type": "integer"
+                },
+                "overdue": {
+                    "type": "integer"
+                },
+                "ready_to_schedule": {
+                    "type": "integer"
+                },
+                "results_due": {
+                    "description": "ResultsDue: posts out for a week with no numbers yet.",
+                    "type": "integer"
+                },
+                "scheduled": {
+                    "type": "integer"
+                },
+                "scripts_to_approve": {
                     "type": "integer"
                 }
             }
@@ -22400,6 +25769,10 @@
                     "type": "string"
                 },
                 "company_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
                     "type": "integer"
                 },
                 "disqualified_reason": {
@@ -22689,6 +26062,86 @@
                 }
             }
         },
+        "internal_handlers.marketingInsights": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "$ref": "#/definitions/internal_handlers.insightsAction"
+                },
+                "best_weekday": {
+                    "type": "integer"
+                },
+                "channel": {
+                    "description": "Channel is the one weekdays, formats and the analytics list are about:\nthe requested one, else the one with the most views in 30 days.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                        }
+                    ]
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.insightsChannel"
+                    }
+                },
+                "daily": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.insightsDay"
+                    }
+                },
+                "formats": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.insightsFormat"
+                    }
+                },
+                "period": {
+                    "$ref": "#/definitions/internal_handlers.insightsPeriod"
+                },
+                "posts": {
+                    "description": "Posts of the last 30 days, every channel, most views first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.insightsPost"
+                    }
+                },
+                "weekdays": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.insightsWeekday"
+                    }
+                },
+                "work": {
+                    "$ref": "#/definitions/internal_handlers.insightsWork"
+                }
+            }
+        },
+        "internal_handlers.marketingSettingsForm": {
+            "type": "object",
+            "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentChannelSetting"
+                    }
+                },
+                "graphics_maker_id": {
+                    "type": "integer"
+                },
+                "stage_days": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ContentStageDays"
+                },
+                "video_maker_id": {
+                    "type": "integer"
+                },
+                "website_url": {
+                    "description": "WebsiteURL: omitted = kept, \"\" clears.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.mergeConflict": {
             "type": "object",
             "properties": {
@@ -22757,6 +26210,10 @@
                     "description": "Body: the start of the Activity notes for a mention; \"\" otherwise.",
                     "type": "string"
                 },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing content card the alert is about; listed\nas related_type \"content_card\" / related_id.",
+                    "type": "integer"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -22768,6 +26225,10 @@
                 },
                 "kind": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.NotificationKind"
+                },
+                "lead_id": {
+                    "description": "LeadID: the Lead of a lead_assigned alert.",
+                    "type": "integer"
                 },
                 "read_at": {
                     "type": "string"
@@ -23227,6 +26688,32 @@
                 }
             }
         },
+        "internal_handlers.ownHook": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "post_id": {
+                    "type": "integer"
+                },
+                "posted_on": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "times_normal": {
+                    "type": "number"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_handlers.partNumbers": {
             "type": "object",
             "properties": {
@@ -23323,6 +26810,17 @@
                 }
             }
         },
+        "internal_handlers.postOption": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers.productForm": {
             "type": "object",
             "properties": {
@@ -23400,6 +26898,10 @@
                         "click_id": {
                             "type": "string"
                         },
+                        "content_card_id": {
+                            "description": "ContentCardID: the marketing post that brought them in.",
+                            "type": "integer"
+                        },
                         "utm_campaign": {
                             "type": "string"
                         },
@@ -23438,6 +26940,10 @@
                     "type": "string"
                 },
                 "company_id": {
+                    "type": "integer"
+                },
+                "content_card_id": {
+                    "description": "ContentCardID: the marketing post that brought them in.",
                     "type": "integer"
                 },
                 "email": {
@@ -23901,6 +27407,115 @@
                 }
             }
         },
+        "internal_handlers.socialImportForm": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.SocialChannel"
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                }
+            }
+        },
+        "internal_handlers.socialImportResult": {
+            "type": "object",
+            "properties": {
+                "created": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers.socialImportSkip"
+                    }
+                },
+                "updated": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.socialImportSkip": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                },
+                "row": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.socialPostForm": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "comments": {
+                    "type": "integer"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "likes": {
+                    "type": "integer"
+                },
+                "posted_on": {
+                    "type": "string"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "saves": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handlers.socialStatForm": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "day": {
+                    "type": "string"
+                },
+                "engagements": {
+                    "type": "integer"
+                },
+                "followers": {
+                    "type": "integer"
+                },
+                "new_followers": {
+                    "type": "integer"
+                },
+                "reach": {
+                    "type": "integer"
+                },
+                "shares": {
+                    "type": "integer"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_handlers.sourcePerformanceRow": {
             "type": "object",
             "properties": {
@@ -24122,6 +27737,32 @@
                             "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Role"
                         }
                     ]
+                }
+            }
+        },
+        "internal_handlers.trendForm": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "decision": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "source_name": {
+                    "type": "string"
+                },
+                "source_url": {
+                    "type": "string"
+                },
+                "spotted_on": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
                 }
             }
         },
