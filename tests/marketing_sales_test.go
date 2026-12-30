@@ -30,6 +30,7 @@ type mktIdea struct {
 type mktBell struct {
 	Kind        string `json:"kind"`
 	Title       string `json:"title"`
+	Body        string `json:"body"`
 	RelatedType string `json:"related_type"`
 	RelatedID   uint   `json:"related_id"`
 	RelatedName string `json:"related_name"`
@@ -227,7 +228,7 @@ func TestMarketingSales_LeadAssignedAlert(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%+v", errBody)
 	bells := e.bells(rep, "lead_assigned")
 	require.Len(t, bells, 1)
-	assert.Equal(t, mktBell{"lead_assigned", "Somchai", "lead", converted.Lead.ID, "Somchai"}, bells[0])
+	assert.Equal(t, mktBell{Kind: "lead_assigned", Title: "Somchai", RelatedType: "lead", RelatedID: converted.Lead.ID, RelatedName: "Somchai"}, bells[0])
 
 	path := fmt.Sprintf("/api/v1/leads/%d", converted.Lead.ID)
 	patch := func(u *models.User, body map[string]interface{}) {

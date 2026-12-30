@@ -33,6 +33,21 @@ func Today(now time.Time) time.Time {
 	return LocalDay(now)
 }
 
+// AddMonths moves day n months on, stopping at the month's last day (31
+// January + 1 month = 28 or 29 February).
+func AddMonths(day time.Time, n int) time.Time {
+	first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, n, 0)
+	last := first.AddDate(0, 1, -1).Day()
+	return time.Date(first.Year(), first.Month(), min(day.Day(), last), 0, 0, 0, 0, time.UTC)
+}
+
+// WeekStart is the Monday 00:00 (server-local) that begins now's week.
+func WeekStart(now time.Time) time.Time {
+	local := now.In(time.Local)
+	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.Local)
+	return day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
+}
+
 // QuarterStart is the first day of day's calendar quarter (1 January,
 // April, July or October), as a Day. The next quarter starts 3 months on.
 func QuarterStart(day time.Time) time.Time {

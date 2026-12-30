@@ -43,6 +43,8 @@ type mktCard struct {
 	FilePublic   bool              `json:"file_public"`
 	DueDate      *string           `json:"due_date"`
 	ApprovedAt   *string           `json:"approved_at"`
+	Repeat       string            `json:"repeat"`
+	DropReason   string            `json:"drop_reason"`
 	AssigneeIDs  []uint            `json:"assignee_ids"`
 	Posts        []mktPost         `json:"posts"`
 }

@@ -140,6 +140,8 @@ func main() {
 	utils.LogMailStatus(cfg)
 	notifier.StartTaskDueReminders(ctx, db, cfg)
 	notifier.StartWorkflowRuleReminders(ctx, db, cfg)
+	// Marketing mode: time to post, late cards, results to add.
+	notifier.StartContentReminders(ctx, db)
 	// Daily forecast-accuracy snapshot; see internal/notifier/forecast_snapshots.go.
 	notifier.StartForecastSnapshots(ctx, db, cfg)
 	notifier.StartWeeklyDigest(ctx, db, cfg)

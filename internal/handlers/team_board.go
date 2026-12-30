@@ -384,9 +384,7 @@ func addTeamBoardPeriod(d time.Time, r models.TeamBoardRecurrence, n int) time.T
 	case models.TeamBoardRecurrenceWeekly:
 		return d.AddDate(0, 0, 7*n)
 	}
-	first := time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, n, 0)
-	last := first.AddDate(0, 1, -1).Day()
-	return time.Date(first.Year(), first.Month(), min(d.Day(), last), 0, 0, 0, 0, time.UTC)
+	return calendar.AddMonths(d, n)
 }
 
 // nextTeamBoardDue is due advanced one period, then further while it is

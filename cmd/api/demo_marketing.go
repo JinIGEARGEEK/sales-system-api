@@ -25,6 +25,9 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID, repID uint) error {
 	settings := models.DefaultMarketingSettings()
 	settings.VideoMakerID, settings.GraphicsMakerID = &makerID, &makerID
 	settings.WebsiteURL = "https://www.example.com/contact"
+	for i, ending := range []string{"Ask us for a demo: {link}\n#erp #software", "#erp #software", "Talk to us: {link}", "Talk to us: {link}"} {
+		settings.Channels[i].CaptionEnding = ending
+	}
 	if err := db.Create(&settings).Error; err != nil {
 		return err
 	}
@@ -41,6 +44,14 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID, repID uint) error {
 		{models.ContentCard{Title: "Quote to invoice in 2 minutes", Format: models.ContentFormatReel, Source: models.ContentSourceOwnResults, Stage: models.ContentStageScript, Script: script, HookOptions: []string{"Still quoting customers in a spreadsheet?", "Your quote is late again. Here is why."}, DueDate: datePtr(-1), ApprovedAt: timePtr(now)}, marketerID, nil},
 		{models.ContentCard{Title: "Customer story: loyalty app in 60 days", Format: models.ContentFormatVideo, Source: models.ContentSourceManual, Stage: models.ContentStageProduction, Script: script, DueDate: datePtr(3), ApprovedAt: timePtr(now.AddDate(0, 0, -2))}, makerID, nil},
 		{models.ContentCard{Title: "5 questions to ask a software vendor", Format: models.ContentFormatCarousel, Source: models.ContentSourceCompetitor, Stage: models.ContentStageReady, Script: script, FileURL: "https://drive.google.com/file/d/demo-carousel", FilePublic: true, DueDate: datePtr(1), ApprovedAt: timePtr(now.AddDate(0, 0, -9))}, marketerID, nil},
+		{models.ContentCard{Title: "Meet our support team", Format: models.ContentFormatPhoto, Source: models.ContentSourceManual, Stage: models.ContentStageReady, Script: script, HookOptions: []string{"These three answer before you finish typing."}, FileURL: "https://drive.google.com/file/d/demo-support", FilePublic: true, DueDate: datePtr(1), ApprovedAt: timePtr(now.AddDate(0, 0, -5))}, marketerID, nil},
+		// Time to post, and it comes back every week.
+		{models.ContentCard{Title: "Tip of the week: one form for every request", Format: models.ContentFormatReel, Source: models.ContentSourceManual, Stage: models.ContentStageScheduled, Script: script, HookOptions: []string{"Still taking requests by chat?"}, FileURL: "https://drive.google.com/file/d/demo-tip", FilePublic: true, DueDate: datePtr(0), Repeat: models.ContentRepeatWeekly,
+			Captions: map[models.SocialChannel]string{models.SocialChannelInstagram: "Still taking requests by chat?\nOne form, one place, nothing lost.\n#erp #software", models.SocialChannelTikTok: "Still taking requests by chat? #erp #software"}}, marketerID,
+			[]models.ContentPost{
+				{Channel: models.SocialChannelInstagram, PostDate: date(0), PostTime: "00:05", Status: models.ContentPostScheduled},
+				{Channel: models.SocialChannelTikTok, PostDate: date(0), PostTime: "00:05", Status: models.ContentPostScheduled},
+			}},
 		{models.ContentCard{Title: "Office tour with the new team", Format: models.ContentFormatReel, Source: models.ContentSourceManual, Stage: models.ContentStageScheduled, Script: script, FileURL: "https://drive.google.com/file/d/demo-tour", FilePublic: true, DueDate: datePtr(1)}, marketerID,
 			[]models.ContentPost{
 				{Channel: models.SocialChannelInstagram, PostDate: date(1), PostTime: "07:30", Status: models.ContentPostScheduled},
@@ -68,6 +79,12 @@ func seedDemoMarketing(db *gorm.DB, marketerID, makerID, repID uint) error {
 		Note: "They asked twice on the call", DueDate: datePtr(2), StageEnteredAt: now, RequestedBy: &repID, RelatedType: models.RelatedTypeLead, RelatedID: &asked.ID}
 	request.CreatedBy = &repID
 	if err := db.Create(&request).Error; err != nil {
+		return err
+	}
+	dropped := models.ContentCard{Title: "Can you compare us with three other vendors?", Format: models.ContentFormatCarousel, Source: models.ContentSourceCustomerQuestion, Stage: models.ContentStageDropped,
+		DropReason: "We don't name other vendors in posts", StageEnteredAt: now, RequestedBy: &repID}
+	dropped.CreatedBy = &repID
+	if err := db.Create(&dropped).Error; err != nil {
 		return err
 	}
 	var website struct {

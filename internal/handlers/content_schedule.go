@@ -9,9 +9,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/calendar"
+	"github.com/igeargeek/sales-system-api/internal/contentalert"
 	"github.com/igeargeek/sales-system-api/internal/marketing"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
@@ -65,6 +67,11 @@ func settleCard(tx *gorm.DB, card *models.ContentCard, settings models.Marketing
 	from := card.Stage
 	if to := marketing.SettledStage(card.Posts); to != from {
 		enterStage(card, to, settings, false)
+		if to == models.ContentStagePosted {
+			if err := addNextRepeat(tx, card, settings, actorID); err != nil {
+				return err
+			}
+		}
 	} else {
 		card.DueDate = marketing.DueDate(card.Stage, card.Format, settings.StageDays, card.Posts, calendar.Today(time.Now()))
 	}
@@ -75,7 +82,53 @@ func settleCard(tx *gorm.DB, card *models.ContentCard, settings models.Marketing
 	if card.Stage == from {
 		return nil
 	}
-	return writeContentMove(tx, card.ID, from, card.Stage, actorID)
+	return writeContentMove(tx, *card, from, actorID)
+}
+
+// addNextRepeat adds the next piece of a repeating card that has just been
+// posted: at Script, starting from the same text, for a marketer to finish.
+// The repeat moves on to the new card, so undoing a post and marking it again
+// never adds two.
+func addNextRepeat(tx *gorm.DB, card *models.ContentCard, settings models.MarketingSettings, actorID uint) error {
+	if card.Repeat == models.ContentRepeatNone || card.Repeat == "" {
+		return nil
+	}
+	owners, err := contentalert.Owners(tx, []models.ContentCard{*card}, models.MarketingRoles)
+	if err != nil {
+		return err
+	}
+	assignees := owners[card.ID]
+	if len(assignees) > models.ContentMaxAssignees {
+		assignees = assignees[:models.ContentMaxAssignees]
+	}
+	posted := calendar.Today(time.Now())
+	for _, p := range card.Posts {
+		if p.Status == models.ContentPostPosted && p.PostDate.Time().Before(posted) {
+			posted = p.PostDate.Time()
+		}
+	}
+	next := models.ContentCard{
+		Title: card.Title, Format: card.Format, Source: card.Source, Note: card.Note,
+		HookOptions: append(pq.StringArray{}, card.HookOptions...), SelectedHook: card.SelectedHook, Script: card.Script,
+		Stage: models.ContentStageIdea, IdeaStatus: models.ContentIdeaNew, Repeat: card.Repeat, AssigneeIDs: assignees,
+	}
+	next.CreatedBy = &actorID
+	if len(assignees) > 0 {
+		next.CreatedBy = &assignees[0]
+	}
+	enterStage(&next, models.ContentStageScript, settings, true)
+	due := models.DateOnly(marketing.RepeatDue(posted, card.Repeat, card.Format, settings.StageDays, calendar.Today(time.Now())))
+	next.DueDate = &due
+	if err := tx.Create(&next).Error; err != nil {
+		return err
+	}
+	after := contentSnapshot(next)
+	after["repeated_from"] = card.ID
+	if err := utils.WriteAuditLog(tx, entityContentCard, next.ID, "created", nil, after, actorID); err != nil {
+		return err
+	}
+	card.Repeat = models.ContentRepeatNone
+	return saveContentAssignees(tx, next, []uint{}, actorID, false)
 }
 
 // Schedule godoc
@@ -250,7 +303,7 @@ func (h *ContentHandler) CancelSchedule(c *fiber.Ctx) error {
 
 // PatchPost godoc
 // @Summary Mark a scheduled post, or edit it (Admin/Sales Manager/Marketing)
-// @Description Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. The first post of an idea sent in by Sales alerts its sender (content_request_posted). Returns the card. 409 for a cancelled post.
+// @Description Body, all optional: status posted (stamps posted_at; post_url may come with it), failed (failure_reason, max 300) or scheduled (a failed post needs a new post_date and post_time that haven't passed; a posted one is put back, for a wrong click). Without a status it edits post_url, or a scheduled post's date and time. The card follows its posts: scheduled while any is to go out, posted once the rest is settled and at least one is out. The first post of an idea sent in by Sales alerts its sender (content_request_posted). A card that repeats gets its next one added at script when it becomes posted, and its own repeat goes back to none. Returns the card. 409 for a cancelled post.
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json

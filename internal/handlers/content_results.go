@@ -33,16 +33,6 @@ type contentResultsForm struct {
 	PostURL  string `json:"post_url"`
 }
 
-// resultsDuePosts are the live cards' posts whose numbers are due: the SQL
-// side of marketing.ResultsDue.
-func resultsDuePosts(db *gorm.DB, now time.Time) *gorm.DB {
-	from, to := marketing.ResultsDueWindow(now)
-	return db.Model(&models.ContentPost{}).
-		Joins("JOIN content_cards c ON c.id = content_posts.card_id AND c.deleted_at IS NULL").
-		Where("content_posts.status = ? AND content_posts.posted_at BETWEEN ? AND ?", models.ContentPostPosted, from, to).
-		Where("NOT EXISTS (SELECT 1 FROM social_posts s WHERE s.content_post_id = content_posts.id)")
-}
-
 // fillPostResults sets Results and ResultsDue on posts, one query for all.
 func fillPostResults(db *gorm.DB, posts []models.ContentPost) error {
 	if len(posts) == 0 {

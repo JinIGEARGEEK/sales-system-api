@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/igeargeek/sales-system-api/internal/calendar"
+	"github.com/igeargeek/sales-system-api/internal/contentalert"
 	"github.com/igeargeek/sales-system-api/internal/marketing"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -90,6 +91,8 @@ type insightsWork struct {
 	Scheduled        int64 `json:"scheduled"`
 	Overdue          int64 `json:"overdue"`
 	FailedPosts      int64 `json:"failed_posts"`
+	// PostsDue: posts whose planned time has come and nobody has marked.
+	PostsDue         int64 `json:"posts_due"`
 	ApprovedThisWeek int64 `json:"approved_this_week"`
 	// ResultsDue: posts out for a week with no numbers yet.
 	ResultsDue int64 `json:"results_due"`
@@ -428,6 +431,14 @@ func contentWork(db *gorm.DB, today time.Time) (insightsWork, error) {
 	if err != nil {
 		return w, err
 	}
-	err = resultsDuePosts(db, time.Now()).Count(&w.ResultsDue).Error
+	now := time.Now()
+	err = db.Model(&models.ContentPost{}).
+		Joins("JOIN content_cards c ON c.id = content_posts.card_id AND c.deleted_at IS NULL").
+		Where("content_posts.status = ? AND "+contentalert.SlotSQL+" <= ?", models.ContentPostScheduled, now.In(time.Local).Format(contentalert.SlotLayout)).
+		Count(&w.PostsDue).Error
+	if err != nil {
+		return w, err
+	}
+	err = contentalert.ResultsDuePosts(db, now).Count(&w.ResultsDue).Error
 	return w, err
 }

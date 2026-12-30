@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/contentalert"
 	"github.com/igeargeek/sales-system-api/internal/middleware"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/utils"
@@ -55,6 +56,8 @@ type ideaRequest struct {
 	Title     string              `json:"title"`
 	Stage     models.ContentStage `json:"stage"`
 	CreatedAt time.Time           `json:"created_at"`
+	// DropReason: why Marketing dropped it, "" otherwise.
+	DropReason string `json:"drop_reason"`
 	// Links: where it is live, never null.
 	Links []contentLink `json:"links"`
 }
@@ -67,7 +70,7 @@ var relatedRecordTables = map[models.ActivityRelatedType]string{
 
 // CreateIdeaRequest godoc
 // @Summary Send a content idea to Marketing (Admin/Sales Manager/Sales Rep/Marketing)
-// @Description Body {title (required, max 200): the customer's question or the idea in one line, note?, related_type? + related_id?: the deal, lead, prospect, company or contact it came up on}. It becomes an idea on the content board (source customer_question, requested_by the caller, nobody assigned). The caller gets content_request_posted when its first post goes live.
+// @Description Body {title (required, max 200): the customer's question or the idea in one line, note?, related_type? + related_id?: the deal, lead, prospect, company or contact it came up on}. It becomes an idea on the content board (source customer_question, requested_by the caller, nobody assigned). The Marketing team is told (content_idea_received); the caller gets content_request_posted when its first post goes live, or content_request_dropped with the reason when it is dropped.
 // @Tags marketing
 // @Security BearerAuth
 // @Accept json
@@ -88,7 +91,7 @@ func (h *ContentHandler) CreateIdeaRequest(c *fiber.Ctx) error {
 	actorID := middleware.CurrentUserID(c)
 	card := models.ContentCard{
 		Format: models.ContentFormatReel, Source: models.ContentSourceCustomerQuestion,
-		Stage: models.ContentStageIdea, IdeaStatus: models.ContentIdeaNew, RequestedBy: &actorID,
+		Stage: models.ContentStageIdea, IdeaStatus: models.ContentIdeaNew, Repeat: models.ContentRepeatNone, RequestedBy: &actorID,
 	}
 	card.CreatedBy = &actorID
 	r := newFieldReader(keys, true)
@@ -124,7 +127,14 @@ func (h *ContentHandler) CreateIdeaRequest(c *fiber.Ctx) error {
 		if err := tx.Create(&card).Error; err != nil {
 			return err
 		}
-		return utils.WriteAuditLog(tx, entityContentCard, card.ID, "created", nil, contentSnapshot(card), actorID)
+		if err := utils.WriteAuditLog(tx, entityContentCard, card.ID, "created", nil, contentSnapshot(card), actorID); err != nil {
+			return err
+		}
+		team, err := contentalert.Team(tx)
+		if err != nil {
+			return err
+		}
+		return contentalert.Send(tx, models.NotificationKindContentIdeaReceived, card, mentionExcerpt(card.Note), team, &actorID)
 	})
 	if err != nil {
 		return utils.Internal(c, "Failed to send the idea")
@@ -134,7 +144,7 @@ func (h *ContentHandler) CreateIdeaRequest(c *fiber.Ctx) error {
 
 // ListIdeaRequests godoc
 // @Summary The ideas I sent to Marketing (Admin/Sales Manager/Sales Rep/Marketing)
-// @Description The caller's own, newest first, paginated: {id, title, stage, created_at, links: [{channel, url}]}. links: where it is live.
+// @Description The caller's own, newest first, paginated: {id, title, stage, created_at, drop_reason, links: [{channel, url}]}. links: where it is live; drop_reason: why it was dropped.
 // @Tags marketing
 // @Security BearerAuth
 // @Produce json
@@ -163,7 +173,7 @@ func (h *ContentHandler) ListIdeaRequests(c *fiber.Ctx) error {
 	}
 	out := make([]ideaRequest, len(cards))
 	for i, card := range cards {
-		out[i] = ideaRequest{ID: card.ID, Title: card.Title, Stage: card.Stage, CreatedAt: card.CreatedAt, Links: links[card.ID]}
+		out[i] = ideaRequest{ID: card.ID, Title: card.Title, Stage: card.Stage, CreatedAt: card.CreatedAt, DropReason: card.DropReason, Links: links[card.ID]}
 		if out[i].Links == nil {
 			out[i].Links = []contentLink{}
 		}

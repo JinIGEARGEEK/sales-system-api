@@ -52,3 +52,13 @@ func TestQuarterStart(t *testing.T) {
 		assert.Equal(t, want, QuarterStart(day).Format(dateLayout), in)
 	}
 }
+
+func TestAddMonthsAndWeekStart(t *testing.T) {
+	jan31, _ := Parse("2027-01-31")
+	assert.Equal(t, "2027-02-28", AddMonths(jan31, 1).Format(dateLayout))
+	assert.Equal(t, "2027-03-31", AddMonths(jan31, 2).Format(dateLayout))
+	for _, day := range []int{28, 30, 31} {
+		assert.Equal(t, "2026-12-28", WeekStart(time.Date(2026, 12, day, 23, 0, 0, 0, time.Local)).Format(dateLayout), "Monday")
+	}
+	assert.Equal(t, "2026-12-28", WeekStart(time.Date(2027, 1, 3, 1, 0, 0, 0, time.Local)).Format(dateLayout), "Sunday ends the week")
+}

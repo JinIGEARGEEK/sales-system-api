@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/models"
 )
 
@@ -120,6 +121,28 @@ func DueDate(stage models.ContentStage, format models.ContentFormat, d models.Co
 	}
 	due := models.DateOnly(today.AddDate(0, 0, n))
 	return &due
+}
+
+// RepeatDue is when the script of a repeating card's next piece is due. The
+// next piece should go out one period after this one did, so its script is due
+// that much earlier than production and scheduling need, but never sooner than
+// a script normally gets.
+func RepeatDue(posted time.Time, repeat models.ContentRepeat, format models.ContentFormat, d models.ContentStageDays, today time.Time) time.Time {
+	next := posted
+	switch repeat {
+	case models.ContentRepeatWeekly:
+		next = posted.AddDate(0, 0, 7)
+	case models.ContentRepeatBiweekly:
+		next = posted.AddDate(0, 0, 14)
+	case models.ContentRepeatMonthly:
+		next = calendar.AddMonths(posted, 1)
+	}
+	making := StageDays(models.ContentStageProduction, format, d) + StageDays(models.ContentStageReady, format, d)
+	due, soonest := next.AddDate(0, 0, -making), today.AddDate(0, 0, d.Script)
+	if due.Before(soonest) {
+		return soonest
+	}
+	return due
 }
 
 // SettledStage is where a scheduled or posted card belongs given its posts:

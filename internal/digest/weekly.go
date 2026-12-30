@@ -17,6 +17,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/config"
 	"github.com/igeargeek/sales-system-api/internal/models"
 	"github.com/igeargeek/sales-system-api/internal/overview"
@@ -49,13 +50,6 @@ type Weekly struct {
 	Week       overview.Window
 }
 
-// weekStart is local midnight on the Monday of t's week.
-func weekStart(t time.Time) time.Time {
-	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
-	offset := (int(day.Weekday()) + 6) % 7 // Monday = 0
-	return day.AddDate(0, 0, -offset)
-}
-
 // MaybeSendWeekly sends last week's digest if it's due: SMTP is
 // configured, the digest is enabled, it's past Monday 08:00 local, and it
 // hasn't gone out since this Monday began. If the server was down Monday
@@ -69,7 +63,7 @@ func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
 	if err := db.First(&settings).Error; err != nil {
 		return fmt.Errorf("load settings: %w", err)
 	}
-	monday := weekStart(now)
+	monday := calendar.WeekStart(now)
 	if !settings.WeeklyDigestEnabled || now.Before(monday.Add(weeklyDigestSendHour*time.Hour)) {
 		return nil
 	}
@@ -119,7 +113,7 @@ func MaybeSendWeekly(db *gorm.DB, cfg *config.Config, now time.Time) error {
 // BuildWeekly renders the digest for the full week (Monday–Sunday)
 // before now's week, compared with the week before that.
 func BuildWeekly(db *gorm.DB, cfg *config.Config, now time.Time) (Weekly, error) {
-	monday := weekStart(now)
+	monday := calendar.WeekStart(now)
 	week := overview.Window{From: monday.AddDate(0, 0, -7), To: monday}
 	ov, err := overview.Build(db, overview.Filters{}, week, overview.PreviousWindow(week), digestCardScan)
 	if err != nil {
