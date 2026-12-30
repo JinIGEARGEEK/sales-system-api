@@ -4,6 +4,16 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history: going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased: Marketing mode
+
+- **Added:** `/marketing/*` for the frontend's Marketing mode: a content board (`/marketing/contents`, stages idea to posted, hand-off to a video or graphics maker, due dates per stage), a post schedule per social channel (`PUT`/`DELETE .../schedule`, `PATCH /marketing/posts/:id`), social results typed in or imported (`/marketing/social-posts`, `/marketing/social-stats`), one endpoint for the overview and analytics (`GET /marketing/insights`), and research (`/marketing/competitors`, `/trends`, `/hooks`). Nothing calls or publishes to a social platform. Spec §7.10.
+- **Roles:** Admin, Sales Manager and Marketing; Operation reads the content board and works on its own cards in production (`models.MarketingRoles`, `models.MarketingContentRoles`).
+- **Added:** `ad_spends` gains nullable `impressions`, `reach` and `clicks`, accepted by `PUT /ad-campaigns/:id/spend` and the spend import (both optional: older callers work unchanged). `GET /reports/ad-performance` adds them with `ctr`, `cpc`, `cpm` and `frequency`; its CSV export gains the same columns at the end. New `GET /reports/ad-performance/monthly`.
+- **Added:** notification kind `content_card_assigned` (`content_card_id`, `related_type: "content_card"`).
+- **Rules contract:** new `marketing` section, `roles.marketing` and `roles.marketing_content`.
+- **Migration:** ten new tables and four nullable columns, all by `AutoMigrate`; nothing existing changes. **Deploy this API before the frontend.** A fresh development database also gets sample marketing data.
+- **Tests:** `internal/marketing/marketing_test.go`, `tests/marketing_content_test.go`, `tests/marketing_results_test.go`.
+
 ## Unreleased: A database failure is no longer a 401
 
 - **Fixed:** when the database couldn't answer, the token check returned `401 Invalid or expired token`, so the frontend signed the user out although their token was fine. `RequireAuth`, the forced-password-change gate and `RequireAPIKey` now answer `503 SERVICE_UNAVAILABLE`; so do `POST /auth/login` (was `401 Invalid email or password`), `POST /auth/google` (was `403 GOOGLE_ACCOUNT_NOT_REGISTERED`), `GET /auth/me` and `POST /auth/change-password` (were `404`). A missing user or key is unchanged.

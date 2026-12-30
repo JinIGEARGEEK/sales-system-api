@@ -115,6 +115,17 @@
       "Sales Manager",
       "Marketing",
       "Operation"
+    ],
+    "marketing": [
+      "Admin",
+      "Sales Manager",
+      "Marketing"
+    ],
+    "marketing_content": [
+      "Admin",
+      "Sales Manager",
+      "Marketing",
+      "Operation"
     ]
   },
   "lead_scoring": {
@@ -644,5 +655,132 @@
       "max_lane_name_length": 40,
       "max_lane_description_length": 120
     }
+  },
+  "marketing": {
+    "channels": [
+      "instagram",
+      "tiktok",
+      "youtube",
+      "facebook"
+    ],
+    "formats": [
+      "reel",
+      "video",
+      "carousel",
+      "photo"
+    ],
+    "sources": [
+      "manual",
+      "own_results",
+      "competitor",
+      "trend",
+      "market_gap",
+      "customer_question",
+      "hook"
+    ],
+    "stages": [
+      "idea",
+      "script",
+      "production",
+      "ready",
+      "scheduled",
+      "posted",
+      "dropped"
+    ],
+    "stage_moves": {
+      "dropped": [
+        "idea"
+      ],
+      "idea": [
+        "script",
+        "dropped"
+      ],
+      "posted": [],
+      "production": [
+        "ready",
+        "script",
+        "dropped"
+      ],
+      "ready": [
+        "production",
+        "dropped"
+      ],
+      "scheduled": [],
+      "script": [
+        "production",
+        "idea",
+        "dropped"
+      ]
+    },
+    "idea_statuses": [
+      "new",
+      "considering"
+    ],
+    "post_statuses": [
+      "scheduled",
+      "posted",
+      "failed",
+      "cancelled"
+    ],
+    "trend_decisions": [
+      "undecided",
+      "use",
+      "skip"
+    ],
+    "limits": {
+      "max_title_length": 200,
+      "max_hot_reason_length": 300,
+      "max_note_length": 4000,
+      "max_script_length": 10000,
+      "max_hooks": 3,
+      "max_hook_length": 300,
+      "max_caption_length": 5000,
+      "max_assignees": 10,
+      "min_stage_days": 1,
+      "max_stage_days": 60,
+      "max_days_ahead": 60
+    },
+    "results": {
+      "period_days": 7,
+      "post_window_days": 30,
+      "winning_multiple": 2,
+      "silent_days": 30,
+      "weekly_post_goal": 2
+    },
+    "default_stage_days": {
+      "idea": 2,
+      "script": 2,
+      "reel": 3,
+      "video": 5,
+      "carousel": 2,
+      "photo": 1,
+      "ready": 1
+    },
+    "default_channels": [
+      {
+        "channel": "instagram",
+        "enabled": true,
+        "days_ahead": 1,
+        "time": "07:30"
+      },
+      {
+        "channel": "tiktok",
+        "enabled": true,
+        "days_ahead": 1,
+        "time": "19:00"
+      },
+      {
+        "channel": "youtube",
+        "enabled": true,
+        "days_ahead": 2,
+        "time": "12:00"
+      },
+      {
+        "channel": "facebook",
+        "enabled": false,
+        "days_ahead": 2,
+        "time": "20:00"
+      }
+    ]
   }
 }

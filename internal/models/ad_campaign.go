@@ -73,12 +73,16 @@ func (AdCampaign) TableName() string { return "ad_campaigns" }
 // AdSpend is what an AdCampaign cost in one calendar month ('YYYY-MM'), one
 // row per (campaign, month).
 type AdSpend struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	AdCampaignID uint      `gorm:"not null;uniqueIndex:idx_ad_spends_campaign_month" json:"ad_campaign_id"`
-	Month        string    `gorm:"type:varchar(7);not null;uniqueIndex:idx_ad_spends_campaign_month" json:"month"`
-	Amount       float64   `gorm:"not null;default:0" json:"amount"`
-	CreatedAt    time.Time `json:"-"`
-	UpdatedAt    time.Time `json:"-"`
+	ID           uint    `gorm:"primaryKey" json:"id"`
+	AdCampaignID uint    `gorm:"not null;uniqueIndex:idx_ad_spends_campaign_month" json:"ad_campaign_id"`
+	Month        string  `gorm:"type:varchar(7);not null;uniqueIndex:idx_ad_spends_campaign_month" json:"month"`
+	Amount       float64 `gorm:"not null;default:0" json:"amount"`
+	// Delivery as the platform reports it for the month; nil = not recorded.
+	Impressions *int64    `json:"impressions"`
+	Reach       *int64    `json:"reach"`
+	Clicks      *int64    `json:"clicks"`
+	CreatedAt   time.Time `json:"-"`
+	UpdatedAt   time.Time `json:"-"`
 }
 
 func (AdSpend) TableName() string { return "ad_spends" }

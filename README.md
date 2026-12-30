@@ -19,6 +19,7 @@ Implements the contract defined in [`biz_spec/api-system-spec.md`](biz_spec/api-
 cmd/api/            entrypoint: config load, DB connect/migrate, admin seed, Fiber app
 cmd/rules-contract/ prints the rules contract (contracts/rules.json)
 internal/
+  marketing/        marketing mode's formulas and rules (pure functions)
   config/           env var loading
   database/         GORM connection + AutoMigrate
   models/           GORM models, one file per resource
@@ -98,7 +99,7 @@ Tests run against a separate `sales_system_test` database (created automatically
 
 All routes are prefixed `/api/v1`. Auth is a Bearer JWT (`Authorization: Bearer <token>`), obtained via `POST /auth/login`.
 
-Resources: Auth & Users, Leads, Prospects, Companies, Contacts, Deals, Activities, Tags, Quotes, Payments, Tasks, Contracts, Products & Customer-Products, Projects, Reports, Audit log, Dashboard aggregate. See `biz_spec/api-system-spec.md` for the full endpoint list, request/response shapes, filters, and per-endpoint status (🟢 required / 🔜 planned).
+Resources: Auth & Users, Leads, Prospects, Companies, Contacts, Deals, Activities, Tags, Quotes, Payments, Tasks, Contracts, Products & Customer-Products, Projects, Marketing mode (content board, social results, research), Reports, Audit log, Dashboard aggregate. See `biz_spec/api-system-spec.md` for the full endpoint list, request/response shapes, filters, and per-endpoint status (🟢 required / 🔜 planned).
 
 In development (`APP_ENV=development`), a browsable Swagger UI is also served at `GET /swagger/index.html`, generated from `@`-annotated handler doc comments, which cover most routes (see `docs/embed.go` for the regen command). `biz_spec/api-system-spec.md` remains the complete, authoritative reference.
 

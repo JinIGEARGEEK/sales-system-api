@@ -48,6 +48,20 @@ func (d DateOnly) MarshalJSON() ([]byte, error) {
 	return []byte(`"` + time.Time(d).Format(dateOnlyLayout) + `"`), nil
 }
 
+// UnmarshalJSON reads "YYYY-MM-DD".
+func (d *DateOnly) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	t, err := time.Parse(dateOnlyLayout, s)
+	if err != nil {
+		return err
+	}
+	*d = DateOnly(t)
+	return nil
+}
+
 // Value stores the date as its YYYY-MM-DD text.
 func (d DateOnly) Value() (driver.Value, error) {
 	return time.Time(d).Format(dateOnlyLayout), nil

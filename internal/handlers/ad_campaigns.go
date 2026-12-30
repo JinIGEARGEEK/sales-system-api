@@ -351,20 +351,36 @@ func (h *AdCampaignHandler) Delete(c *fiber.Ctx) error {
 type adSpendForm struct {
 	Month  string   `json:"month"`
 	Amount *float64 `json:"amount"`
+	// Delivery, optional: omitted keeps the stored number, null clears it.
+	Impressions *int64 `json:"impressions"`
+	Reach       *int64 `json:"reach"`
+	Clicks      *int64 `json:"clicks"`
 }
 
-// upsertSpend sets (campaign, month)'s amount, inserting the row if needed.
-func upsertSpend(tx *gorm.DB, campaignID uint, month string, amount float64) error {
-	row := models.AdSpend{AdCampaignID: campaignID, Month: month, Amount: amount}
+// adDelivery holds a month's delivery columns to write: a missing key keeps
+// the stored number, a nil value clears it.
+type adDelivery map[string]*int64
+
+// upsertSpend sets (campaign, month)'s amount and delivery, inserting the
+// row if needed.
+func upsertSpend(tx *gorm.DB, campaignID uint, month string, amount float64, delivery adDelivery) error {
+	row := models.AdSpend{
+		AdCampaignID: campaignID, Month: month, Amount: amount,
+		Impressions: delivery["impressions"], Reach: delivery["reach"], Clicks: delivery["clicks"],
+	}
+	set := map[string]interface{}{"amount": amount, "updated_at": time.Now()}
+	for column, v := range delivery {
+		set[column] = v
+	}
 	return tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "ad_campaign_id"}, {Name: "month"}},
-		DoUpdates: clause.Assignments(map[string]interface{}{"amount": amount, "updated_at": time.Now()}),
+		DoUpdates: clause.Assignments(set),
 	}).Create(&row).Error
 }
 
 // UpsertSpend godoc
 // @Summary Set an ad campaign's spend for a month (Admin/Sales Manager/Marketing)
-// @Description Body {month: 'YYYY-MM', amount: number ≥ 0 (satang-rounded)}. Sets that month's amount (creates or replaces it). Returns the campaign with spend and total_spend. Audited (ad_campaign/spend_updated).
+// @Description Body {month: 'YYYY-MM', amount: number ≥ 0 (satang-rounded), impressions?, reach?, clicks?: whole numbers ≥ 0 or null}. Sets that month's amount (creates or replaces it); an omitted delivery number keeps the stored one, null clears it. Returns the campaign with spend and total_spend. Audited (ad_campaign/spend_updated).
 // @Tags ad-campaigns
 // @Security BearerAuth
 // @Accept json
@@ -394,6 +410,17 @@ func (h *AdCampaignHandler) UpsertSpend(c *fiber.Ctx) error {
 	if *form.Amount < 0 || math.IsNaN(*form.Amount) || math.IsInf(*form.Amount, 0) {
 		return utils.ValidationError(c, "amount must not be negative", map[string][]string{"amount": {"must not be negative"}})
 	}
+	keys, _ := bodyKeys(c)
+	delivery := adDelivery{}
+	for name, v := range map[string]*int64{"impressions": form.Impressions, "reach": form.Reach, "clicks": form.Clicks} {
+		if !keys.has(name) {
+			continue
+		}
+		if v != nil && *v < 0 {
+			return utils.ValidationError(c, name+" must not be negative", map[string][]string{name: {"must not be negative"}})
+		}
+		delivery[name] = v
+	}
 	amount := utils.RoundSatang(*form.Amount)
 	actorID := middleware.CurrentUserID(c)
 	err := h.DB.Transaction(func(tx *gorm.DB) error {
@@ -401,7 +428,7 @@ func (h *AdCampaignHandler) UpsertSpend(c *fiber.Ctx) error {
 		if err := tx.Model(&models.AdSpend{}).Where("ad_campaign_id = ? AND month = ?", campaign.ID, month).Pluck("amount", &prev).Error; err != nil {
 			return err
 		}
-		if err := upsertSpend(tx, campaign.ID, month, amount); err != nil {
+		if err := upsertSpend(tx, campaign.ID, month, amount, delivery); err != nil {
 			return err
 		}
 		var before models.JSONMap
@@ -460,6 +487,10 @@ type adSpendImportRow struct {
 	Campaign json.RawMessage `json:"campaign"`
 	Date     json.RawMessage `json:"date"`
 	Amount   json.RawMessage `json:"amount"`
+	// Delivery, optional; an empty cell counts as not given.
+	Impressions json.RawMessage `json:"impressions"`
+	Reach       json.RawMessage `json:"reach"`
+	Clicks      json.RawMessage `json:"clicks"`
 }
 
 type adSpendImportForm struct {
@@ -532,7 +563,7 @@ func importSpendAmount(raw json.RawMessage) (float64, bool) {
 
 // ImportSpend godoc
 // @Summary Import ad spend from a platform export (Admin/Sales Manager/Marketing)
-// @Description Body {rows: [{campaign, date, amount}]} (1 to 5000 rows). campaign matches a live ad campaign by utm_campaign, then by name (case-insensitive, trimmed; a name shared by several campaigns matches none). date is YYYY-MM, YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows are summed per (campaign, month) and each sum replaces that month's amount, so re-importing the same export is idempotent. All in one transaction. Returns months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign | invalid_date | invalid_amount}].
+// @Description Body {rows: [{campaign, date, amount, impressions?, reach?, clicks?}]} (1 to 5000 rows). campaign matches a live ad campaign by utm_campaign, then by name (case-insensitive, trimmed; a name shared by several campaigns matches none). date is YYYY-MM, YYYY-MM-DD or an ISO datetime → its month. amount is a number ≥ 0. Valid rows are summed per (campaign, month) and each sum replaces that month's amount, so re-importing the same export is idempotent. impressions/reach/clicks are summed the same way when any of the month's rows carries one, and otherwise keep the stored number (daily reach adds up to more than the month's real reach, since people see an ad on several days). All in one transaction. Returns months_updated, rows_used and skipped [{row (1-based), reason: unknown_campaign | invalid_date | invalid_amount | invalid_number}].
 // @Tags ad-campaigns
 // @Security BearerAuth
 // @Accept json
@@ -576,6 +607,7 @@ func (h *AdCampaignHandler) ImportSpend(c *fiber.Ctx) error {
 		month      string
 	}
 	sums := map[key]float64{}
+	delivered := map[key]adDelivery{}
 	result := adSpendImportResult{Skipped: []adSpendImportSkip{}}
 	for i, row := range form.Rows {
 		name := strings.ToLower(rawString(row.Campaign))
@@ -597,7 +629,35 @@ func (h *AdCampaignHandler) ImportSpend(c *fiber.Ctx) error {
 			result.Skipped = append(result.Skipped, adSpendImportSkip{Row: i + 1, Reason: "invalid_amount"})
 			continue
 		}
-		sums[key{id, month}] += amount
+		k := key{id, month}
+		cells := map[string]json.RawMessage{"impressions": row.Impressions, "reach": row.Reach, "clicks": row.Clicks}
+		counts := map[string]int64{}
+		bad := false
+		for name, raw := range cells {
+			if rawString(raw) == "" {
+				continue
+			}
+			v, ok := importSpendAmount(raw)
+			if !ok {
+				bad = true
+				break
+			}
+			counts[name] = int64(math.Round(v))
+		}
+		if bad {
+			result.Skipped = append(result.Skipped, adSpendImportSkip{Row: i + 1, Reason: "invalid_number"})
+			continue
+		}
+		if delivered[k] == nil {
+			delivered[k] = adDelivery{}
+		}
+		for name, n := range counts {
+			if delivered[k][name] == nil {
+				delivered[k][name] = new(int64)
+			}
+			*delivered[k][name] += n
+		}
+		sums[k] += amount
 		result.RowsUsed++
 	}
 
@@ -616,7 +676,7 @@ func (h *AdCampaignHandler) ImportSpend(c *fiber.Ctx) error {
 		months := map[uint]models.JSONMap{}
 		for _, k := range keys {
 			amount := utils.RoundSatang(sums[k])
-			if err := upsertSpend(tx, k.campaignID, k.month, amount); err != nil {
+			if err := upsertSpend(tx, k.campaignID, k.month, amount, delivered[k]); err != nil {
 				return err
 			}
 			if months[k.campaignID] == nil {
