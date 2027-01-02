@@ -104,6 +104,10 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	openOptionsH := handlers.NewOpenOptionsHandler(db)
 	consentH := handlers.NewConsentHandler(db)
 	externalRefH := handlers.NewExternalRefHandler(db)
+	briefH := handlers.NewProjectBriefHandler(db)
+	estimateH := handlers.NewEstimateHandler(db)
+	changeRequestH := handlers.NewChangeRequestHandler(db)
+	caseStudyH := handlers.NewCaseStudyHandler(db)
 	webhookH := handlers.NewWebhookHandler(db, cfg.WebhookAllowPrivate)
 
 	// /swagger/index.html: browsable OpenAPI docs generated from handler
@@ -459,6 +463,9 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	leads.Post("/:id/outcome-reviews", salesPipelineRoles, outcomeH.CreateLeadReview)
 	leads.Get("/:id/outcome-notes", salesPipelineRoles, outcomeH.ListLeadNotes)
 	leads.Post("/:id/outcome-notes", salesPipelineRoles, outcomeH.CreateLeadNote)
+	// The project brief; the Deal this Lead becomes shares it.
+	leads.Get("/:id/brief", salesPipelineRoles, briefH.GetForLead)
+	leads.Put("/:id/brief", salesPipelineRoles, briefH.SaveForLead)
 	leads.Put("/:id", salesPipelineRoles, leadH.Update)
 	leads.Patch("/:id", salesPipelineRoles, leadH.Patch)
 	// Kanban drag-and-drop's own narrow-PATCH move endpoint (status+position
@@ -572,6 +579,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	deals.Post("/:dealId/payment-installments/bulk", paymentInstallmentH.BulkCreate)
 	deals.Get("/:dealId/contracts", contractH.List)
 	deals.Post("/:dealId/contracts", contractH.Create)
+	// Scoping (api-system-spec.md §7.11): brief, estimate, matching case
+	// studies, and extra scope once the Deal is Won.
+	deals.Get("/:id/brief", briefH.GetForDeal)
+	deals.Put("/:id/brief", briefH.SaveForDeal)
+	deals.Get("/:id/estimate", estimateH.Get)
+	deals.Put("/:id/estimate", estimateH.Save)
+	deals.Get("/:id/case-studies", caseStudyH.ForDeal)
+	deals.Get("/:dealId/change-requests", changeRequestH.List)
+	deals.Post("/:dealId/change-requests", changeRequestH.Create)
 
 	// Activities
 	activities := authed.Group("/activities")
@@ -625,6 +641,15 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	authed.Delete("/payments/:id", salesPipelineRoles, paymentH.Delete)
 	authed.Put("/payment-installments/:id", salesPipelineRoles, paymentInstallmentH.Update)
 	authed.Delete("/payment-installments/:id", salesPipelineRoles, paymentInstallmentH.Delete)
+	authed.Patch("/change-requests/:id", salesPipelineRoles, changeRequestH.Patch)
+	authed.Delete("/change-requests/:id", salesPipelineRoles, changeRequestH.Delete)
+	authed.Post("/change-requests/:id/approve", salesPipelineRoles, changeRequestH.Approve)
+	authed.Post("/change-requests/:id/cancel", managerRoles, changeRequestH.Cancel)
+	// The rate card estimates are priced from. day_cost is null for anyone
+	// but a manager.
+	authed.Get("/estimate-roles", salesPipelineRoles, estimateH.ListRoles)
+	authed.Post("/estimate-roles", adminOnly, estimateH.CreateRole)
+	authed.Patch("/estimate-roles/:id", adminOnly, estimateH.PatchRole)
 	authed.Put("/contracts/:id", salesPipelineRoles, contractH.Update)
 	authed.Post("/contracts/:id/upload", salesPipelineRoles, contractH.Upload)
 	authed.Get("/contracts/:id/export-pdf", salesPipelineRoles, contractH.ExportPDF)
@@ -746,6 +771,13 @@ func Setup(app *fiber.App, db *gorm.DB, cfg *config.Config, storage utils.Storag
 	marketing.Get("/hooks", marketingRoles, marketingResearchH.Hooks)
 	marketing.Post("/hooks", marketingRoles, marketingResearchH.CreateHook)
 	marketing.Delete("/hooks/:id", marketingRoles, marketingResearchH.DeleteHook)
+
+	// Case studies: kept by the marketing roles, read by everyone who sells.
+	caseStudies := authed.Group("/case-studies")
+	caseStudies.Get("/", salesPipelineRoles, caseStudyH.List)
+	caseStudies.Post("/", marketingRoles, caseStudyH.Create)
+	caseStudies.Patch("/:id", marketingRoles, caseStudyH.Patch)
+	caseStudies.Delete("/:id", marketingRoles, caseStudyH.Delete)
 
 	// Products: catalog writes are Admin/Sales Manager/Marketing
 	// (models.ProductCatalogRoles; Admin only until 2026-12-05). List is open

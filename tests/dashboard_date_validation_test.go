@@ -3,6 +3,7 @@ package apitests
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
@@ -55,7 +56,9 @@ func TestDashboardSummary_DateRangeWithCompanyTagFilter(t *testing.T) {
 	require.NoError(t, db.Model(&models.Company{}).Where("id = ?", deal.CompanyID).
 		Update("tags", pq.StringArray{"vip"}).Error)
 
-	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/dashboard/summary?date_from=2026-01-01&date_to=2026-12-31&company_tag=vip", nil, admin.ID, admin.Role)
+	// The Deal is created now, so the range is the current year's.
+	year := time.Now().Format("2006")
+	req := testutil.AuthRequest(t, http.MethodGet, "/api/v1/dashboard/summary?date_from="+year+"-01-01&date_to="+year+"-12-31&company_tag=vip", nil, admin.ID, admin.Role)
 	var out struct {
 		Data struct {
 			OpenPipelineValue float64 `json:"open_pipeline_value"`

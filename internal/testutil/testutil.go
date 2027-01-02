@@ -125,6 +125,11 @@ var tables = []string{
 	"marketing_hooks",
 	"social_posts",
 	"social_daily_stats",
+	"project_briefs",
+	"estimate_roles",
+	"estimates",
+	"change_requests",
+	"case_studies",
 }
 
 var (

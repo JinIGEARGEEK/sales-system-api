@@ -810,5 +810,55 @@
         "caption_ending": ""
       }
     ]
+  },
+  "scoping": {
+    "work_types": [
+      "website",
+      "web_app",
+      "mobile_app",
+      "ecommerce",
+      "integration",
+      "ux_ui",
+      "ai_data",
+      "maintenance",
+      "other"
+    ],
+    "platforms": [
+      "web",
+      "ios",
+      "android",
+      "line",
+      "desktop",
+      "other"
+    ],
+    "change_request_statuses": [
+      "draft",
+      "sent",
+      "approved",
+      "rejected",
+      "cancelled"
+    ],
+    "change_request_editable_statuses": [
+      "draft",
+      "sent",
+      "rejected"
+    ],
+    "limits": {
+      "brief_text": 5000,
+      "brief_short": 200,
+      "estimate_modules": 50,
+      "estimate_efforts": 20,
+      "estimate_name": 200,
+      "estimate_notes": 2000,
+      "estimate_days": 1000,
+      "estimate_buffer": 100,
+      "estimate_role_name": 100,
+      "change_request_title": 200,
+      "change_request_text": 5000,
+      "cancel_reason": 500,
+      "case_study_title": 200,
+      "case_study_summary": 1000,
+      "case_study_result": 500
+    }
   }
 }

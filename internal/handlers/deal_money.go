@@ -30,14 +30,16 @@ const maxOverrideReasonLength = 500
 const skipReasonWonDealWithMoney = "won_deal_with_money"
 
 // dealHasMoney reports whether money is attached to the Deal: a Payment that
-// isn't deleted, any PaymentInstallment, or a Contract stored as signed.
+// isn't deleted, any PaymentInstallment, a Contract stored as signed, or an
+// approved ChangeRequest.
 func dealHasMoney(db *gorm.DB, dealID uint) (bool, error) {
 	var has bool
 	err := db.Raw(`SELECT
 		EXISTS (SELECT 1 FROM payments WHERE deal_id = ? AND deleted_at IS NULL)
 		OR EXISTS (SELECT 1 FROM payment_installments WHERE deal_id = ?)
-		OR EXISTS (SELECT 1 FROM contracts WHERE deal_id = ? AND status = ?)`,
-		dealID, dealID, dealID, models.ContractStatusSigned).Scan(&has).Error
+		OR EXISTS (SELECT 1 FROM contracts WHERE deal_id = ? AND status = ?)
+		OR EXISTS (SELECT 1 FROM change_requests WHERE deal_id = ? AND status = ?)`,
+		dealID, dealID, dealID, models.ContractStatusSigned, dealID, models.ChangeRequestApproved).Scan(&has).Error
 	return has, err
 }
 
@@ -110,7 +112,8 @@ func writeWonReversedAudit(tx *gorm.DB, deal *models.Deal, before models.JSONMap
 
 // dealReceivable is what the customer owes on the Deal, by the Outstanding
 // Balance report's rule (utils.DealReceivable): its latest Accepted Quote's
-// taxable amount + VAT when priced, else the Deal value.
+// taxable amount + VAT when priced, else the Deal value; plus its approved
+// change requests.
 func dealReceivable(db *gorm.DB, deal *models.Deal) (float64, error) {
 	var quotes []models.Quote
 	if err := db.Where("deal_id = ? AND status = ?", deal.ID, models.QuoteStatusAccepted).
@@ -122,5 +125,29 @@ func dealReceivable(db *gorm.DB, deal *models.Deal) (float64, error) {
 		latest = &quotes[0]
 	}
 	amount, _ := utils.DealReceivable(deal.Value, latest)
-	return amount, nil
+	extra, err := approvedChangeTotals(db, []uint{deal.ID})
+	if err != nil {
+		return 0, err
+	}
+	return utils.RoundSatang(amount + extra[deal.ID]), nil
+}
+
+// approvedChangeTotals is what each Deal's approved change requests add to
+// its receivable, VAT included. A Deal without any is missing from the map.
+func approvedChangeTotals(db *gorm.DB, dealIDs []uint) (map[uint]float64, error) {
+	var rows []struct {
+		DealID uint
+		Total  float64
+	}
+	if err := db.Model(&models.ChangeRequest{}).
+		Select("deal_id, SUM(total_amount) AS total").
+		Where("deal_id IN ? AND status = ?", dealIDs, models.ChangeRequestApproved).
+		Group("deal_id").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	totals := make(map[uint]float64, len(rows))
+	for _, r := range rows {
+		totals[r.DealID] = utils.RoundSatang(r.Total)
+	}
+	return totals, nil
 }

@@ -480,6 +480,9 @@ type outstandingBalanceRow struct {
 	// ReceivableSource says which ("quote" | "deal_value").
 	ReceivableAmount float64 `json:"receivable_amount"`
 	ReceivableSource string  `json:"receivable_source"`
+	// ChangeRequestAmount is the Deal's approved change requests incl. VAT,
+	// already part of ReceivableAmount.
+	ChangeRequestAmount float64 `json:"change_request_amount"`
 	// PaidAmount is Σ Payment.amount (cash received), unchanged meaning;
 	// WhtAmount is Σ Payment.wht_amount. Both settle the receivable.
 	PaidAmount float64 `json:"paid_amount"`
@@ -579,8 +582,14 @@ func (h *ReportHandler) fetchOutstandingBalance(c *fiber.Ctx) ([]outstandingBala
 		installmentsByDeal[inst.DealID] = append(installmentsByDeal[inst.DealID], inst)
 	}
 
+	changeTotals, err := approvedChangeTotals(h.DB, dealIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	now := time.Now()
 	for _, r := range candidates {
+		r.ChangeRequestAmount = changeTotals[r.DealID]
 		quote, hasQuote := latestAccepted[r.DealID]
 		computeOutstandingRow(&r, quotePtr(quote, hasQuote), paymentsByDeal[r.DealID], installmentsByDeal[r.DealID], now)
 		if r.OutstandingAmount > utils.MoneyEpsilon {
@@ -599,14 +608,16 @@ func quotePtr(q models.Quote, ok bool) *models.Quote {
 }
 
 // computeOutstandingRow fills in one row's receivable/settled/aging fields
-// from the Deal's latest Accepted Quote (nil if none), Payments and
+// from the Deal's latest Accepted Quote (nil if none), its approved change
+// requests (r.ChangeRequestAmount, set by the caller), Payments and
 // installment schedule. Pure (no DB) so the money math is unit-testable.
 func computeOutstandingRow(r *outstandingBalanceRow, acceptedQuote *models.Quote, payments []models.Payment, installments []models.PaymentInstallment, now time.Time) {
 	// Only a quote with priced line items says what the customer owes; an
 	// uploaded PDF whose extraction failed is Accepted with no items, and the
 	// Deal value is the better figure then (utils.DealReceivable).
 	amount, fromQuote := utils.DealReceivable(r.DealValue, acceptedQuote)
-	r.ReceivableAmount, r.ReceivableSource = amount, ReceivableSourceDealValue
+	r.ReceivableAmount = utils.RoundSatang(amount + r.ChangeRequestAmount)
+	r.ReceivableSource = ReceivableSourceDealValue
 	if fromQuote {
 		r.ReceivableSource = ReceivableSourceQuote
 	}
@@ -637,7 +648,7 @@ func computeOutstandingRow(r *outstandingBalanceRow, acceptedQuote *models.Quote
 
 // OutstandingBalance godoc
 // @Summary Outstanding balance report (Admin/Sales Manager only)
-// @Description Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source "quote"), else the Deal value ("deal_value"), including an Accepted uploaded PDF whose extraction found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.
+// @Description Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source "quote"), else the Deal value ("deal_value"), including an Accepted uploaded PDF whose extraction found no items, plus change_request_amount (approved change requests incl. VAT); outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.
 // @Tags reports
 // @Security BearerAuth
 // @Produce json

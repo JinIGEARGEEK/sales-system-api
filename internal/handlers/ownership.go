@@ -36,6 +36,15 @@ func respondFindErr(c *fiber.Ctx, err error, notFoundMsg string) error {
 	return utils.NotFound(c, notFoundMsg)
 }
 
+// handledOr ends a handler whose transaction failed: nothing more to write
+// when a response already went out (utils.ErrHandled), else a 500 with msg.
+func handledOr(c *fiber.Ctx, err error, msg string) error {
+	if errors.Is(err, utils.ErrHandled) {
+		return nil
+	}
+	return utils.Internal(c, msg)
+}
+
 // errInvalidAssignee is returned by validateAssignee when assigned_to doesn't
 // name an active user in a sales-pipeline role; callers answer 422 on field
 // "assigned_to".

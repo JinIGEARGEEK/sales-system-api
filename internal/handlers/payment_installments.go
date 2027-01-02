@@ -303,6 +303,10 @@ func (h *PaymentInstallmentHandler) Delete(c *fiber.Ctx) error {
 			Update("installment_id", nil).Error; err != nil {
 			return err
 		}
+		if err := tx.Model(&models.ChangeRequest{}).Where("installment_id = ?", installment.ID).
+			Update("installment_id", nil).Error; err != nil {
+			return err
+		}
 		if err := tx.Delete(&installment).Error; err != nil {
 			return err
 		}
