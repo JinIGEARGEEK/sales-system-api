@@ -26,6 +26,7 @@ import (
 //   - lead_events.lead_id                (score signals; no updated_at)
 //   - prospects.converted_lead_id        (the Potential Customer it came from)
 //   - outcome_reviews / outcome_notes    entity_type 'lead'
+//   - project_briefs.lead_id             (unique: merged, not moved; mergeLeadBriefs)
 //
 // A source's DuplicateDismissals are dropped (they described the source).
 // deals.lead_id isn't moved: a source can't have been converted (422).
@@ -194,6 +195,9 @@ func (h *LeadHandler) Merge(c *fiber.Ctx) error {
 
 		moved, err := repointLeadRefs(tx, targetID, sourceIDs)
 		if err != nil {
+			return err
+		}
+		if err := mergeLeadBriefs(tx, target, sourceIDs); err != nil {
 			return err
 		}
 		filled, conflicts := fillLeadFields(target, sources)

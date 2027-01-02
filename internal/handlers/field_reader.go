@@ -7,8 +7,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lib/pq"
+
 	"github.com/igeargeek/sales-system-api/internal/calendar"
 	"github.com/igeargeek/sales-system-api/internal/models"
+	"github.com/igeargeek/sales-system-api/internal/utils"
 )
 
 // fieldReader copies a JSON body's keys onto a record, collecting 422 field
@@ -188,5 +191,58 @@ func readEnum[T ~string](r *fieldReader, name string, valid []T, required, allow
 		r.fail(name, "required")
 	default:
 		r.fail(name, "invalid")
+	}
+}
+
+// readEnumList reads a list of valid values, without duplicates and in
+// valid's order; null is the empty list.
+func readEnumList[T ~string](r *fieldReader, name string, valid []T, dst *pq.StringArray) {
+	raw, sent := r.keys[name]
+	if !sent {
+		return
+	}
+	var v []T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		r.fail(name, "invalid")
+		return
+	}
+	for _, item := range v {
+		if !slices.Contains(valid, item) {
+			r.fail(name, "invalid")
+			return
+		}
+	}
+	list := pq.StringArray{}
+	for _, item := range valid {
+		if slices.Contains(v, item) {
+			list = append(list, string(item))
+		}
+	}
+	*dst = list
+}
+
+// amount reads a finite number from 0 to max, rounded to satang.
+func (r *fieldReader) amount(name string, max float64, required bool, dst *float64) {
+	raw, sent := r.keys[name]
+	if !sent {
+		if required && r.create {
+			r.fail(name, "required")
+		}
+		return
+	}
+	var v *float64
+	if err := json.Unmarshal(raw, &v); err != nil {
+		r.fail(name, "invalid")
+		return
+	}
+	switch {
+	case v == nil && required:
+		r.fail(name, "required")
+	case v == nil:
+		*dst = 0
+	case *v < 0 || *v > max:
+		r.fail(name, "invalid")
+	default:
+		*dst = utils.RoundSatang(*v)
 	}
 }

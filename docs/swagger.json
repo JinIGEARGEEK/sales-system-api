@@ -3488,6 +3488,433 @@
                 }
             }
         },
+        "/case-studies": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every case study, newest first, hidden ones (is_active false) included. api-system-spec.md §7.11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "case-studies"
+                ],
+                "summary": "List case studies (Sales roles)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CaseStudy"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "title is required; is_active defaults to true. Leave client_name empty for a client who doesn't want to be named.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "case-studies"
+                ],
+                "summary": "Add a case study (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "description": "Case study",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.caseStudyForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CaseStudy"
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/case-studies/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Soft delete.",
+                "tags": [
+                    "case-studies"
+                ],
+                "summary": "Delete a case study (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Case study ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Case study not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "case-studies"
+                ],
+                "summary": "Edit a case study (Admin/Sales Manager/Marketing)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Case study ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.caseStudyForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.CaseStudy"
+                        }
+                    },
+                    "404": {
+                        "description": "Case study not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/change-requests/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Hard delete, with an audit entry. An approved or cancelled one stays (409): cancel an approved one instead.",
+                "tags": [
+                    "change-requests"
+                ],
+                "summary": "Delete a change request (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Change request ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Not your Deal",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Change request not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Approved or cancelled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change; status may be draft, sent or rejected. An approved or cancelled one can't be edited (409).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "change-requests"
+                ],
+                "summary": "Edit a change request (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Change request ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.changeRequestForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your Deal",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Change request not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Approved or cancelled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/change-requests/{id}/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "approved_by_name (who at the customer said yes) is required; approved_on defaults to today and can't be later. With a price, due_date is required and a payment installment for total_amount is added to the Deal's schedule (installment_id). From then on total_amount is part of what the Deal owes. The Deal must be Won.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "change-requests"
+                ],
+                "summary": "Record the customer's approval of a change request (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Change request ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Approval",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.changeApprovalForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your Deal",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Change request not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Already approved or cancelled",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error, or the Deal isn't Won",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/change-requests/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "reason is required. Its installment leaves the schedule and its amount is no longer owed. 409 when a payment is linked to that installment, or when the customer has already paid more than the Deal would then owe.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "change-requests"
+                ],
+                "summary": "Cancel an approved change request (Admin/Sales Manager)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Change request ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.changeCancelForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest"
+                        }
+                    },
+                    "404": {
+                        "description": "Change request not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Not approved, or already paid for",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "reason is missing or too long",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/companies": {
             "get": {
                 "security": [
@@ -5937,6 +6364,108 @@
                 }
             }
         },
+        "/deals/{dealId}/change-requests": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every change request on the Deal, newest first. api-system-spec.md §7.11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "change-requests"
+                ],
+                "summary": "A Deal's change requests (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "dealId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "title and amount (before VAT, 0 or more) are required; vat_enabled defaults to true and status to draft (draft, sent or rejected). total_amount is the amount with VAT. Nothing is owed until it is approved. Only the Deal's owner, or anyone when it has none, or a manager.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "change-requests"
+                ],
+                "summary": "Add a change request to a Won Deal (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "dealId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Change request",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.changeRequestForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your Deal",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Deal not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error, or the Deal isn't Won (fields.deal_id not_won)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/deals/{dealId}/contracts": {
             "get": {
                 "security": [
@@ -6808,6 +7337,262 @@
                 }
             }
         },
+        "/deals/{id}/brief": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The brief, or null when nobody has written one. Includes the one written on the Lead this Deal came from. api-system-spec.md §7.11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project-briefs"
+                ],
+                "summary": "A Deal's project brief (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief"
+                        }
+                    },
+                    "404": {
+                        "description": "Deal not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates the brief or changes only the keys sent. Only the Deal's owner, or anyone when it has none, or a manager.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project-briefs"
+                ],
+                "summary": "Save a Deal's project brief (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Brief",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.projectBriefForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your Deal",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Deal not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/deals/{id}/case-studies": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Up to 5 active case studies sharing the Company's industry or a kind of work in the Deal's brief, best fit first, each with matches_industry and matched_work_types. Empty when nothing fits.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "case-studies"
+                ],
+                "summary": "Case studies that fit a Deal (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_handlers.caseStudyMatch"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Deal not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/deals/{id}/estimate": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The estimate, or null when there is none. rates are the day rates it was made with; their day_cost is null for anyone but Admin/Sales Manager. api-system-spec.md §7.11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "estimates"
+                ],
+                "summary": "A Deal's estimate (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Estimate"
+                        }
+                    },
+                    "404": {
+                        "description": "Deal not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the whole estimate. A role already in it keeps the rate it had, a new one takes the rate card's; refresh_rates: true takes every rate from the rate card again. days must be over 0 and a role may appear once per module. Only the Deal's owner, or anyone when it has none, or a manager.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "estimates"
+                ],
+                "summary": "Save a Deal's estimate (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Estimate",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.estimateForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.Estimate"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your Deal",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Deal not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/deals/{id}/outcome-notes": {
             "get": {
                 "security": [
@@ -7219,6 +8004,152 @@
                     },
                     "422": {
                         "description": "stage missing or not an active pipeline stage, a signed contract is required before marking this deal Won, position out of range (±1e9), lost_reason missing/invalid on a move into Lost, or an invalid outcome_review (outcome_review.\u003cfield\u003e)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/estimate-roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every role with its day rate, active or not, by name. day_cost (what a day costs the company) is null for anyone but Admin/Sales Manager. api-system-spec.md §7.11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "estimates"
+                ],
+                "summary": "The rate card (Sales roles)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRole"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "name and day_rate are required; is_active defaults to true; day_cost is optional (null = not known, and estimates then show no margin).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "estimates"
+                ],
+                "summary": "Add a role to the rate card (Admin)",
+                "parameters": [
+                    {
+                        "description": "Role",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.estimateRoleForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRole"
+                        }
+                    },
+                    "409": {
+                        "description": "Name already in use",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/estimate-roles/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the keys sent change. Saved estimates keep the rates they were made with until someone updates them. There is no delete: send is_active false.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "estimates"
+                ],
+                "summary": "Edit a rate card role (Admin)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Role ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.estimateRoleForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRole"
+                        }
+                    },
+                    "404": {
+                        "description": "Role not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Name already in use",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7876,6 +8807,112 @@
                     },
                     "422": {
                         "description": "Validation error (as PUT)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/leads/{id}/brief": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The brief, or null when nobody has written one. A converted Lead and its Deal share the same brief. api-system-spec.md §7.11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project-briefs"
+                ],
+                "summary": "A Lead's project brief (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief"
+                        }
+                    },
+                    "404": {
+                        "description": "Lead not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates the brief or changes only the keys sent. work_types and platforms are fixed lists (GET /meta/rules, scoping). Only the Lead's owner, or anyone when it has none, or a manager.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project-briefs"
+                ],
+                "summary": "Save a Lead's project brief (Sales roles)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Lead ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Brief",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers.projectBriefForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your Lead",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Lead not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -17318,7 +18355,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source \"quote\"), else the Deal value (\"deal_value\"), including an Accepted uploaded PDF whose extraction found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.",
+                "description": "Won Deals with money still owed, sorted by outstanding_amount descending. receivable_amount = latest Accepted Quote's taxable amount + VAT when it has priced line items (receivable_source \"quote\"), else the Deal value (\"deal_value\"), including an Accepted uploaded PDF whose extraction found no items, plus change_request_amount (approved change requests incl. VAT); outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus) from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none) kept. FR-CRM-095. Admin/Sales Manager only.",
                 "produces": [
                     "application/json"
                 ],
@@ -20304,6 +21341,140 @@
                 "CampaignTypeNewChannel"
             ]
         },
+        "github_com_igeargeek_sales-system-api_internal_models.CaseStudy": {
+            "type": "object",
+            "properties": {
+                "client_name": {
+                    "description": "ClientName is left empty for a client who doesn't want to be named.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "industry": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "work_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ChangeRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "before VAT",
+                    "type": "number"
+                },
+                "approved_by_name": {
+                    "description": "Who at the customer approved it, and when.",
+                    "type": "string"
+                },
+                "approved_on": {
+                    "type": "string"
+                },
+                "cancel_reason": {
+                    "type": "string"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deal_id": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "installment_id": {
+                    "type": "integer"
+                },
+                "number": {
+                    "description": "1, 2, 3 within the Deal",
+                    "type": "integer"
+                },
+                "status": {
+                    "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequestStatus"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "total_amount": {
+                    "description": "TotalAmount is Amount plus VAT when VatEnabled, set on every save.",
+                    "type": "number"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "vat_enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ChangeRequestStatus": {
+            "type": "string",
+            "enum": [
+                "draft",
+                "sent",
+                "approved",
+                "rejected",
+                "cancelled"
+            ],
+            "x-enum-varnames": [
+                "ChangeRequestDraft",
+                "ChangeRequestSent",
+                "ChangeRequestApproved",
+                "ChangeRequestRejected",
+                "ChangeRequestCancelled"
+            ]
+        },
         "github_com_igeargeek_sales-system-api_internal_models.Company": {
             "type": "object",
             "properties": {
@@ -21367,6 +22538,112 @@
                 "DuplicateKindContact",
                 "DuplicateKindProspect"
             ]
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.Estimate": {
+            "type": "object",
+            "properties": {
+                "buffer_percent": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deal_id": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "modules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateModule"
+                    }
+                },
+                "rates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRate"
+                    }
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.EstimateEffort": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "number"
+                },
+                "role_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.EstimateModule": {
+            "type": "object",
+            "properties": {
+                "efforts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateEffort"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.EstimateRate": {
+            "type": "object",
+            "properties": {
+                "day_cost": {
+                    "type": "number"
+                },
+                "day_rate": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "role_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.EstimateRole": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "day_cost": {
+                    "type": "number"
+                },
+                "day_rate": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
         },
         "github_com_igeargeek_sales-system-api_internal_models.ExternalRef": {
             "type": "object",
@@ -22674,6 +23951,64 @@
                 },
                 "updated_by": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_igeargeek_sales-system-api_internal_models.ProjectBrief": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "description": "in the customer's words",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deadline": {
+                    "type": "string"
+                },
+                "deal_id": {
+                    "type": "integer"
+                },
+                "decision_maker": {
+                    "type": "string"
+                },
+                "features": {
+                    "description": "must-haves, one per line",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "integrations": {
+                    "type": "string"
+                },
+                "lead_id": {
+                    "type": "integer"
+                },
+                "platforms": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "problem": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "users": {
+                    "type": "string"
+                },
+                "work_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -24270,6 +25605,143 @@
                 }
             }
         },
+        "internal_handlers.caseStudyForm": {
+            "type": "object",
+            "properties": {
+                "client_name": {
+                    "type": "string"
+                },
+                "industry": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "work_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_handlers.caseStudyMatch": {
+            "type": "object",
+            "properties": {
+                "client_name": {
+                    "description": "ClientName is left empty for a client who doesn't want to be named.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "deleted_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "industry": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "matched_work_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "matches_industry": {
+                    "type": "boolean"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "work_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_handlers.changeApprovalForm": {
+            "type": "object",
+            "properties": {
+                "approved_by_name": {
+                    "type": "string"
+                },
+                "approved_on": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.changeCancelForm": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers.changeRequestForm": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "vat_enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_handlers.channelSettingForm": {
             "type": "object",
             "properties": {
@@ -25255,6 +26727,41 @@
                 },
                 "status": {
                     "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProspectStatus"
+                }
+            }
+        },
+        "internal_handlers.estimateForm": {
+            "type": "object",
+            "properties": {
+                "buffer_percent": {
+                    "type": "number"
+                },
+                "modules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateModule"
+                    }
+                },
+                "refresh_rates": {
+                    "description": "RefreshRates takes every role's rate from the rate card again.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_handlers.estimateRoleForm": {
+            "type": "object",
+            "properties": {
+                "day_cost": {
+                    "type": "number"
+                },
+                "day_rate": {
+                    "type": "number"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -26952,6 +28459,44 @@
                 },
                 "price": {
                     "type": "number"
+                }
+            }
+        },
+        "internal_handlers.projectBriefForm": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "type": "string"
+                },
+                "deadline": {
+                    "type": "string"
+                },
+                "decision_maker": {
+                    "type": "string"
+                },
+                "features": {
+                    "type": "string"
+                },
+                "integrations": {
+                    "type": "string"
+                },
+                "platforms": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "problem": {
+                    "type": "string"
+                },
+                "users": {
+                    "type": "string"
+                },
+                "work_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

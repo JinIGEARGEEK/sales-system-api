@@ -4,6 +4,17 @@ Notable changes to this API, newest first. Dates are merge dates on `main`. See 
 
 Entries before this file existed are reconstructed from git/PR history: going forward, add an entry here in the same PR that ships the change.
 
+## Unreleased: from brief to quote, and changes after Won
+
+- **Added:** a project brief shared by a Lead and the Deal it becomes, `GET`/`PUT /leads/:id/brief` and `/deals/:id/brief`. Merging Leads keeps it. Spec §7.11.
+- **Added:** a man-day estimate per Deal, `GET`/`PUT /deals/:id/estimate`, priced from the Admin's rate card, `/estimate-roles`. A saved estimate keeps its rates until asked for the new ones. What a day costs goes only to Admins and Sales Managers.
+- **Added:** change requests on a Won Deal, `/deals/:dealId/change-requests` and `/change-requests/:id` with `approve` and `cancel`. An approved one adds its installment.
+- **Added:** case studies, `/case-studies`, and the ones that fit a Deal, `GET /deals/:id/case-studies`.
+- **Changed:** what a customer owes includes approved change requests: the outstanding balance report (new `change_request_amount`), the payment schedule limit and the overpayment check. Deal value and won revenue are unchanged.
+- **Rules contract:** new `scoping` section.
+- **Migration:** five new tables, by `AutoMigrate`. **Deploy this API before the frontend.** Estimates need day rates first (CRM Settings, Day rates).
+- **Tests:** `tests/scoping_test.go`. `tests/dashboard_date_validation_test.go` no longer depends on the year being 2026.
+
 ## Unreleased: signals you can trust
 
 - **Added:** activity type `line` (a LINE chat), also on `/open/activities`. It counts as first contact with a Lead (`lead_status`), and lead scoring has the field `activity_line` with a default criterion, "LINE chat logged" (+5). An existing install keeps its own criteria: add one there to give it points. Chats logged as notes before this stay notes.

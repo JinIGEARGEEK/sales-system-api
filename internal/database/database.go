@@ -201,6 +201,11 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.MarketingHook{},
 		&models.SocialPost{},
 		&models.SocialDailyStat{},
+		&models.ProjectBrief{},
+		&models.EstimateRole{},
+		&models.Estimate{},
+		&models.ChangeRequest{},
+		&models.CaseStudy{},
 	); err != nil {
 		return err
 	}

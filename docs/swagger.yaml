@@ -456,6 +456,101 @@ definitions:
     - CampaignTypePromotion
     - CampaignTypeEventFollowUp
     - CampaignTypeNewChannel
+  github_com_igeargeek_sales-system-api_internal_models.CaseStudy:
+    properties:
+      client_name:
+        description: ClientName is left empty for a client who doesn't want to be
+          named.
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      id:
+        type: integer
+      industry:
+        type: string
+      is_active:
+        type: boolean
+      result:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      url:
+        type: string
+      work_types:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ChangeRequest:
+    properties:
+      amount:
+        description: before VAT
+        type: number
+      approved_by_name:
+        description: Who at the customer approved it, and when.
+        type: string
+      approved_on:
+        type: string
+      cancel_reason:
+        type: string
+      cancelled_at:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deal_id:
+        type: integer
+      description:
+        type: string
+      id:
+        type: integer
+      installment_id:
+        type: integer
+      number:
+        description: 1, 2, 3 within the Deal
+        type: integer
+      status:
+        $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequestStatus'
+      title:
+        type: string
+      total_amount:
+        description: TotalAmount is Amount plus VAT when VatEnabled, set on every
+          save.
+        type: number
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      vat_enabled:
+        type: boolean
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ChangeRequestStatus:
+    enum:
+    - draft
+    - sent
+    - approved
+    - rejected
+    - cancelled
+    type: string
+    x-enum-varnames:
+    - ChangeRequestDraft
+    - ChangeRequestSent
+    - ChangeRequestApproved
+    - ChangeRequestRejected
+    - ChangeRequestCancelled
   github_com_igeargeek_sales-system-api_internal_models.Company:
     properties:
       address:
@@ -1297,6 +1392,75 @@ definitions:
     - DuplicateKindLead
     - DuplicateKindContact
     - DuplicateKindProspect
+  github_com_igeargeek_sales-system-api_internal_models.Estimate:
+    properties:
+      buffer_percent:
+        type: number
+      created_at:
+        type: string
+      deal_id:
+        type: integer
+      id:
+        type: integer
+      modules:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateModule'
+        type: array
+      rates:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRate'
+        type: array
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.EstimateEffort:
+    properties:
+      days:
+        type: number
+      role_id:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.EstimateModule:
+    properties:
+      efforts:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateEffort'
+        type: array
+      name:
+        type: string
+      notes:
+        type: string
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.EstimateRate:
+    properties:
+      day_cost:
+        type: number
+      day_rate:
+        type: number
+      name:
+        type: string
+      role_id:
+        type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.EstimateRole:
+    properties:
+      created_at:
+        type: string
+      day_cost:
+        type: number
+      day_rate:
+        type: number
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        type: string
+      updated_at:
+        type: string
+    type: object
   github_com_igeargeek_sales-system-api_internal_models.ExternalRef:
     properties:
       api_key_id:
@@ -2324,6 +2488,45 @@ definitions:
         type: string
       updated_by:
         type: integer
+    type: object
+  github_com_igeargeek_sales-system-api_internal_models.ProjectBrief:
+    properties:
+      budget:
+        description: in the customer's words
+        type: string
+      created_at:
+        type: string
+      deadline:
+        type: string
+      deal_id:
+        type: integer
+      decision_maker:
+        type: string
+      features:
+        description: must-haves, one per line
+        type: string
+      id:
+        type: integer
+      integrations:
+        type: string
+      lead_id:
+        type: integer
+      platforms:
+        items:
+          type: string
+        type: array
+      problem:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      users:
+        type: string
+      work_types:
+        items:
+          type: string
+        type: array
     type: object
   github_com_igeargeek_sales-system-api_internal_models.ProjectStatus:
     enum:
@@ -3543,6 +3746,97 @@ definitions:
           type: integer
         type: array
     type: object
+  internal_handlers.caseStudyForm:
+    properties:
+      client_name:
+        type: string
+      industry:
+        type: string
+      is_active:
+        type: boolean
+      result:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+      work_types:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_handlers.caseStudyMatch:
+    properties:
+      client_name:
+        description: ClientName is left empty for a client who doesn't want to be
+          named.
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      deleted_by:
+        type: integer
+      id:
+        type: integer
+      industry:
+        type: string
+      is_active:
+        type: boolean
+      matched_work_types:
+        items:
+          type: string
+        type: array
+      matches_industry:
+        type: boolean
+      result:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      url:
+        type: string
+      work_types:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_handlers.changeApprovalForm:
+    properties:
+      approved_by_name:
+        type: string
+      approved_on:
+        type: string
+      due_date:
+        type: string
+    type: object
+  internal_handlers.changeCancelForm:
+    properties:
+      reason:
+        type: string
+    type: object
+  internal_handlers.changeRequestForm:
+    properties:
+      amount:
+        type: number
+      description:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      vat_enabled:
+        type: boolean
+    type: object
   internal_handlers.channelSettingForm:
     properties:
       caption_ending:
@@ -4264,6 +4558,29 @@ definitions:
         type: string
       status:
         $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProspectStatus'
+    type: object
+  internal_handlers.estimateForm:
+    properties:
+      buffer_percent:
+        type: number
+      modules:
+        items:
+          $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateModule'
+        type: array
+      refresh_rates:
+        description: RefreshRates takes every role's rate from the rate card again.
+        type: boolean
+    type: object
+  internal_handlers.estimateRoleForm:
+    properties:
+      day_cost:
+        type: number
+      day_rate:
+        type: number
+      is_active:
+        type: boolean
+      name:
+        type: string
     type: object
   internal_handlers.existingCompanyRef:
     properties:
@@ -5443,6 +5760,31 @@ definitions:
         type: string
       price:
         type: number
+    type: object
+  internal_handlers.projectBriefForm:
+    properties:
+      budget:
+        type: string
+      deadline:
+        type: string
+      decision_maker:
+        type: string
+      features:
+        type: string
+      integrations:
+        type: string
+      platforms:
+        items:
+          type: string
+        type: array
+      problem:
+        type: string
+      users:
+        type: string
+      work_types:
+        items:
+          type: string
+        type: array
     type: object
   internal_handlers.projectForm:
     properties:
@@ -8669,6 +9011,294 @@ paths:
       summary: List audit log entries (Admin/Sales Rep/Sales Manager)
       tags:
       - audit-log
+  /case-studies:
+    get:
+      description: Every case study, newest first, hidden ones (is_active false) included.
+        api-system-spec.md §7.11.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CaseStudy'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List case studies (Sales roles)
+      tags:
+      - case-studies
+    post:
+      consumes:
+      - application/json
+      description: title is required; is_active defaults to true. Leave client_name
+        empty for a client who doesn't want to be named.
+      parameters:
+      - description: Case study
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.caseStudyForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CaseStudy'
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a case study (Admin/Sales Manager/Marketing)
+      tags:
+      - case-studies
+  /case-studies/{id}:
+    delete:
+      description: Soft delete.
+      parameters:
+      - description: Case study ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Case study not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a case study (Admin/Sales Manager/Marketing)
+      tags:
+      - case-studies
+    patch:
+      consumes:
+      - application/json
+      description: Only the keys sent change.
+      parameters:
+      - description: Case study ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.caseStudyForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.CaseStudy'
+        "404":
+          description: Case study not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a case study (Admin/Sales Manager/Marketing)
+      tags:
+      - case-studies
+  /change-requests/{id}:
+    delete:
+      description: 'Hard delete, with an audit entry. An approved or cancelled one
+        stays (409): cancel an approved one instead.'
+      parameters:
+      - description: Change request ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Not your Deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Change request not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Approved or cancelled
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a change request (Sales roles)
+      tags:
+      - change-requests
+    patch:
+      consumes:
+      - application/json
+      description: Only the keys sent change; status may be draft, sent or rejected.
+        An approved or cancelled one can't be edited (409).
+      parameters:
+      - description: Change request ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.changeRequestForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest'
+        "403":
+          description: Not your Deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Change request not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Approved or cancelled
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a change request (Sales roles)
+      tags:
+      - change-requests
+  /change-requests/{id}/approve:
+    post:
+      consumes:
+      - application/json
+      description: approved_by_name (who at the customer said yes) is required; approved_on
+        defaults to today and can't be later. With a price, due_date is required and
+        a payment installment for total_amount is added to the Deal's schedule (installment_id).
+        From then on total_amount is part of what the Deal owes. The Deal must be
+        Won.
+      parameters:
+      - description: Change request ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Approval
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.changeApprovalForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest'
+        "403":
+          description: Not your Deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Change request not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Already approved or cancelled
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error, or the Deal isn't Won
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Record the customer's approval of a change request (Sales roles)
+      tags:
+      - change-requests
+  /change-requests/{id}/cancel:
+    post:
+      consumes:
+      - application/json
+      description: reason is required. Its installment leaves the schedule and its
+        amount is no longer owed. 409 when a payment is linked to that installment,
+        or when the customer has already paid more than the Deal would then owe.
+      parameters:
+      - description: Change request ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.changeCancelForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest'
+        "404":
+          description: Change request not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Not approved, or already paid for
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: reason is missing or too long
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Cancel an approved change request (Admin/Sales Manager)
+      tags:
+      - change-requests
   /companies:
     get:
       description: 'Paginated, filterable Company list, each row annotated with last_activity_at
@@ -10304,6 +10934,76 @@ paths:
       summary: Create a deal (Admin/Sales Rep/Sales Manager)
       tags:
       - deals
+  /deals/{dealId}/change-requests:
+    get:
+      description: Every change request on the Deal, newest first. api-system-spec.md
+        §7.11.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: dealId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: A Deal's change requests (Sales roles)
+      tags:
+      - change-requests
+    post:
+      consumes:
+      - application/json
+      description: title and amount (before VAT, 0 or more) are required; vat_enabled
+        defaults to true and status to draft (draft, sent or rejected). total_amount
+        is the amount with VAT. Nothing is owed until it is approved. Only the Deal's
+        owner, or anyone when it has none, or a manager.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: dealId
+        required: true
+        type: integer
+      - description: Change request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.changeRequestForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ChangeRequest'
+        "403":
+          description: Not your Deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error, or the Deal isn't Won (fields.deal_id not_won)
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a change request to a Won Deal (Sales roles)
+      tags:
+      - change-requests
   /deals/{dealId}/contracts:
     get:
       description: Returns contracts for a Deal, ordered newest first. api-system-spec.md
@@ -10973,6 +11673,181 @@ paths:
       summary: Update a deal (Admin/Sales Rep/Sales Manager)
       tags:
       - deals
+  /deals/{id}/brief:
+    get:
+      description: The brief, or null when nobody has written one. Includes the one
+        written on the Lead this Deal came from. api-system-spec.md §7.11.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief'
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: A Deal's project brief (Sales roles)
+      tags:
+      - project-briefs
+    put:
+      consumes:
+      - application/json
+      description: Creates the brief or changes only the keys sent. Only the Deal's
+        owner, or anyone when it has none, or a manager.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Brief
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.projectBriefForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief'
+        "403":
+          description: Not your Deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Save a Deal's project brief (Sales roles)
+      tags:
+      - project-briefs
+  /deals/{id}/case-studies:
+    get:
+      description: Up to 5 active case studies sharing the Company's industry or a
+        kind of work in the Deal's brief, best fit first, each with matches_industry
+        and matched_work_types. Empty when nothing fits.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_handlers.caseStudyMatch'
+            type: array
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Case studies that fit a Deal (Sales roles)
+      tags:
+      - case-studies
+  /deals/{id}/estimate:
+    get:
+      description: The estimate, or null when there is none. rates are the day rates
+        it was made with; their day_cost is null for anyone but Admin/Sales Manager.
+        api-system-spec.md §7.11.
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Estimate'
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: A Deal's estimate (Sales roles)
+      tags:
+      - estimates
+    put:
+      consumes:
+      - application/json
+      description: 'Replaces the whole estimate. A role already in it keeps the rate
+        it had, a new one takes the rate card''s; refresh_rates: true takes every
+        rate from the rate card again. days must be over 0 and a role may appear once
+        per module. Only the Deal''s owner, or anyone when it has none, or a manager.'
+      parameters:
+      - description: Deal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Estimate
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.estimateForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.Estimate'
+        "403":
+          description: Not your Deal
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Deal not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Save a Deal's estimate (Sales roles)
+      tags:
+      - estimates
   /deals/{id}/outcome-notes:
     get:
       description: Newest first (note_date DESC, id DESC).
@@ -11411,6 +12286,105 @@ paths:
       summary: List deleted deals (Admin/Sales Manager)
       tags:
       - deals
+  /estimate-roles:
+    get:
+      description: Every role with its day rate, active or not, by name. day_cost
+        (what a day costs the company) is null for anyone but Admin/Sales Manager.
+        api-system-spec.md §7.11.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRole'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: The rate card (Sales roles)
+      tags:
+      - estimates
+    post:
+      consumes:
+      - application/json
+      description: name and day_rate are required; is_active defaults to true; day_cost
+        is optional (null = not known, and estimates then show no margin).
+      parameters:
+      - description: Role
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.estimateRoleForm'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRole'
+        "409":
+          description: Name already in use
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add a role to the rate card (Admin)
+      tags:
+      - estimates
+  /estimate-roles/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: 'Only the keys sent change. Saved estimates keep the rates they
+        were made with until someone updates them. There is no delete: send is_active
+        false.'
+      parameters:
+      - description: Role ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.estimateRoleForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.EstimateRole'
+        "404":
+          description: Role not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Name already in use
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a rate card role (Admin)
+      tags:
+      - estimates
   /leads:
     get:
       description: Paginated, filterable list of Leads. Admin/Sales Rep/Sales Manager
@@ -11698,6 +12672,78 @@ paths:
       summary: Update a lead (Sales pipeline roles)
       tags:
       - leads
+  /leads/{id}/brief:
+    get:
+      description: The brief, or null when nobody has written one. A converted Lead
+        and its Deal share the same brief. api-system-spec.md §7.11.
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief'
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: A Lead's project brief (Sales roles)
+      tags:
+      - project-briefs
+    put:
+      consumes:
+      - application/json
+      description: Creates the brief or changes only the keys sent. work_types and
+        platforms are fixed lists (GET /meta/rules, scoping). Only the Lead's owner,
+        or anyone when it has none, or a manager.
+      parameters:
+      - description: Lead ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Brief
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers.projectBriefForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_igeargeek_sales-system-api_internal_models.ProjectBrief'
+        "403":
+          description: Not your Lead
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Lead not found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Validation error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Save a Lead's project brief (Sales roles)
+      tags:
+      - project-briefs
   /leads/{id}/convert:
     post:
       consumes:
@@ -18467,8 +19513,9 @@ paths:
         descending. receivable_amount = latest Accepted Quote''s taxable amount +
         VAT when it has priced line items (receivable_source "quote"), else the Deal
         value ("deal_value"), including an Accepted uploaded PDF whose extraction
-        found no items; outstanding_amount = receivable_amount − paid_amount − wht_amount.
-        Aging: oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus)
+        found no items, plus change_request_amount (approved change requests incl.
+        VAT); outstanding_amount = receivable_amount − paid_amount − wht_amount. Aging:
+        oldest_overdue_due_date, days_overdue, aging_bucket (current|1_30|31_60|61_90|90_plus)
         from the oldest unpaid overdue installment; legacy aging (overdue|upcoming|none)
         kept. FR-CRM-095. Admin/Sales Manager only.'
       parameters:

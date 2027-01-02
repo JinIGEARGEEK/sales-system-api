@@ -46,6 +46,37 @@ type Rules struct {
 	TeamBoard TeamBoard `json:"team_board"`
 	// Marketing: marketing mode's content workflow, limits and result rules.
 	Marketing Marketing `json:"marketing"`
+	// Scoping: the project brief, estimate, change request and case study
+	// lists and limits (models/scoping.go).
+	Scoping Scoping `json:"scoping"`
+}
+
+// Scoping is the software-project sales flow's fixed vocabulary.
+type Scoping struct {
+	WorkTypes             []models.WorkType            `json:"work_types"`
+	Platforms             []models.BriefPlatform       `json:"platforms"`
+	ChangeRequestStatuses []models.ChangeRequestStatus `json:"change_request_statuses"`
+	EditableStatuses      []models.ChangeRequestStatus `json:"change_request_editable_statuses"`
+	Limits                ScopingLimits                `json:"limits"`
+}
+
+// ScopingLimits are the sizes the scoping endpoints accept.
+type ScopingLimits struct {
+	BriefText          int `json:"brief_text"`
+	BriefShort         int `json:"brief_short"`
+	EstimateModules    int `json:"estimate_modules"`
+	EstimateEfforts    int `json:"estimate_efforts"`
+	EstimateName       int `json:"estimate_name"`
+	EstimateNotes      int `json:"estimate_notes"`
+	EstimateDays       int `json:"estimate_days"`
+	EstimateBuffer     int `json:"estimate_buffer"`
+	EstimateRoleName   int `json:"estimate_role_name"`
+	ChangeRequestTitle int `json:"change_request_title"`
+	ChangeRequestText  int `json:"change_request_text"`
+	CancelReason       int `json:"cancel_reason"`
+	CaseStudyTitle     int `json:"case_study_title"`
+	CaseStudySummary   int `json:"case_study_summary"`
+	CaseStudyResult    int `json:"case_study_result"`
 }
 
 // Marketing is marketing mode's fixed vocabulary (models/content.go,
@@ -292,6 +323,22 @@ func Build() Rules {
 			},
 		},
 		Marketing: marketingRules(),
+		Scoping: Scoping{
+			WorkTypes:             models.ValidWorkTypes,
+			Platforms:             models.ValidBriefPlatforms,
+			ChangeRequestStatuses: models.ValidChangeRequestStatuses,
+			EditableStatuses:      models.ChangeRequestEditableStatuses,
+			Limits: ScopingLimits{
+				BriefText: models.BriefMaxText, BriefShort: models.BriefMaxShort,
+				EstimateModules: models.EstimateMaxModules, EstimateEfforts: models.EstimateMaxEfforts,
+				EstimateName: models.EstimateMaxName, EstimateNotes: models.EstimateMaxNotes,
+				EstimateDays: models.EstimateMaxDays, EstimateBuffer: models.EstimateMaxBuffer,
+				EstimateRoleName:   models.EstimateRoleMaxName,
+				ChangeRequestTitle: models.ChangeRequestMaxTitle, ChangeRequestText: models.ChangeRequestMaxText,
+				CancelReason:   models.ChangeRequestMaxReason,
+				CaseStudyTitle: models.CaseStudyMaxTitle, CaseStudySummary: models.CaseStudyMaxSummary, CaseStudyResult: models.CaseStudyMaxResult,
+			},
+		},
 	}
 }
 
